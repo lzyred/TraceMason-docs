@@ -1,5 +1,7 @@
 # TraceMason 文档
 
+- **[Gemini 终极完整版交互原型（单入口 C/S 实时联动）](design/gemini-vision/index.html)**：在一个入口中完整体验客户端（Client Mini）与服务端（Core Service）全功能闭环（设备配对轮换、隐私探针拦截、会话纠偏捕获、A/B 验证实验与 Skill 动态注入）。
+
 [v0.1.2 定版记录与源码基线](design/v0.1.2/release.html) · [真实页面](http://127.0.0.1:8766/privacy.html) · [架构](design/v0.1.2/index.html) · [验证证据](design/v0.1.2/reliability.html)。
 
 v0.1.2 已按用户决定定版；真实厂商与代表性隐私语料的未验收状态保留，不扩大识别效果承诺。
