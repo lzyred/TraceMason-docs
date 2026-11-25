@@ -3,47 +3,35 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason · 终极完整版交互原型（Client Mini × Core Service 实时联动）</title>
+  <title>TraceMason · 产品交互原型</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Unified Single Entry Control Bar -->
-  <header class="topbar">
-    <div class="topbar-brand">
-      <div class="topbar-logo">Tm</div>
+  <header class="stage-bar">
+    <div class="stage-brand">
+      <span class="stage-mark">T<span>m</span></span>
       <span>TraceMason</span>
-      <span class="topbar-badge">Gemini 终极完整版原型 · C/S 实时联动</span>
     </div>
 
-    <div class="surface-tabs" role="tablist" aria-label="视图模式切换">
-      <button class="surface-tab active" data-surface="client">🖥️ 客户端 · Client Mini (macOS)</button>
-      <button class="surface-tab" data-surface="service">🛡️ 服务端 · Core Service (治理中枢)</button>
-      <button class="surface-tab" data-surface="split">⚡ 双端分屏联调 (实时互操作)</button>
+    <div class="stage-switch" role="tablist" aria-label="视图切换">
+      <button class="stage-btn active" data-surface="client">macOS 客户端</button>
+      <button class="stage-btn" data-surface="service">服务端控制台</button>
+      <button class="stage-btn" data-surface="split">双端并排查看</button>
     </div>
 
-    <div class="topbar-actions">
-      <button class="btn-ghost-dark" data-act="toggle-tour">🎯 闭环导览</button>
+    <div class="stage-meta">
+      <span>双端状态实时同步</span>
+      <button class="stage-reset" data-act="reset">重置演示</button>
     </div>
   </header>
 
-  <!-- 4-Step Full Closed-Loop Guided Tour -->
-  <div id="tour-bar" class="tour-bar">
-    <span class="tour-title">🎯 4 步体验完整闭环：</span>
-    <div class="tour-steps">
-      <button class="tour-chip" data-tour="pair">① 设备激活与第 6 天密钥轮换</button>
-      <button class="tour-chip" data-tour="privacy">② CLI 隐私探针拦截与脱敏放行</button>
-      <button class="tour-chip" data-tour="feedback">③ 会话阅读器捕获 Overclaim 纠偏</button>
-      <button class="tour-chip" data-tour="evolution">④ A/B 验证实验 → 发布 Skill → 客户端注入生效</button>
-    </div>
-  </div>
-
-  <!-- Dual-Surface Live Interactive Viewport -->
   <div id="viewport" class="viewport">
-    <section id="pane-client" class="pane pane-client" aria-label="TraceMason Client Mini"></section>
-    <section id="pane-service" class="pane pane-service hidden" aria-label="TraceMason Core Service"></section>
+    <div id="pane-client" class="pane pane-client"></div>
+    <div id="pane-service" class="pane pane-service hidden"></div>
   </div>
 
-  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="toast-wrap" class="toast-wrap" role="status" aria-live="polite"></div>
 
   <script src="state.js"></script>
   <script src="client-views.js"></script>

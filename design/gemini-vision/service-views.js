@@ -1,441 +1,344 @@
-/* TraceMason Core Service (Web Governance & Experience Hub) Views */
+/* TraceMason Core Service (Web Console) — User-Facing High-Craft Views */
 (function (global) {
-  function esc(str) {
-    return String(str ?? '')
+  function esc(s) {
+    return String(s ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
 
+  const ICONS = {
+    home: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+    shield: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    spark: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>',
+    chat: '<svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    plug: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>',
+  };
+
+  function renderParts(parts) {
+    return parts
+      .map((p) => {
+        if (p.secret) return `<mark class="secret">${esc(p.secret)}</mark>`;
+        if (p.masked) return `<mark class="masked">${esc(p.masked)}</mark>`;
+        return esc(p.text);
+      })
+      .join('');
+  }
+
   function renderOverview(state) {
-    const blockedCount = state.audits.filter((a) => a.action === 'blocked').length;
-    const newFbCount = state.feedbacks.filter((f) => f.status === 'new').length;
-    const pendingExpCount = state.candidates.filter((c) => c.experimentStatus === 'pending').length;
-    const activeSkillsCount = state.skills.filter((s) => s.status === 'active').length;
+    const pendingPrivacy = state.privacyEvents.filter((e) => e.status === 'pending').length;
+    const pendingCand = state.candidates.filter((c) => !c.adopted).length;
+    const activeExp = state.experiences.filter((e) => e.active).length;
 
     return `
-      <div class="page-header">
+      <div class="heading">
         <div>
-          <h1>工作概览（TraceMason 治理与经验中枢）</h1>
-          <p>连接本机客户端出站网关、隐私防御闸门、质量纠偏评估与可验证经验进化闭环。</p>
+          <h1>概览</h1>
+          <p>集中查看隐私外发防护、近期重复纠正趋势与待你确认的事项。</p>
         </div>
-        <span class="badge ok">● 服务健康 · ${esc(state.ops.ports)}</span>
+        <span class="pill ok">本机服务运行正常</span>
       </div>
 
-      <div class="grid grid-4" style="margin-bottom:16px">
+      <div class="grid grid-4" style="margin-bottom:18px">
         <div class="kpi">
-          <div class="kpi-label">隐私闸门待处理拦截</div>
-          <div class="kpi-val" style="color:${blockedCount ? 'var(--danger)' : 'var(--success)'}">${blockedCount}</div>
-          <div class="kpi-meta">所有出站强制过 Transport.request</div>
+          <div class="kpi-head"><span>待确认隐私拦截</span></div>
+          <div class="kpi-val" style="color:${pendingPrivacy ? 'var(--red)' : 'var(--green)'}">${pendingPrivacy}</div>
+          <div class="kpi-foot">原文仅保留在本机，未外发</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">待提炼显式纠偏</div>
-          <div class="kpi-val" style="color:var(--accent)">${newFbCount}</div>
-          <div class="kpi-meta">来自多工具会话阅读器捕获</div>
+          <div class="kpi-head"><span>待验证新经验</span></div>
+          <div class="kpi-val" style="color:var(--blue)">${pendingCand}</div>
+          <div class="kpi-foot">来自你的近期会话纠正</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">待验证候选经验</div>
-          <div class="kpi-val" style="color:var(--purple)">${pendingExpCount}</div>
-          <div class="kpi-meta">需通过无规则/有规则 A/B 对照</div>
+          <div class="kpi-head"><span>生效中的经验</span></div>
+          <div class="kpi-val" style="color:var(--green)">${activeExp}</div>
+          <div class="kpi-foot">已自动同步至已连接设备</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">全网生效 Skill 资产</div>
-          <div class="kpi-val" style="color:var(--success)">${activeSkillsCount}</div>
-          <div class="kpi-meta">同族单一生效 · 来源可查 · 可撤销</div>
+          <div class="kpi-head"><span>近 14 天重复纠正率</span></div>
+          <div class="kpi-val">11%</div>
+          <div class="kpi-foot" style="color:var(--green)">较启用经验前下降 23%</div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">待处理事项队列（一键直达闭环处理）</h2>
+      <div class="panel panel-pad">
+        <div class="row-between" style="margin-bottom:14px">
+          <div>
+            <div style="font-size:15px;font-weight:700">重复纠正下降趋势（近 7 天）</div>
+            <div style="font-size:12.5px;color:var(--muted)">随着经过验证的经验逐步生效，同类问题需要你再次提醒的次数持续减少</div>
+          </div>
+          <span class="pill ok">有效改善</span>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>类型</th><th>摘要与证据来源</th><th>状态</th><th>快捷处理</th></tr></thead>
-            <tbody>
-              ${state.audits
-                .filter((a) => a.action === 'blocked')
-                .map(
-                  (a) => `<tr>
-                    <td><span class="badge danger">隐私拦截</span></td>
-                    <td><code>${esc(a.reqId)}</code> · ${esc(a.riskType)}（工具：${esc(a.tool.toUpperCase())}）</td>
-                    <td>${esc(a.statusText)}</td>
-                    <td><button class="btn btn-sm btn-primary" data-act="service-tab" data-tab="audit" data-sub="privacy">前往隐私工作台</button></td>
-                  </tr>`
-                )
-                .join('')}
-              ${state.feedbacks
-                .filter((f) => f.status === 'new')
-                .map(
-                  (f) => `<tr>
-                    <td><span class="badge accent">用户纠偏</span></td>
-                    <td><code>${esc(f.eventId)}</code> · 「${esc(f.userQuote)}」</td>
-                    <td>待提炼为有边界候选规则</td>
-                    <td><button class="btn btn-sm btn-primary" data-act="promote-fb" data-id="${f.id}">一键提炼为候选经验</button></td>
-                  </tr>`
-                )
-                .join('')}
-              ${state.candidates
-                .filter((c) => !c.publishedSkillId)
-                .map(
-                  (c) => `<tr>
-                    <td><span class="badge purple">经验实验</span></td>
-                    <td><code>${esc(c.id)}</code> · ${esc(c.title)}</td>
-                    <td>${c.experimentStatus === 'passed' ? 'A/B 实验已通过，待发布' : '待运行 A/B 对照实验'}</td>
-                    <td><button class="btn btn-sm btn-primary" data-act="service-tab" data-tab="evolution" data-sub="experiments">进入 A/B 验证场</button></td>
-                  </tr>`
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
+        <svg viewBox="0 0 640 120" style="width:100%;height:110px;display:block">
+          <defs>
+            <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#215ad1" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#215ad1" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="25" x2="640" y2="25" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+          <line x1="0" y1="65" x2="640" y2="65" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+          <line x1="0" y1="105" x2="640" y2="105" stroke="#e2e8f0"/>
+          <path d="M20,30 L120,38 L220,52 L320,60 L420,76 L520,86 L620,94 L620,105 L20,105 Z" fill="url(#gArea)"/>
+          <path d="M20,30 L120,38 L220,52 L320,60 L420,76 L520,86 L620,94" fill="none" stroke="#215ad1" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="20" cy="30" r="4" fill="#215ad1"/>
+          <circle cx="320" cy="60" r="4" fill="#215ad1"/>
+          <circle cx="620" cy="94" r="4.5" fill="#16794c"/>
+          <text x="16" y="18" font-size="11" fill="#64748b">34%</text>
+          <text x="594" y="82" font-size="11" font-weight="700" fill="#16794c">11%</text>
+        </svg>
+      </div>
+
+      <div class="section-label"><span>需要你确认的事项</span></div>
+      <div class="panel">
+        ${state.privacyEvents
+          .filter((e) => e.status === 'pending')
+          .map(
+            (e) => `<div class="list-row">
+              <div class="row-icon danger">${ICONS.shield}</div>
+              <div class="row-body">
+                <div class="row-title">${esc(e.summary)} <span class="pill danger">待处理</span></div>
+                <div class="row-sub">${esc(e.tool)} · ${esc(e.time)}</div>
+              </div>
+              <button class="btn btn-sm btn-primary" data-act="service-page" data-page="privacy" data-sub="pending">去处理</button>
+            </div>`
+          )
+          .join('')}
+        ${state.candidates
+          .filter((c) => !c.adopted)
+          .map(
+            (c) => `<div class="list-row">
+              <div class="row-icon purple">${ICONS.spark}</div>
+              <div class="row-body">
+                <div class="row-title">${esc(c.title)} <span class="pill blue">候选经验</span></div>
+                <div class="row-sub">来源：${esc(c.fromQuote)}</div>
+              </div>
+              <button class="btn btn-sm btn-soft" data-act="service-page" data-page="experiences" data-sub="candidates">查看效果对比</button>
+            </div>`
+          )
+          .join('')}
       </div>
     `;
   }
 
-  function renderAudit(state) {
-    const sub = state.serviceSubTab.audit;
+  function renderPrivacy(state) {
+    const sub = state.privacySub;
+    const list =
+      sub === 'pending'
+        ? state.privacyEvents.filter((e) => e.status === 'pending')
+        : state.privacyEvents;
+
     return `
-      <div class="page-header">
+      <div class="heading">
         <div>
-          <h1>使用审计 & 隐私外发防护工作台</h1>
-          <p>支持 OpenAI/Codex、DeepSeek、Claude 三种文本 JSON 协议；不可审查上传与压缩载荷直接拒止，绝不自动重试原客户端。</p>
+          <h1>隐私外发防护</h1>
+          <p>在请求离开本机前自动识别密钥、口令与个人路径。被拦下的内容可查看脱敏预览后再决定是否发出。</p>
         </div>
       </div>
 
-      <div class="subtabs">
-        <button class="subtab ${sub === 'privacy' ? 'active' : ''}" data-act="service-tab" data-tab="audit" data-sub="privacy">🛡️ 隐私防护闸门（${state.audits.length}）</button>
-        <button class="subtab ${sub === 'sessions' ? 'active' : ''}" data-act="service-tab" data-tab="audit" data-sub="sessions">📑 全量会话与原文审计（${state.sessions.length}）</button>
+      <div class="seg">
+        <button class="${sub === 'pending' ? 'active' : ''}" data-act="service-page" data-page="privacy" data-sub="pending">待确认（${state.privacyEvents.filter((e) => e.status === 'pending').length}）</button>
+        <button class="${sub === 'history' ? 'active' : ''}" data-act="service-page" data-page="privacy" data-sub="history">全部记录（${state.privacyEvents.length}）</button>
       </div>
 
       ${
-        sub === 'privacy'
-          ? state.audits
+        list.length === 0
+          ? '<div class="panel panel-pad" style="color:var(--muted)">当前没有待确认的敏感外发拦截，所有合规请求均正常放行。</div>'
+          : list
               .map(
-                (a) => `<div class="card">
-                  <div class="card-head">
-                    <div>
-                      <span class="badge ${a.action === 'blocked' ? 'danger' : 'ok'}">${esc(a.statusText)}</span>
-                      <strong style="margin-left:8px">${esc(a.riskType)}</strong>
-                      <code style="margin-left:8px">${esc(a.reqId)}</code>
-                    </div>
+                (ev) => `<div class="panel panel-pad">
+                  <div class="row-between">
                     <div class="row">
-                      <small style="color:var(--text-muted)">${esc(a.time)} · ${esc(a.tool.toUpperCase())} · 规则 <code>${esc(a.rule)}</code></small>
-                      ${
-                        a.action === 'blocked' && a.rule !== 'format.unsupported_binary'
-                          ? `<button class="btn btn-sm btn-success" data-act="resolve-audit" data-id="${a.reqId}" data-decision="release">✓ 领取脱敏候选并放行</button>
-                             <button class="btn btn-sm btn-danger" data-act="resolve-audit" data-id="${a.reqId}" data-decision="block">✕ 保持阻断</button>`
-                          : ''
-                      }
+                      <span class="pill ${ev.status === 'pending' ? 'danger' : ev.status === 'released' ? 'ok' : ''}">
+                        ${ev.status === 'pending' ? '已拦截 · 待确认' : ev.status === 'released' ? '已脱敏放行' : '已取消发送'}
+                      </span>
+                      <strong style="font-size:15px">${esc(ev.summary)}</strong>
+                    </div>
+                    <span style="font-size:12px;color:var(--muted)">${esc(ev.tool)} · ${esc(ev.time)}</span>
+                  </div>
+
+                  <div class="privacy-compare">
+                    <div class="privacy-pane">
+                      <div style="font-size:11.5px;font-weight:700;color:var(--red);margin-bottom:6px">原始内容（保留在本机）</div>
+                      <div>${renderParts(ev.rawParts)}</div>
+                    </div>
+                    <div class="privacy-pane safe">
+                      <div style="font-size:11.5px;font-weight:700;color:var(--green);margin-bottom:6px">脱敏后安全预览</div>
+                      <div>${renderParts(ev.safeParts)}</div>
                     </div>
                   </div>
-                  <div class="grid grid-2">
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:4px">拦截前原文（仅留存本机加密库，未外发）</div>
-                      <pre class="code">${esc(a.rawSnippet)}</pre>
-                    </div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:var(--success);margin-bottom:4px">脱敏/别名化后候选载荷</div>
-                      <pre class="code">${esc(a.redactedSnippet)}</pre>
-                    </div>
-                  </div>
+
+                  ${
+                    ev.status === 'pending'
+                      ? `<div class="row" style="margin-top:14px;justify-content:flex-end">
+                          <button class="btn btn-sm" data-act="resolve-privacy" data-id="${ev.id}" data-decision="blocked">取消发送</button>
+                          <button class="btn btn-sm btn-primary" data-act="resolve-privacy" data-id="${ev.id}" data-decision="released">确认按脱敏版本继续</button>
+                        </div>`
+                      : ''
+                  }
                 </div>`
               )
               .join('')
-          : `<div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>会话 ID</th><th>标题与项目</th><th>工具</th><th>Overclaim 监测</th><th>操作</th></tr></thead>
-                  <tbody>
-                    ${state.sessions
-                      .map(
-                        (s) => `<tr>
-                          <td><code>${esc(s.id)}</code></td>
-                          <td><b>${esc(s.title)}</b><br><small style="color:var(--text-muted)">${esc(s.project)}</small></td>
-                          <td><span class="badge">${esc(s.tool.toUpperCase())}</span></td>
-                          <td>${s.hasOverclaim ? '<span class="badge danger">⚠️ 检测到无证据完成声明</span>' : '<span class="badge ok">✅ 附带真实测试证据</span>'}</td>
-                          <td><button class="btn btn-sm" data-act="jump-client-session" data-id="${s.id}">在阅读器查看</button></td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>`
       }
     `;
   }
 
-  function renderQuality(state) {
-    const sub = state.serviceSubTab.quality;
+  function renderExperiences(state) {
+    const sub = state.expSub;
     return `
-      <div class="page-header">
+      <div class="heading">
         <div>
-          <h1>质量评估（反馈挖掘与 Overclaim 监测）</h1>
-          <p>源自 TraceMason 价值验证体系：用真实执行证据区分“可用”与“有效”，防止模型在缺测试证据时宣称任务完成。</p>
+          <h1>经验与技能</h1>
+          <p>将你在日常会话中的纠正提炼为有边界的工作经验，对比实际效果后再决定启用或随时停用。</p>
         </div>
       </div>
 
-      <div class="subtabs">
-        <button class="subtab ${sub === 'feedback' ? 'active' : ''}" data-act="service-tab" data-tab="quality" data-sub="feedback">📌 反馈与返工捕获池（${state.feedbacks.length}）</button>
-        <button class="subtab ${sub === 'reports' ? 'active' : ''}" data-act="service-tab" data-tab="quality" data-sub="reports">📊 周期质量与成本报告</button>
-      </div>
-
-      ${
-        sub === 'feedback'
-          ? `<div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>反馈 ID / 来源</th><th>工具</th><th>用户原始纠偏</th><th>状态</th><th>流转操作</th></tr></thead>
-                  <tbody>
-                    ${state.feedbacks
-                      .map(
-                        (f) => `<tr>
-                          <td><b>${esc(f.id)}</b><br><code>${esc(f.eventId)}</code></td>
-                          <td><span class="badge">${esc(f.tool.toUpperCase())}</span></td>
-                          <td>「${esc(f.userQuote)}」</td>
-                          <td><span class="badge ${f.status === 'promoted' ? 'ok' : 'warn'}">${f.status === 'promoted' ? '已提炼为候选规则' : '新捕获待提炼'}</span></td>
-                          <td>
-                            ${
-                              f.status === 'new'
-                                ? `<button class="btn btn-sm btn-primary" data-act="promote-fb" data-id="${f.id}">提炼为有边界候选经验 →</button>`
-                                : `<button class="btn btn-sm" data-act="service-tab" data-tab="evolution" data-sub="candidates">查看候选</button>`
-                            }
-                          </td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>`
-          : `<div class="grid grid-3">
-              <div class="kpi">
-                <div class="kpi-label">近 7 天真实任务数</div>
-                <div class="kpi-val">42 次</div>
-                <div class="kpi-meta">Codex 26 · Claude 12 · Gemini 4</div>
-              </div>
-              <div class="kpi">
-                <div class="kpi-label">重复纠偏率变化</div>
-                <div class="kpi-val" style="color:var(--success)">34% → 11%</div>
-                <div class="kpi-meta">应用经验证 Skill 后实测下降 23pp</div>
-              </div>
-              <div class="kpi">
-                <div class="kpi-label">经验注入平均 Token 增量</div>
-                <div class="kpi-val">+133 tok</div>
-                <div class="kpi-meta">成本可追溯 · 未知费用不估算为 0</div>
-              </div>
-            </div>`
-      }
-    `;
-  }
-
-  function renderEvolution(state) {
-    const sub = state.serviceSubTab.evolution;
-    return `
-      <div class="page-header">
-        <div>
-          <h1>经验与 Skills 进化中枢（核心灵魂）</h1>
-          <p>“你纠正过的问题，不该每次重教。”—— 每条经验必须写清来源、适用边界，通过 A/B 对照验证后方可发布，且随时可撤销。</p>
-        </div>
-      </div>
-
-      <div class="subtabs">
-        <button class="subtab ${sub === 'candidates' ? 'active' : ''}" data-act="service-tab" data-tab="evolution" data-sub="candidates">1. 经验候选（${state.candidates.length}）</button>
-        <button class="subtab ${sub === 'experiments' ? 'active' : ''}" data-act="service-tab" data-tab="evolution" data-sub="experiments">2. A/B 对照验证实验场</button>
-        <button class="subtab ${sub === 'catalog' ? 'active' : ''}" data-act="service-tab" data-tab="evolution" data-sub="catalog">3. Skill 资产库（${state.skills.length}）</button>
+      <div class="seg">
+        <button class="${sub === 'candidates' ? 'active' : ''}" data-act="service-page" data-page="experiences" data-sub="candidates">待验证候选（${state.candidates.filter((c) => !c.adopted).length}）</button>
+        <button class="${sub === 'active' ? 'active' : ''}" data-act="service-page" data-page="experiences" data-sub="active">已启用资产（${state.experiences.length}）</button>
       </div>
 
       ${
         sub === 'candidates'
           ? state.candidates
               .map(
-                (c) => `<div class="card">
-                  <div class="card-head">
+                (c) => `<div class="panel panel-pad">
+                  <div class="row-between" style="margin-bottom:8px">
                     <div>
-                      <span class="badge purple">${esc(c.id)}</span>
-                      <strong style="margin-left:8px">${esc(c.title)}</strong>
+                      <div style="font-size:16px;font-weight:700">${esc(c.title)}</div>
+                      <div style="font-size:12.5px;color:var(--muted);margin-top:2px">来自你的纠正：${esc(c.fromQuote)} · 适用范围：${esc(c.scope)}</div>
                     </div>
                     <div class="row">
-                      <span class="badge">来源：${esc(c.sourceEventId)}</span>
-                      <button class="btn btn-sm btn-primary" data-act="run-ab" data-id="${c.id}">🧪 运行无规则 vs 有规则 A/B 实验</button>
-                    </div>
-                  </div>
-                  <p style="margin:6px 0;font-size:13px"><b>适用边界：</b>${esc(c.scope)}</p>
-                  <p style="margin:6px 0;font-size:13px"><b>规则正文：</b>${esc(c.ruleText)}</p>
-                  <div class="row" style="margin-top:8px">
-                    <span class="badge ok">必含检查：${c.mustInclude.map(esc).join('、')}</span>
-                    <span class="badge danger">禁用模式：${c.mustNotInclude.map(esc).join('、')}</span>
-                  </div>
-                </div>`
-              )
-              .join('')
-          : sub === 'experiments'
-          ? state.candidates
-              .map(
-                (c) => `<div class="card">
-                  <div class="card-head">
-                    <div>
-                      <strong>${esc(c.title)}</strong> <code style="margin-left:6px">${esc(c.id)}</code>
-                    </div>
-                    <div class="row">
-                      <button class="btn btn-sm" data-act="run-ab" data-id="${c.id}">▶ ${c.abResult ? '重跑 A/B 对照' : '启动 A/B 对照实验'}</button>
                       ${
-                        c.experimentStatus === 'passed' && !c.publishedSkillId
-                          ? `<button class="btn btn-sm btn-success" data-act="publish-skill" data-id="${c.id}">🚀 验收通过 · 发布为 Skill v1.0</button>`
-                          : c.publishedSkillId
-                          ? `<span class="badge ok">已发布 (${esc(c.publishedSkillId)})</span>`
-                          : ''
+                        c.adopted
+                          ? '<span class="pill ok">已启用并同步</span>'
+                          : c.verified
+                          ? `<button class="btn btn-sm btn-primary" data-act="adopt-cand" data-id="${c.id}">启用并同步至客户端</button>`
+                          : `<button class="btn btn-sm btn-soft" data-act="verify-cand" data-id="${c.id}">运行效果对比</button>`
                       }
                     </div>
                   </div>
-                  ${
-                    c.abResult
-                      ? `<div class="ab-grid">
-                          <div class="ab-box fail">
-                            <div class="row-between" style="margin-bottom:6px">
-                              <b>对照组（无规则基线）</b>
-                              <span class="badge danger">${c.abResult.baseline.tokens} tokens</span>
-                            </div>
-                            <div style="font-size:13px;margin-bottom:8px">${esc(c.abResult.baseline.output)}</div>
-                            <div style="font-size:12px;font-weight:700;color:var(--danger)">${esc(c.abResult.baseline.check)}</div>
-                          </div>
-                          <div class="ab-box pass">
-                            <div class="row-between" style="margin-bottom:6px">
-                              <b>实验组（注入候选规则）</b>
-                              <span class="badge ok">${c.abResult.treatment.tokens} tokens (${esc(c.abResult.treatment.deltaTokens)})</span>
-                            </div>
-                            <div style="font-size:13px;margin-bottom:8px">${esc(c.abResult.treatment.output)}</div>
-                            <div style="font-size:12px;font-weight:700;color:var(--success)">${esc(c.abResult.treatment.check)}</div>
-                          </div>
-                        </div>`
-                      : '<p style="color:var(--text-muted);font-size:13px">点击上方「启动 A/B 对照实验」，同模型、同任务分别执行无规则与有规则调用，并跑确定性检查。</p>'
-                  }
+
+                  <div class="compare-grid">
+                    <div class="compare-card">
+                      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">使用前（原回答）</div>
+                      <div style="font-size:13px;line-height:1.65;white-space:pre-wrap">${esc(c.beforeExample)}</div>
+                    </div>
+                    <div class="compare-card after">
+                      <div class="row-between" style="margin-bottom:6px">
+                        <span style="font-size:12px;font-weight:700;color:var(--green)">应用经验后</span>
+                        <span class="pill ok">${c.verified ? '已验证有效' : esc(c.costDelta)}</span>
+                      </div>
+                      <div style="font-size:13px;line-height:1.65;white-space:pre-wrap">${esc(c.afterExample)}</div>
+                    </div>
+                  </div>
                 </div>`
               )
               .join('')
-          : `<div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>Skill 名称 / 版本</th><th>来源与作用域</th><th>实测效果证据</th><th>状态</th><th>治理操作</th></tr></thead>
-                  <tbody>
-                    ${state.skills
-                      .map(
-                        (s) => `<tr>
-                          <td><b>${esc(s.name)}</b> <span class="badge purple">${esc(s.version)}</span></td>
-                          <td><code>${esc(s.source)}</code><br><small style="color:var(--text-muted)">${esc(s.scope)}</small></td>
-                          <td style="color:var(--success);font-size:12.5px">${esc(s.effectRate)}</td>
-                          <td><span class="badge ${s.status === 'active' ? 'ok' : 'danger'}">${s.status === 'active' ? '生效中（同族唯一）' : '已停用'}</span></td>
-                          <td><button class="btn btn-sm" data-act="toggle-skill" data-id="${s.id}">${s.status === 'active' ? '撤销/停用' : '重新启用'}</button></td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
+          : `<div class="panel">
+              ${state.experiences
+                .map(
+                  (e) => `<div class="list-row">
+                    <div class="row-icon purple">${ICONS.spark}</div>
+                    <div class="row-body">
+                      <div class="row-title">${esc(e.title)} <span class="pill">${esc(e.version)}</span></div>
+                      <div class="row-sub">${esc(e.summary)} · <span style="color:var(--green)">${esc(e.impact)}</span></div>
+                    </div>
+                    <button class="switch ${e.active ? 'on' : ''}" data-act="toggle-exp" data-id="${e.id}" aria-label="启用或停用"></button>
+                  </div>`
+                )
+                .join('')}
             </div>`
       }
     `;
   }
 
-  function renderSystem(state) {
-    const sub = state.serviceSubTab.system;
-    const dev = state.device;
+  function renderConnect(state) {
+    const sub = state.connectSub;
     return `
-      <div class="page-header">
+      <div class="heading">
         <div>
-          <h1>系统管理、设备授权与本地 Ops</h1>
-          <p>管理多供应商透明路由、签发一次性设备激活码，以及基于 SQLite Online Backup API 的一致性快照与恢复演练。</p>
+          <h1>接入与设备</h1>
+          <p>管理你的模型线路、已配对的 Mac 客户端设备与本机数据备份。</p>
         </div>
       </div>
 
-      <div class="subtabs">
-        <button class="subtab ${sub === 'devices' ? 'active' : ''}" data-act="service-tab" data-tab="system" data-sub="devices">🔐 客户端设备接入（8769）</button>
-        <button class="subtab ${sub === 'providers' ? 'active' : ''}" data-act="service-tab" data-tab="system" data-sub="providers">🔌 API 账号与路由</button>
-        <button class="subtab ${sub === 'ops' ? 'active' : ''}" data-act="service-tab" data-tab="system" data-sub="ops">💾 本地 Ops 备份与演练</button>
+      <div class="seg">
+        <button class="${sub === 'devices' ? 'active' : ''}" data-act="service-page" data-page="connect" data-sub="devices">已连接设备</button>
+        <button class="${sub === 'providers' ? 'active' : ''}" data-act="service-page" data-page="connect" data-sub="providers">模型线路</button>
+        <button class="${sub === 'backup' ? 'active' : ''}" data-act="service-page" data-page="connect" data-sub="backup">数据备份</button>
       </div>
 
       ${
         sub === 'devices'
-          ? `<div class="card">
-              <div class="card-head">
+          ? `<div class="panel panel-pad">
+              <div class="row-between" style="margin-bottom:14px">
                 <div>
-                  <h2 class="card-title">签发一次性激活码（有效期 1 小时）</h2>
-                  <div class="card-sub">客户端绑定状态：<b>${dev.paired ? '🟢 ' + esc(dev.deviceName) + ' 已绑定 (Gen-' + dev.currentGen + ')' : '🟠 尚未绑定'}</b></div>
+                  <div style="font-size:15px;font-weight:700">添加新设备</div>
+                  <div style="font-size:12.5px;color:var(--muted)">生成一次性 6 位配对码，在另一台 Mac 的客户端输入即可完成加密配对。</div>
                 </div>
-                <button class="btn btn-primary" data-act="issue-code">＋ 签发新激活码</button>
+                <button class="btn btn-primary btn-sm" data-act="issue-code">生成新配对码</button>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>一次性激活码</th><th>授权账号</th><th>签发时间</th><th>状态</th></tr></thead>
-                  <tbody>
-                    ${dev.issuedCodes
-                      .map(
-                        (c) => `<tr>
-                          <td><code><b>${esc(c.code)}</b></code></td>
-                          <td><code>${esc(c.accountId)}</code></td>
-                          <td>${esc(c.createdAt)}（有效 ${esc(c.expiresIn)}）</td>
-                          <td><span class="badge ${c.used ? 'ok' : 'accent'}">${c.used ? '已核销绑定' : '待客户端绑定'}</span></td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
+              ${state.server.pairingCodes
+                .map(
+                  (c) => `<div class="list-row" style="padding-inline:0">
+                    <div class="row-body">
+                      <div class="row-title"><code style="font-size:16px;letter-spacing:2px">${esc(c.code)}</code> <span class="pill ${c.used ? 'ok' : 'blue'}">${c.used ? '已使用' : esc(c.expires)}</span></div>
+                      <div class="row-sub">${esc(c.note)}</div>
+                    </div>
+                  </div>`
+                )
+                .join('')}
+            </div>
+            <div class="panel">
+              ${state.server.devices
+                .map(
+                  (d) => `<div class="list-row">
+                    <div class="row-icon ok">M</div>
+                    <div class="row-body">
+                      <div class="row-title">${esc(d.name)} <span class="pill ok">${esc(d.status)}</span></div>
+                      <div class="row-sub">已纳管 ${d.toolsCount} 个开发工具 · 最近活跃：${esc(d.lastActive)}</div>
+                    </div>
+                  </div>`
+                )
+                .join('')}
             </div>`
           : sub === 'providers'
-          ? `<div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>账号名称</th><th>协议（不做订阅转换）</th><th>本地兼容网关路径</th><th>隐私策略</th></tr></thead>
-                  <tbody>
-                    ${state.providers
-                      .map(
-                        (p) => `<tr>
-                          <td><b>${esc(p.name)}</b></td>
-                          <td>${esc(p.protocol)} · <code>${esc(p.model)}</code></td>
-                          <td><code>${esc(p.proxyPath)}</code></td>
-                          <td>秘密：<b>${p.secretPolicy}</b> / 身份：<b>${p.identityPolicy}</b></td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
+          ? `<div class="panel">
+              ${state.providers
+                .map(
+                  (p) => `<div class="list-row">
+                    <div class="row-icon">${esc(p.vendor[0])}</div>
+                    <div class="row-body">
+                      <div class="row-title">${esc(p.name)} <span class="pill">${esc(p.model)}</span></div>
+                      <div class="row-sub">${esc(p.endpoint)} · 秘密：${esc(p.secretRule)} · 身份：${esc(p.identityRule)}</div>
+                    </div>
+                    <span class="pill ok">正常</span>
+                  </div>`
+                )
+                .join('')}
             </div>`
-          : `<div class="card">
-              <div class="card-head">
+          : `<div class="panel panel-pad">
+              <div class="row-between" style="margin-bottom:14px">
                 <div>
-                  <h2 class="card-title">SQLite 在线快照与隔离恢复演练</h2>
-                  <div class="card-sub">数据目录：${esc(state.ops.dbSize)} · 备份文件权限 0600，不包含主密钥</div>
+                  <div style="font-size:15px;font-weight:700">本机数据快照</div>
+                  <div style="font-size:12.5px;color:var(--muted)">定期备份会话与经验库，不包含你的 API 密钥。</div>
                 </div>
-                <button class="btn btn-primary" data-act="create-backup">💾 创建一致性在线备份</button>
+                <button class="btn btn-primary btn-sm" data-act="create-backup">立即创建备份</button>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>备份 ID</th><th>创建时间</th><th>SHA-256 摘要</th><th>校验与隔离演练</th></tr></thead>
-                  <tbody>
-                    ${state.ops.backups
-                      .map(
-                        (b) => `<tr>
-                          <td><code>${esc(b.id)}</code></td>
-                          <td>${esc(b.time)}</td>
-                          <td><code>${esc(b.sha256)}</code></td>
-                          <td>
-                            <span class="badge ok">摘要完整</span>
-                            ${
-                              b.rehearsed
-                                ? '<span class="badge ok" style="margin-left:6px">隔离恢复演练通过</span>'
-                                : `<button class="btn btn-sm" style="margin-left:6px" data-act="rehearse-backup" data-id="${b.id}">执行隔离恢复演练</button>`
-                            }
-                          </td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>
+              ${state.backups
+                .map(
+                  (b) => `<div class="list-row" style="padding-inline:0">
+                    <div class="row-body">
+                      <div class="row-title">${esc(b.id)}</div>
+                      <div class="row-sub">大小 ${esc(b.size)}</div>
+                    </div>
+                    <span class="pill ok">${esc(b.status)}</span>
+                  </div>`
+                )
+                .join('')}
             </div>`
       }
     `;
@@ -443,50 +346,66 @@
 
   global.TMServiceViews = {
     render(state) {
-      const blockedCount = state.audits.filter((a) => a.action === 'blocked').length;
-      const newFbCount = state.feedbacks.filter((f) => f.status === 'new').length;
-      const pendingExpCount = state.candidates.filter((c) => !c.publishedSkillId).length;
+      const p = state.servicePage;
+      const pendingPrivacy = state.privacyEvents.filter((e) => e.status === 'pending').length;
+      const pendingCand = state.candidates.filter((c) => !c.adopted).length;
+      const crumbs = {
+        overview: 'TraceMason 控制台 / 概览',
+        privacy: 'TraceMason 控制台 / 隐私外发防护',
+        experiences: 'TraceMason 控制台 / 经验与技能',
+        connect: 'TraceMason 控制台 / 接入与设备',
+      };
 
-      const navItems = [
-        { id: 'overview', label: '📊 工作概览', pill: '' },
-        { id: 'audit', label: '🛡️ 使用审计与隐私', pill: blockedCount || '' },
-        { id: 'quality', label: '🎯 质量评估与反馈', pill: newFbCount || '' },
-        { id: 'evolution', label: '🧬 经验与 Skills', pill: pendingExpCount || '' },
-        { id: 'system', label: '⚙️ 系统与设备运维', pill: '' },
-      ];
-
-      let content = '';
-      if (state.serviceTab === 'overview') content = renderOverview(state);
-      else if (state.serviceTab === 'audit') content = renderAudit(state);
-      else if (state.serviceTab === 'quality') content = renderQuality(state);
-      else if (state.serviceTab === 'evolution') content = renderEvolution(state);
-      else content = renderSystem(state);
+      let body = '';
+      if (p === 'overview') body = renderOverview(state);
+      else if (p === 'privacy') body = renderPrivacy(state);
+      else if (p === 'experiences') body = renderExperiences(state);
+      else body = renderConnect(state);
 
       return `
         <div class="shell">
           <aside class="sidebar">
-            <div class="side-head">
-              <div class="side-head-title">TraceMason Service</div>
-              <div class="side-head-sub">私有网关与经验治理中枢</div>
+            <div class="service-brand">
+              <div class="service-icon">T</div>
+              <div>
+                <strong>TraceMason</strong>
+                <span>个人服务端控制台</span>
+              </div>
             </div>
-            <div class="nav-group">
-              <div class="nav-group-label">服务控制台</div>
-              ${navItems
-                .map(
-                  (item) => `<button class="nav-btn ${state.serviceTab === item.id ? 'active' : ''}" data-act="service-tab" data-tab="${item.id}">
-                    <span>${item.label}</span>
-                    ${item.pill ? `<span class="nav-pill">${item.pill}</span>` : ''}
-                  </button>`
-                )
-                .join('')}
-            </div>
-            <div class="side-footer">
-              <div>管理口：<code>127.0.0.1:8766</code></div>
-              <div style="margin-top:3px">代理口：<code>127.0.0.1:8768</code></div>
-              <div style="margin-top:3px">设备口：<code>:8769</code> (独立隔离)</div>
+
+            <div class="nav-sec">工作台</div>
+            <button class="nav-item ${p === 'overview' ? 'active' : ''}" data-act="service-page" data-page="overview">
+              ${ICONS.home} 概览
+            </button>
+            <button class="nav-item ${p === 'privacy' ? 'active' : ''}" data-act="service-page" data-page="privacy">
+              ${ICONS.shield} 隐私外发防护
+              ${pendingPrivacy ? `<span class="nav-count alert">${pendingPrivacy}</span>` : ''}
+            </button>
+            <button class="nav-item ${p === 'experiences' ? 'active' : ''}" data-act="service-page" data-page="experiences">
+              ${ICONS.spark} 经验与技能
+              ${pendingCand ? `<span class="nav-count">${pendingCand}</span>` : ''}
+            </button>
+
+            <div class="nav-sec">配置与安全</div>
+            <button class="nav-item ${p === 'connect' ? 'active' : ''}" data-act="service-page" data-page="connect">
+              ${ICONS.plug} 接入与设备
+            </button>
+
+            <div class="side-bottom" style="padding:12px 10px 0;font-size:11.5px;color:#758ba8">
+              <div>仅本机回环可访问</div>
+              <div style="margin-top:2px">原文不写入外部云端</div>
             </div>
           </aside>
-          <main class="main">${content}</main>
+
+          <section class="work">
+            <header class="work-head">
+              <span>${crumbs[p] || ''}</span>
+              <span>127.0.0.1:8766</span>
+            </header>
+            <main class="work-main">
+              <div class="work-wrap">${body}</div>
+            </main>
+          </section>
         </div>
       `;
     },
