@@ -3,27 +3,29 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason · 完整功能交互原型（Client Mini × Core Service）</title>
+  <title>TraceMason 0.0.1 · 双端交互原型</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="stage-bar">
     <div class="stage-brand">
       <span class="stage-mark">Tm</span>
-      <span>TraceMason</span>
+      <span>TraceMason 0.0.1</span>
     </div>
 
-    <div class="stage-switch" role="tablist" aria-label="双端切换">
-      <button class="stage-btn active" data-surface="client">macOS 客户端</button>
-      <button class="stage-btn" data-surface="service">服务端控制台</button>
-      <button class="stage-btn" data-surface="split">双端并排联调</button>
+    <div class="stage-switch" role="tablist" aria-label="客户端与服务端切换">
+      <button class="stage-btn active" data-surface="client">Client Mini <i id="client-dot" class="dot-alert" style="display:none"></i></button>
+      <button class="stage-btn" data-surface="server">Server <i id="server-dot" class="dot-alert" style="display:none"></i></button>
     </div>
 
-    <div class="stage-meta">
-      <button id="dark-toggle" class="btn btn-sm" data-act="toggle-dark">深色外观</button>
-      <button class="btn btn-sm" data-act="reset">重置仿真</button>
+    <div class="row">
+      <button class="btn btn-sm" data-act="toggle-review">评审栏</button>
+      <button id="dark-toggle" class="btn btn-sm" data-act="toggle-dark">深色</button>
+      <button class="btn btn-sm" data-act="reset">重置</button>
     </div>
   </header>
+
+  <div id="review-bar" class="review-bar hidden"></div>
 
   <div id="viewport" class="viewport">
     <div id="pane-client" class="pane"></div>
