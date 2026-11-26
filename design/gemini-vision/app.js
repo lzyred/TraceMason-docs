@@ -167,7 +167,21 @@
 
     let head = '', body = '', foot = '';
 
-    if (d.type === 'file-preview') {
+    if (d.type === 'disk-files') {
+      const tool = state.tools[d.toolId];
+      const files = tool.diskFiles || [];
+      head = `${esc(tool.name)} · ${tr('', '当前磁盘生效文件（回读快照）', 'Current Disk Files (Readback)')}`;
+      body = files.length ? files.map((f) => `
+        <div class="row-between" style="margin-bottom:6px">
+          <strong><code>${esc(f.path)}</code></strong>
+          <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(f.content)}">${tr('copy')}</button>
+        </div>
+        <div class="code-box" style="margin-bottom:14px">${esc(f.content)}</div>
+      `).join('') : `<div style="color:var(--text-3)">${tr('', '当前目录无生效配置文件。', 'No active config files on disk.')}</div>`;
+      foot = `<button type="button" class="btn btn-primary" data-act="close-drawer">${tr('close')}</button>`;
+    }
+
+    else if (d.type === 'file-preview') {
       const tool = state.tools[d.toolId];
       const route = tool.routes.find((r) => r.id === d.routeId);
       const afterFiles = global.TM.buildToolFiles(tool, route);
@@ -175,8 +189,8 @@
       head = `${esc(tool.name)} · ${esc(route.name)}`;
       body = diffs.map((df) => `
         <div class="row-between" style="margin-bottom:6px">
-          <strong><code>${esc(df.path)}</code></strong>
-          <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(df.fullContent)}">${tr('copy')}</button>
+          <strong><code>${esc(df.path)}</code> ${df.removed ? `<span class="pill warn">${tr('', '切换后不再写入此文件', 'Not written in target mode')}</span>` : ''}</strong>
+          ${!df.removed ? `<button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(df.fullContent)}">${tr('copy')}</button>` : ''}
         </div>
         <div class="code-box" style="margin-bottom:14px">${df.lines.map((l) => `<span class="${l.type === 'add' ? 'add' : l.type === 'del' ? 'del' : ''}">${esc(l.text)}</span>`).join('')}</div>
       `).join('');
@@ -193,7 +207,11 @@
           <div class="field"><label for="re-mode">${tr('', '接入方式', 'Mode')}</label><select id="re-mode" class="select"><option value="direct" ${!r||r.mode==='direct'?'selected':''}>${tr('directBadge')}</option><option value="managed" ${r?.mode==='managed'?'selected':''}>${tr('managedBadge')}</option></select></div>
           <div class="field"><label for="re-acct">${tr('', '托管目标账号（仅托管模式）', 'Managed Account')}</label><select id="re-acct" class="select">${state.serverAccounts.map((a) => `<option value="${a.id}" ${r?.accountId===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
         </div>
-        ${tool.id === 'codex' || tool.id === 'gemini' ? `<div class="field"><label for="re-auth">${tr('', '认证方式', 'Auth Mode')}</label><select id="re-auth" class="select"><option value="api_key" ${!r||r.authMode!=='official_oauth'?'selected':''}>API Key</option><option value="official_oauth" ${r?.authMode==='official_oauth'?'selected':''}>Official OAuth</option></select></div>` : ''}
+        ${tool.id === 'codex' ? `<div class="field"><label for="re-auth">${tr('', 'Codex 认证文件格式', 'Codex Auth Format')}</label><select id="re-auth" class="select">
+          <option value="auth_json_key" ${!r||r.authMode==='auth_json_key'?'selected':''}>config.toml + auth.json (OPENAI_API_KEY)</option>
+          <option value="inline_bearer" ${r?.authMode==='inline_bearer'?'selected':''}>config.toml 内联令牌 (experimental_bearer_token)</option>
+          <option value="official_oauth" ${r?.authMode==='official_oauth'?'selected':''}>Official OAuth (auth.json)</option>
+        </select></div>` : (tool.id === 'gemini' ? `<div class="field"><label for="re-auth">${tr('', '认证方式', 'Auth Mode')}</label><select id="re-auth" class="select"><option value="api_key" ${!r||r.authMode!=='official_oauth'?'selected':''}>API Key (.env + settings.json)</option><option value="official_oauth" ${r?.authMode==='official_oauth'?'selected':''}>Official OAuth (settings.json)</option></select></div>` : '')}
         <div class="field"><label for="re-url">${tr('', '上游 / 网关地址', 'Endpoint URL')}</label><input id="re-url" class="input" value="${esc(r ? r.baseUrl : 'https://api.openai.com/v1')}" /></div>
         <div class="field"><label for="re-model">${tr('', '默认模型', 'Model')}</label><input id="re-model" class="input" value="${esc(r ? r.model : 'gpt-5.2-codex')}" /></div>
         <div class="field"><label for="re-token">${tr('', '凭据密钥（留空保留原凭据；缺凭据线路请在此补填）', 'Credential Secret (fill in if missing)')}</label><input id="re-token" type="password" autocomplete="off" class="input" placeholder="${r && r.hasCredential ? esc(r.token) : tr('', '输入虚构凭据...', 'Enter key...')}" /></div>`;
@@ -297,11 +315,27 @@
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="do-apply-skill-diff" data-sess="${s.id}" data-cor="${cor.id}" data-rev="${sk.localRev}">${tr('', '确认应用', 'Apply Diff')}</button>`;
     }
 
+    else if (d.type === 'confirm-restore-session') {
+      head = tr('', `确认恢复会话历史备份 (v${d.targetRev})`, `Confirm Session Restore (v${d.targetRev})`);
+      body = `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div><strong>${tr('', '当前本机状态', 'Current local')}：</strong>v${d.currentLocalRev}（${d.currentMsgCount} ${tr('', '条消息', 'messages')}，已备份至 v${d.currentRemoteRev}）</div>
+          <div style="margin-top:6px"><strong>${tr('', '目标恢复版本', 'Target backup')}：</strong>v${d.targetRev}（${d.targetMsgCount} ${tr('', '条消息', 'messages')} · ${esc(d.targetTime)}）</div>
+        </div>
+        ${d.hasUnsavedLocal || d.unsavedMsgs > 0
+          ? `<div class="callout danger">⚠️ <strong>${tr('', '影响范围警告', 'Overwrite Impact')}：</strong>${tr('', `当前本机存在尚未备份的新改动（将替换 ${d.unsavedMsgs} 条较新消息）。建议选择「保留本地副本并恢复」以免丢失。`, `Local session has unsaved newer messages (${d.unsavedMsgs} will be replaced). Consider keeping a local copy.`)}</div>`
+          : `<div class="callout warn">${tr('', '将把本机会话消息替换为所选历史备份版本。', 'This will replace local messages with the selected backup.')}</div>`}`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>
+        <button type="button" class="btn" data-act="do-restore-sess-overwrite" data-id="${d.sessId}" data-rev="${d.targetRev}">${tr('', `直接覆盖为 v${d.targetRev}`, `Overwrite to v${d.targetRev}`)}</button>
+        <button type="button" class="btn btn-primary" data-act="do-restore-sess-keep" data-id="${d.sessId}" data-rev="${d.targetRev}">${tr('', '保留本地副本并恢复', 'Keep Local Copy & Restore')}</button>`;
+    }
+
     else if (d.type === 'confirm-skill-sync') {
       const sk = state.skills.find((x) => x.id === d.skillId);
       head = d.direction === 'pull' ? tr('', '确认从远端覆盖本机技能', 'Confirm Restore From Remote') : tr('', '确认将本机技能上传至远端', 'Confirm Upload To Remote');
-      body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', '已核对双方版本摘要无并发变更，确认执行本次同步覆盖？', 'Digests verified unchanged since compare. Confirm overwrite?')}</div>`;
-      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${d.direction}">${tr('', '确认覆盖', 'Confirm')}</button>`;
+      body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', `已绑定比较快照（本地 ${d.expectedLocalHash} / 远端 ${d.expectedRemoteHash}）。确认时若任一侧发生变化将自动中止。`, `Bound to compare digests (local ${d.expectedLocalHash} / remote ${d.expectedRemoteHash}). Sync aborts if either side changes.`)}</div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${d.direction}" data-lhash="${esc(d.expectedLocalHash)}" data-rhash="${esc(d.expectedRemoteHash)}">${tr('', '确认覆盖', 'Confirm')}</button>`;
     }
 
     else if (d.type === 'manual-copy') {
@@ -400,7 +434,9 @@
           token: document.getElementById('re-token')?.value,
         });
         break;
+      case 'open-disk-files': actions.openDrawer({ type: 'disk-files', toolId: el.dataset.tool }); break;
       case 'open-file-preview': actions.openDrawer({ type: 'file-preview', toolId: el.dataset.tool, routeId: el.dataset.route, allowApply: !!el.dataset.apply }); break;
+      case 'discard-draft': actions.discardRouteDraft(el.dataset.tool); break;
       case 'apply-route': actions.applyRouteSwitch(el.dataset.tool, el.dataset.route); break;
       case 'restore-snapshot': actions.restoreFromSnapshot(el.dataset.tool); break;
       case 'copy-text': handleCopy(el, el.dataset.copy || ''); break;
@@ -414,7 +450,9 @@
       case 'launch-session': actions.launchSessionCli(el.dataset.id); break;
       case 'append-msg': actions.appendSessionMessage(el.dataset.id); break;
       case 'backup-session': actions.backupSession(el.dataset.id); break;
-      case 'restore-sess-ver': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev); break;
+      case 'open-restore-sess': actions.openRestoreSessionDrawer(el.dataset.id, el.dataset.rev); break;
+      case 'do-restore-sess-keep': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev, true); break;
+      case 'do-restore-sess-overwrite': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev, false); break;
       case 'open-correction': actions.openDrawer({ type: 'add-correction', sessId: el.dataset.sess, msgId: el.dataset.msg, dirty: false }); break;
       case 'do-add-correction': actions.addSessionCorrection(el.dataset.sess, el.dataset.msg, document.getElementById('cor-txt')?.value, document.getElementById('cor-skill')?.value); break;
       case 'locate-msg': state.highlightMsgId = el.dataset.msg; render(); break;
@@ -424,7 +462,7 @@
       case 'skill-rescan-ready': actions.setSkillScanState('ready'); break;
       case 'compare-skill': actions.compareSkillVersions(el.dataset.id); break;
       case 'sync-skill': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, false); break;
-      case 'confirm-skill-sync': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, true); break;
+      case 'confirm-skill-sync': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, true, { localHash: el.dataset.lhash, remoteHash: el.dataset.rhash }); break;
       case 'skill-save-as': actions.resolveSkillConflictSaveAs(el.dataset.id); break;
       case 'toggle-skill-tool': actions.toggleSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'rescan-skill-tool': actions.rescanSkillTool(el.dataset.skill, el.dataset.tool); break;

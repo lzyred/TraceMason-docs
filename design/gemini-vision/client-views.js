@@ -25,14 +25,21 @@
     return tr('stMatched');
   }
 
+  function authModeBadge(mode) {
+    if (mode === 'auth_json_key') return 'config.toml + auth.json';
+    if (mode === 'inline_bearer') return 'config.toml 内联令牌';
+    if (mode === 'official_oauth') return 'auth.json OAuth';
+    return '';
+  }
+
   function renderTools(state) {
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
     const tool = state.tools[state.selectedTool];
-    // i1: Strictly match activeRouteId ONLY when installed & matched — NEVER fall back to routes[0]!
-    const activeRoute = tool.cliInstalled && tool.configReadState === 'matched' && tool.activeRouteId
-      ? tool.routes.find((r) => r.id === tool.activeRouteId) || null
-      : null;
+    // Hero ALWAYS reads from last disk readback (tool.liveConfig), NEVER from unapplied draft edits!
+    const live = tool.cliInstalled && tool.configReadState === 'matched' && tool.liveConfig ? tool.liveConfig : null;
+    const draftRoute = live && tool.activeRouteId ? tool.routes.find((r) => r.id === tool.activeRouteId) : null;
+    const pendingDraft = global.TM.hasPendingDraft(tool);
     const importCount = state.importCandidates.filter((c) => c.tool === tool.id && !c.imported).length;
     const verifyIsStale = tool.lastVerify && tool.lastVerify.configRevision !== tool.configRevision;
 
@@ -74,28 +81,48 @@
           <span>${esc(tool.lastWrite.error)}</span>
         </div>` : ''}
 
-      ${activeRoute ? `
+      ${pendingDraft && draftRoute ? `
+        <div class="callout warn">
+          <div class="row-between">
+            <div>
+              <strong>${tr('', '当前线路有未应用草稿（待应用）', 'Pending unapplied draft on active route')}</strong>
+              <div style="font-size:12px;margin-top:3px">
+                ${tr('', '磁盘实际生效', 'Live on disk')}${sep}<code>${esc(live.model)}</code> (${esc(authModeBadge(live.authMode) || live.mode)}) →
+                ${tr('', '草稿待写入', 'Draft')}${sep}<code>${esc(draftRoute.model)}</code> (${esc(authModeBadge(draftRoute.authMode) || draftRoute.mode)})
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-sm" data-act="discard-draft" data-tool="${tool.id}">${tr('', '放弃草稿', 'Discard')}</button>
+              <button type="button" class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${draftRoute.id}" data-apply="1">${tr('', '预览并应用', 'Preview & Apply')}</button>
+            </div>
+          </div>
+        </div>` : ''}
+
+      ${live ? `
         <div class="hero">
           <div class="hero-top">
-            <span class="pill ${activeRoute.mode === 'managed' ? 'ok' : 'blue'}">${activeRoute.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
-            <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · ${tool.lastWrite && tool.lastWrite.ok ? tr('', `已回读 (${tool.lastWrite.readbackHash})`, `Verified (${tool.lastWrite.readbackHash})`) : tr('', '配置已匹配', 'Config matched')}</span>
+            <div class="row">
+              <span class="pill ${live.mode === 'managed' ? 'ok' : 'blue'}">${live.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+              ${authModeBadge(live.authMode) ? `<span class="pill">${esc(authModeBadge(live.authMode))}</span>` : ''}
+              ${pendingDraft ? `<span class="pill warn">${tr('', '有草稿待应用', 'Draft Pending')}</span>` : ''}
+            </div>
+            <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · ${tool.lastWrite && tool.lastWrite.ok ? tr('', `磁盘回读 (${tool.lastWrite.readbackHash})`, `Disk readback (${tool.lastWrite.readbackHash})`) : tr('', '磁盘回读一致', 'Disk matched')}</span>
           </div>
-          <h2>${esc(activeRoute.name)}</h2>
+          <h2>${esc(live.name)}</h2>
           <div class="hero-meta">
-            <span>${tr('', '模型', 'Model')}${sep}<strong>${esc(activeRoute.model)}</strong></span>
-            <span>${tr('', '地址', 'Endpoint')}${sep}<code>${esc(activeRoute.baseUrl)}</code></span>
-            ${activeRoute.authMode === 'official_oauth' ? `<span class="pill blue">auth.json OAuth</span>` : ''}
+            <span>${tr('', '磁盘生效模型', 'Live Model')}${sep}<strong>${esc(live.model)}</strong></span>
+            <span>${tr('', '地址', 'Endpoint')}${sep}<code>${esc(live.baseUrl)}</code></span>
           </div>
           <div class="route-bar">
             <span class="route-node">${esc(tool.name)} CLI</span>
             <i class="route-line"></i>
-            ${activeRoute.mode === 'managed' ? `<span class="route-node"><i class="route-dot"></i>${tr('', 'TraceMason 网关', 'TraceMason Gateway')}</span><i class="route-line"></i>` : ''}
-            <span class="route-node">${activeRoute.mode === 'managed' ? tr('', '上游模型', 'Upstream Model') : tr('', '直连上游', 'Direct Upstream')}</span>
+            ${live.mode === 'managed' ? `<span class="route-node"><i class="route-dot"></i>${tr('', 'TraceMason 网关', 'TraceMason Gateway')}</span><i class="route-line"></i>` : ''}
+            <span class="route-node">${live.mode === 'managed' ? tr('', '上游模型', 'Upstream Model') : tr('', '直连上游', 'Direct Upstream')}</span>
           </div>
           <div class="hero-actions">
             <button type="button" class="btn-hero solid" data-act="cli-verify" data-tool="${tool.id}" data-payload="normal">${tr('verifyCli')}</button>
-            ${activeRoute.mode === 'managed' ? `<button type="button" class="btn-hero" data-act="open-privacy-test" data-tool="${tool.id}">${tr('privacyTest')}</button>` : ''}
-            <button type="button" class="btn-hero" data-act="open-file-preview" data-tool="${tool.id}" data-route="${activeRoute.id}">${tr('', '查看当前磁盘文件', 'Inspect Disk Files')}</button>
+            ${live.mode === 'managed' ? `<button type="button" class="btn-hero" data-act="open-privacy-test" data-tool="${tool.id}">${tr('privacyTest')}</button>` : ''}
+            <button type="button" class="btn-hero" data-act="open-disk-files" data-tool="${tool.id}">${tr('', '查看当前磁盘文件', 'Inspect Disk Files')}</button>
           </div>
         </div>` : `
         <div class="panel panel-pad">
@@ -125,18 +152,21 @@
           ${tool.lastVerify.forwardedPreview ? `<div style="font-size:12px;color:var(--text-3);margin-top:4px">${tr('', '实际外发副本', 'Forwarded payload')}${sep}<code>${esc(tool.lastVerify.forwardedPreview)}</code></div>` : ''}
         </div>` : ''}
 
-      <div class="sec-title"><span>${tr('', '已保存线路', 'Saved Routes')} (${tool.routes.length})</span><span style="font-weight:500;color:var(--text-3)">${tr('', '编辑先存草稿；切换前展示变更前后 Diff 并保留用户自定义字段', 'Edits save as draft; preview field diff before writing')}</span></div>
+      <div class="sec-title"><span>${tr('', '已保存线路', 'Saved Routes')} (${tool.routes.length})</span><span style="font-weight:500;color:var(--text-3)">${tr('', '编辑先存草稿；切换或应用草稿前均展示逐文件 Diff 并保留用户自定义字段', 'Edits save as draft; preview per-file diff before applying')}</span></div>
       ${tool.routes.length ? `
         <div class="panel">
           ${tool.routes.map((r) => {
-            const isCur = activeRoute && r.id === activeRoute.id;
+            const isCur = live && r.id === tool.activeRouteId;
+            const curHasDraft = isCur && pendingDraft;
             return `<div class="list-row ${isCur ? 'selected' : ''}">
               <div class="brand-tile lg ${tool.id}">${BRAND[tool.id]}</div>
               <div class="row-body">
                 <div class="row-title">
                   ${esc(r.name)}
                   ${isCur ? `<span class="pill ok">${tr('activeBadge')}</span>` : ''}
+                  ${curHasDraft ? `<span class="pill warn">${tr('', '待应用', 'Pending Apply')}</span>` : ''}
                   <span class="pill ${r.mode === 'managed' ? 'purple' : 'blue'}">${r.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+                  ${authModeBadge(r.authMode) ? `<span class="pill">${esc(authModeBadge(r.authMode))}</span>` : ''}
                   ${!r.hasCredential && r.authMode !== 'official_oauth' ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : ''}
                 </div>
                 <div class="row-sub"><code>${esc(r.baseUrl)}</code> · <code>${esc(r.model)}</code></div>
@@ -144,7 +174,10 @@
               <div class="row">
                 <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}" data-route="${r.id}">${!r.hasCredential && r.authMode !== 'official_oauth' ? tr('', '补填凭据', 'Add Key') : tr('editRoute')}</button>
                 <button type="button" class="btn btn-sm" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}">${tr('previewFiles')}</button>
-                ${isCur ? '' : `<button type="button" class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}" data-apply="1" ${!tool.cliInstalled ? 'disabled' : ''}>${tr('switchRoute')}</button>`}
+                ${curHasDraft
+                  ? `<button type="button" class="btn btn-sm" data-act="discard-draft" data-tool="${tool.id}">${tr('', '放弃', 'Discard')}</button>
+                     <button type="button" class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}" data-apply="1">${tr('', '预览并应用', 'Apply Draft')}</button>`
+                  : (!isCur ? `<button type="button" class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}" data-apply="1" ${!tool.cliInstalled ? 'disabled' : ''}>${tr('switchRoute')}</button>` : '')}
               </div>
             </div>`;
           }).join('')}
@@ -251,10 +284,12 @@
                 </div>
               </div>` : ''}
 
-            ${active.backupVersions.length > 1 ? `
+            ${active.restoredFromRev ? `<div class="callout ok">${tr('', `当前消息内容已还原自备份版本 v${active.restoredFromRev}`, `Current messages restored from backup v${active.restoredFromRev}`)}</div>` : ''}
+
+            ${active.backupVersions.length > 0 ? `
               <div class="row" style="margin-bottom:10px;font-size:12px;color:var(--text-3)">
-                <span>${tr('', '历史备份版本', 'Backup versions')}${sep}</span>
-                ${active.backupVersions.map((bv) => `<button type="button" class="btn btn-sm" data-act="restore-sess-ver" data-id="${active.id}" data-rev="${bv.rev}">v${bv.rev} (${bv.msgCount}${tr('', '条', ' msgs')})</button>`).join('')}
+                <span>${tr('', '历史备份版本（点击预览影响并恢复）', 'Backup versions')}${sep}</span>
+                ${active.backupVersions.map((bv) => `<button type="button" class="btn btn-sm" data-act="open-restore-sess" data-id="${active.id}" data-rev="${bv.rev}">v${bv.rev} (${bv.msgCount}${tr('', '条', ' msgs')})</button>`).join('')}
               </div>` : ''}
 
             ${active.messages.map((m) => `

@@ -4,15 +4,24 @@
   function nowHMS() { return new Date().toTimeString().slice(0, 8); }
   function nowYMDHM() { return new Date().toISOString().replace('T', ' ').slice(0, 16); }
 
-  // Strict Whitelist Persistence (i30: NEVER persist drawer, transient test prompts/replies, or raw secrets)
+  // Strict Field-Level Whitelist Persistence (NEVER persist secrets, pairing tokens, unused activation codes, drawer, or test replies!)
   const PERSIST_KEYS = [
     'surface', 'dark', 'lang', 'serverOffline', 'clientNav', 'clientSettingsSub',
     'selectedTool', 'serverNav', 'serverSettingsSub', 'scenarios',
     'selectedSessionId', 'selectedSkillId', 'skillScanState',
     'metrics', 'reqSeq', 'deviceSeq', 'serverAccounts', 'tools', 'importCandidates',
-    'clients', 'miniClientId', 'miniServerUrl', 'backupPairing',
+    'miniClientId', 'miniServerUrl',
     'gatewayAudits', 'sessions', 'skills', 'debugEnabled', 'debugLogs',
   ];
+
+  function snapshotLiveConfig(route) {
+    if (!route) return null;
+    return {
+      routeId: route.id, name: route.name, mode: route.mode, authMode: route.authMode || 'api_key',
+      accountId: route.accountId, baseUrl: route.baseUrl, model: route.model,
+      token: route.token, hasCredential: route.hasCredential,
+    };
+  }
 
   function loadState() {
     const base = global.TM001Data();
@@ -23,22 +32,43 @@
         for (const k of PERSIST_KEYS) {
           if (saved[k] !== undefined) base[k] = saved[k];
         }
+        // Field-level hydration for backupPairing (serverToken stays strictly in runtime memory!)
+        if (saved.backupPairingMeta) {
+          base.backupPairing.miniPaired = !!saved.backupPairingMeta.miniPaired;
+          base.backupPairing.lastSync = saved.backupPairingMeta.lastSync || '';
+        }
+        // Field-level hydration for clients (activationCode is NEVER persisted to localStorage!)
+        if (Array.isArray(saved.clientsMeta)) {
+          const baseCodeById = new Map(base.clients.map((c) => [c.id, { code: c.activationCode, exp: c.codeExpiresAt }]));
+          base.clients = saved.clientsMeta.map((cm) => {
+            const orig = baseCodeById.get(cm.id);
+            return {
+              ...cm,
+              activationCode: (!cm.codeUsed && !cm.codeInvalidated && orig) ? orig.code : '',
+              codeExpiresAt: orig ? orig.exp : '',
+            };
+          });
+        }
       }
     } catch (_) {}
-    // Ensure initial diskFiles are populated for matched tools
+    // Ensure initial diskFiles & liveConfig are populated from disk readback for matched tools
     Object.values(base.tools).forEach((tool) => {
-      if (tool.configReadState === 'matched' && !tool.diskFiles && tool.activeRouteId) {
+      if (tool.configReadState === 'matched' && tool.activeRouteId) {
         const r = tool.routes.find((x) => x.id === tool.activeRouteId);
-        if (r) tool.diskFiles = buildToolFiles(tool, r);
+        if (r) {
+          if (!tool.diskFiles) tool.diskFiles = buildToolFiles(tool, r);
+          if (!tool.liveConfig) tool.liveConfig = snapshotLiveConfig(r);
+        }
       }
     });
     return base;
   }
 
-  // Authentic Per-Tool File Generation & Deep Merge (i4)
+  // Authentic Per-Tool File Generation & Deep Merge (Supports Codex config.toml + auth.json / OPENAI_API_KEY!)
   function buildToolFiles(tool, route) {
     if (tool.id === 'codex') {
-      if (route.authMode === 'official_oauth') {
+      const mode = route.authMode || 'auth_json_key';
+      if (mode === 'official_oauth') {
         return [
           {
             path: `${tool.configDir}/config.toml`,
@@ -46,10 +76,28 @@
           },
           {
             path: `${tool.configDir}/auth.json`,
-            content: JSON.stringify({ auth_mode: 'official_oauth', tokens: { access_token: 'oauth-****-keychain' } }, null, 2),
+            content: JSON.stringify({ ...(tool.customPreserveAuthJson || {}), auth_mode: 'official_oauth', tokens: { access_token: 'oauth-****-keychain' } }, null, 2),
           },
         ];
       }
+      if (mode === 'auth_json_key') {
+        // Real Codex config.toml + auth.json (OPENAI_API_KEY) structure!
+        const authObj = {
+          ...(tool.customPreserveAuthJson || {}),
+          OPENAI_API_KEY: route.hasCredential ? route.token : '',
+        };
+        return [
+          {
+            path: `${tool.configDir}/config.toml`,
+            content: `model_provider = "custom"\nmodel = "${route.model}"\n\n[model_providers.custom]\nname = "${route.name}"\nbase_url = "${route.baseUrl}"\nwire_api = "responses"\nrequires_openai_auth = true\n\n${tool.customPreserveToml}`,
+          },
+          {
+            path: `${tool.configDir}/auth.json`,
+            content: JSON.stringify(authObj, null, 2),
+          },
+        ];
+      }
+      // inline_bearer (Codex 0.149+ inline experimental_bearer_token in config.toml)
       return [
         {
           path: `${tool.configDir}/config.toml`,
@@ -58,21 +106,15 @@
       ];
     }
     if (tool.id === 'claude') {
-      // Field-level deep merge of env so existing user env (e.g. HTTP_PROXY) is preserved, never overwritten by old top-level spread!
       const mergedEnv = {
         ...(tool.customPreserveJson.env || {}),
         ANTHROPIC_BASE_URL: route.baseUrl,
         ANTHROPIC_AUTH_TOKEN: route.hasCredential ? route.token : '',
         ANTHROPIC_MODEL: route.model,
       };
-      const merged = {
-        ...tool.customPreserveJson,
-        model: route.model,
-        env: mergedEnv,
-      };
+      const merged = { ...tool.customPreserveJson, model: route.model, env: mergedEnv };
       return [{ path: `${tool.configDir}/settings.json`, content: JSON.stringify(merged, null, 2) }];
     }
-    // Gemini CLI: .env + settings.json (deep field merge)
     const envLines = [
       `GOOGLE_GEMINI_BASE_URL=${route.baseUrl}`,
       `GEMINI_API_KEY=${route.hasCredential ? route.token : ''}`,
@@ -92,11 +134,24 @@
     ];
   }
 
+  function hasPendingDraft(tool) {
+    if (!tool || tool.configReadState !== 'matched' || !tool.activeRouteId || !tool.liveConfig) return false;
+    const draftRoute = tool.routes.find((r) => r.id === tool.activeRouteId);
+    if (!draftRoute) return false;
+    const diskText = JSON.stringify((tool.diskFiles || []).map((f) => [f.path, f.content]));
+    const draftText = JSON.stringify(buildToolFiles(tool, draftRoute).map((f) => [f.path, f.content]));
+    return diskText !== draftText;
+  }
+
   function buildUnifiedDiff(beforeFiles, afterFiles) {
     const beforeMap = new Map((beforeFiles || []).map((f) => [f.path, f.content]));
-    return afterFiles.map((af) => {
-      const oldLines = (beforeMap.get(af.path) || '').split('\n');
-      const newLines = af.content.split('\n');
+    const afterMap = new Map((afterFiles || []).map((f) => [f.path, f.content]));
+    const allPaths = [...new Set([...beforeMap.keys(), ...afterMap.keys()])];
+    return allPaths.map((p) => {
+      const oldText = beforeMap.get(p);
+      const newText = afterMap.get(p);
+      const oldLines = oldText !== undefined ? oldText.split('\n') : [];
+      const newLines = newText !== undefined ? newText.split('\n') : [];
       const out = [];
       const maxLen = Math.max(oldLines.length, newLines.length);
       for (let i = 0; i < maxLen; i++) {
@@ -107,7 +162,7 @@
           if (n !== undefined && n !== '') out.push({ type: 'add', text: '+ ' + n });
         }
       }
-      return { path: af.path, lines: out, fullContent: af.content };
+      return { path: p, removed: newText === undefined, lines: out, fullContent: newText ?? '' };
     });
   }
 
@@ -122,6 +177,25 @@
     try {
       const safe = {};
       for (const k of PERSIST_KEYS) safe[k] = state[k];
+      // Field-level sanitization: NEVER write serverToken or activationCode to localStorage!
+      safe.backupPairingMeta = {
+        miniPaired: !!state.backupPairing.miniPaired,
+        lastSync: state.backupPairing.lastSync || '',
+      };
+      safe.clientsMeta = state.clients.map((c) => ({
+        id: c.id,
+        name: c.name,
+        authorizedAccounts: [...c.authorizedAccounts],
+        codeUsed: !!c.codeUsed,
+        codeInvalidated: !!c.codeInvalidated,
+        status: c.status,
+        sessionExpiresAt: c.sessionExpiresAt,
+        keyIssuedAt: c.keyIssuedAt,
+        keyExpiresAt: c.keyExpiresAt,
+        currentGen: c.currentGen,
+        pendingGen: c.pendingGen,
+        toolRotations: c.toolRotations || {},
+      }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
     } catch (_) {}
   }
@@ -250,17 +324,18 @@
     setToolStateScenario(toolId, preset) {
       const t = state.tools[toolId];
       if (preset === 'uninstalled') {
-        t.cliInstalled = false; t.configReadState = 'empty'; t.activeRouteId = null; t.diskFiles = [];
+        t.cliInstalled = false; t.configReadState = 'empty'; t.activeRouteId = null; t.liveConfig = null; t.diskFiles = [];
       } else if (preset === 'empty') {
-        t.cliInstalled = true; t.configReadState = 'empty'; t.activeRouteId = null; t.diskFiles = [];
+        t.cliInstalled = true; t.configReadState = 'empty'; t.activeRouteId = null; t.liveConfig = null; t.diskFiles = [];
       } else if (preset === 'external_modified') {
-        t.cliInstalled = true; t.configReadState = 'external_modified'; t.activeRouteId = null;
+        t.cliInstalled = true; t.configReadState = 'external_modified'; t.activeRouteId = null; t.liveConfig = null;
         t.diskFiles = [{ path: `${t.configDir}/external.conf`, content: '# 外部工具直接改写了当前配置文件，未匹配任何已保存线路' }];
       } else {
         t.cliInstalled = true; t.configReadState = 'matched';
         if (!t.activeRouteId && t.routes.length) t.activeRouteId = t.routes[0].id;
         const r = t.routes.find((x) => x.id === t.activeRouteId);
         t.diskFiles = r ? buildToolFiles(t, r) : [];
+        t.liveConfig = r ? snapshotLiveConfig(r) : null;
       }
       emit();
     },
@@ -287,7 +362,7 @@
         id: 'rt-imp-' + c.id,
         name: finalName,
         mode: 'direct',
-        authMode: 'api_key',
+        authMode: c.authMode || (t.id === 'codex' ? 'auth_json_key' : 'api_key'),
         baseUrl: c.baseUrl,
         model: c.model,
         token: c.hasCredential ? 'sk-imported-****09' : '',
@@ -338,6 +413,22 @@
       state.drawer = null;
       emit();
     },
+    discardRouteDraft(toolId) {
+      const t = state.tools[toolId];
+      if (!t || !t.liveConfig || !t.activeRouteId) return;
+      const r = t.routes.find((x) => x.id === t.activeRouteId);
+      if (!r) return;
+      r.name = t.liveConfig.name;
+      r.mode = t.liveConfig.mode;
+      r.authMode = t.liveConfig.authMode;
+      r.accountId = t.liveConfig.accountId;
+      r.baseUrl = t.liveConfig.baseUrl;
+      r.model = t.liveConfig.model;
+      r.token = t.liveConfig.token;
+      r.hasCredential = t.liveConfig.hasCredential;
+      toast(tr('', `已放弃 ${t.name} 未应用的草稿改动`, `Discarded unapplied draft changes for ${t.name}`));
+      emit();
+    },
     applyRouteSwitch(toolId, routeId) {
       const t = state.tools[toolId];
       const route = t.routes.find((r) => r.id === routeId);
@@ -350,13 +441,13 @@
         id: 'rp-' + Date.now(),
         time: nowYMDHM(),
         routeId: t.activeRouteId,
+        liveConfig: t.liveConfig ? JSON.parse(JSON.stringify(t.liveConfig)) : null,
         configReadState: t.configReadState,
         files: JSON.parse(JSON.stringify(t.diskFiles || [])),
-        label: t.activeRouteId ? (t.routes.find((x) => x.id === t.activeRouteId)?.name || '原配置') : '空配置快照',
+        label: t.liveConfig ? `${t.liveConfig.name} (${t.liveConfig.model})` : '空配置快照',
       };
       const targetFiles = buildToolFiles(t, route);
 
-      // Simulate atomic rollback on 2nd-file write failure (i3: Gemini .env succeeded, settings.json failed!)
       if (state.scenarios.secondFileWriteFail && targetFiles.length >= 2) {
         t.restorePoints.unshift(prevSnapshot);
         t.lastWrite = {
@@ -374,6 +465,7 @@
       t.restorePoints.unshift(prevSnapshot);
       t.diskFiles = targetFiles;
       t.activeRouteId = route.id;
+      t.liveConfig = snapshotLiveConfig(route);
       t.configReadState = 'matched';
       t.configRevision += 1;
       t.lastWrite = {
@@ -383,7 +475,7 @@
         readbackHash: global.TMHash(targetFiles.map((f) => f.content).join('\n')),
       };
       state.drawer = null;
-      logDiag(`[INFO] tool=${toolId} op=apply_switch rev=${t.configRevision} readback=${t.lastWrite.readbackHash}`);
+      logDiag(`[INFO] tool=${toolId} op=apply_switch rev=${t.configRevision} model=${route.model} readback=${t.lastWrite.readbackHash}`);
       toast(tr('', `${t.name} 已写入并完成磁盘回读校验 (${t.lastWrite.readbackHash})`, `${t.name} applied & verified readback (${t.lastWrite.readbackHash})`));
       emit();
     },
@@ -393,6 +485,11 @@
       if (!rp) return;
       t.diskFiles = JSON.parse(JSON.stringify(rp.files));
       t.activeRouteId = rp.routeId;
+      t.liveConfig = rp.liveConfig ? JSON.parse(JSON.stringify(rp.liveConfig)) : null;
+      if (t.liveConfig && rp.routeId) {
+        const r = t.routes.find((x) => x.id === rp.routeId);
+        if (r) { Object.assign(r, t.liveConfig, { id: r.id }); }
+      }
       t.configReadState = rp.configReadState;
       t.configRevision += 1;
       t.lastWrite = { ok: true, time: nowHMS(), files: rp.files.map((f) => f.path), readbackHash: global.TMHash(rp.files.map((f) => f.content).join('\n')), restoredFrom: rp.time };
@@ -401,12 +498,12 @@
       emit();
     },
 
-    // --- 2. CLI Verify & Policy-Driven Privacy Evaluation (i5, i11, i12, i13, i18) ---
+    // --- 2. CLI Verify & Policy-Driven Privacy Evaluation (Uses liveConfig on disk, NEVER unapplied draft!) ---
     runCliVerify(toolId, payloadKind) {
       const t = state.tools[toolId];
       if (!t.cliInstalled) { toast(tr('', 'CLI 未安装，无法验证', 'CLI not installed')); return; }
-      if (t.configReadState !== 'matched' || !t.activeRouteId) { toast(tr('', '当前未匹配生效配置，请先应用线路', 'No active configuration — apply a route first')); return; }
-      const route = t.routes.find((r) => r.id === t.activeRouteId);
+      if (t.configReadState !== 'matched' || !t.liveConfig) { toast(tr('', '当前未匹配生效配置，请先应用线路', 'No active configuration — apply a route first')); return; }
+      const route = { ...t.liveConfig, id: t.liveConfig.routeId };
       if (!route) return;
 
       if (state.scenarios.cliLaunchFail) {
@@ -955,13 +1052,48 @@
       toast(tr('', `已备份会话修订 v${s.remoteRevision}`, `Backed up session rev v${s.remoteRevision}`));
       emit();
     },
-    restoreSessionBackupVersion(sessId, rev) {
+    openRestoreSessionDrawer(sessId, rev) {
       const s = state.sessions.find((x) => x.id === sessId);
       const bv = s?.backupVersions.find((v) => v.rev === Number(rev));
       if (!bv) return;
+      const unsavedMsgs = Math.max(0, s.messages.length - bv.msgCount);
+      state.drawer = {
+        type: 'confirm-restore-session',
+        sessId: s.id,
+        targetRev: bv.rev,
+        targetTime: bv.time,
+        targetMsgCount: bv.msgCount,
+        currentLocalRev: s.localRevision,
+        currentRemoteRev: s.remoteRevision,
+        currentMsgCount: s.messages.length,
+        hasUnsavedLocal: s.localRevision > s.remoteRevision,
+        unsavedMsgs,
+      };
+      emit();
+    },
+    restoreSessionBackupVersion(sessId, rev, keepLocalCopy) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      const bv = s?.backupVersions.find((v) => v.rev === Number(rev));
+      if (!bv) return;
+      if (keepLocalCopy) {
+        const copyId = `${s.id}-local-${Date.now().toString().slice(-4)}`;
+        state.sessions.unshift({
+          ...JSON.parse(JSON.stringify(s)),
+          id: copyId,
+          title: `${s.title} (${tr('', '本地保留副本', 'Local Copy')})`,
+          cloud: false,
+          remoteRevision: 0,
+          backupVersions: [],
+          restoredFromRev: null,
+        });
+      }
       s.messages = JSON.parse(JSON.stringify(bv.messages));
       s.localRevision = bv.rev;
-      toast(tr('', `已还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Restored backup v${bv.rev} (${bv.msgCount} messages)`));
+      s.restoredFromRev = bv.rev;
+      state.drawer = null;
+      toast(keepLocalCopy
+        ? tr('', `已保留本地副本，并将原会话还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Kept local copy and restored session to backup v${bv.rev}`)
+        : tr('', `已还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Restored backup v${bv.rev} (${bv.msgCount} messages)`));
       emit();
     },
     addSessionCorrection(sessId, msgId, text, targetSkillId) {
@@ -1034,25 +1166,34 @@
       toast(tr('', `已记录双方版本摘要（本地 ${sk.localHash} / 远端 ${sk.remoteHash}）`, `Compared digests (local ${sk.localHash} / remote ${sk.remoteHash})`));
       emit();
     },
-    syncSkillDirection(skillId, direction, confirmed) {
+    syncSkillDirection(skillId, direction, confirmed, expectedHashes) {
       const sk = state.skills.find((x) => x.id === skillId);
       if (!sk) return;
-      // i25: Strictly enforce online + backup paired for BOTH push & pull!
+      // Strictly enforce online + backup paired for BOTH push & pull!
       if (state.serverOffline) { toast(tr('', 'Server 已断开，两侧内容均未修改', 'Server offline; neither side modified')); return; }
       if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('skills', skillId); return; }
       // Require compare before overwriting!
-      if (!sk.comparedHashes) { toast(tr('', '请先点击「比较本地与远端」核对差异后再同步', 'Compare local vs remote versions first')); return; }
-      // i26: Dual-direction concurrency hash checks!
-      if (direction === 'pull' && sk.localHash !== sk.comparedHashes.localHash) {
-        toast(tr('', '中止恢复：比较后本机文件发生新改动，请重新比较！', 'Blocked restore: local file changed after compare'));
-        emit(); return;
-      }
-      if (direction === 'push' && sk.remoteHash !== sk.comparedHashes.remoteHash) {
-        toast(tr('', '中止上传：比较后远端版本发生新改动，请重新比较！', 'Blocked upload: remote version changed after compare'));
+      if (!sk.comparedHashes) { toast(tr('', '请先点击「比较版本」核对差异后再同步', 'Compare local vs remote versions first')); return; }
+      // Check BOTH source AND destination digests against compared snapshot (and drawer-bound expectedHashes on confirm)!
+      const baseline = expectedHashes || sk.comparedHashes;
+      const localChanged = sk.localHash !== baseline.localHash || sk.localHash !== sk.comparedHashes.localHash;
+      const remoteChanged = sk.remoteHash !== baseline.remoteHash || sk.remoteHash !== sk.comparedHashes.remoteHash;
+      if (localChanged || remoteChanged) {
+        const who = localChanged && remoteChanged
+          ? tr('', '本地与远端两侧', 'both local and remote')
+          : localChanged ? tr('', '本地文件', 'local content') : tr('', '远端版本', 'remote content');
+        state.drawer = null;
+        toast(tr('', `已中止同步：比较后${who}发生新改动，请重新比较确认差异后再决定！`, `Sync blocked: ${who} changed after compare. Re-compare first!`));
         emit(); return;
       }
       if (!confirmed) {
-        state.drawer = { type: 'confirm-skill-sync', skillId, direction };
+        state.drawer = {
+          type: 'confirm-skill-sync',
+          skillId,
+          direction,
+          expectedLocalHash: sk.comparedHashes.localHash,
+          expectedRemoteHash: sk.comparedHashes.remoteHash,
+        };
         emit(); return;
       }
       if (direction === 'pull') {
@@ -1132,6 +1273,7 @@
     actions,
     buildToolFiles,
     buildUnifiedDiff,
+    hasPendingDraft,
     getManagedToolIds,
     tr,
     toast,

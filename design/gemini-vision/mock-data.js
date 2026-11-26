@@ -288,12 +288,15 @@
           configReadState: 'matched', // 'empty' | 'matched' | 'external_modified'
           configRevision: 1,
           activeRouteId: 'rt-codex-direct',
+          liveConfig: null,
           routes: [
-            { id: 'rt-codex-direct', name: 'OpenAI 官方直连', mode: 'direct', authMode: 'api_key', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: 'sk-direct-****001', hasCredential: true },
-            { id: 'rt-codex-oauth', name: 'Codex 官方登录 (auth.json)', mode: 'direct', authMode: 'official_oauth', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: '(auth.json OAuth)', hasCredential: true },
-            { id: 'rt-codex-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'api_key', accountId: 'acct-a', baseUrl: 'https://127.0.0.1:8769/proxy/acct-a', model: 'gpt-5.2-codex', token: 'tm-gen1-****88a1', hasCredential: true },
+            { id: 'rt-codex-direct', name: 'OpenAI 原生配置 (config.toml + auth.json)', mode: 'direct', authMode: 'auth_json_key', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: 'sk-direct-****001', hasCredential: true },
+            { id: 'rt-codex-inline', name: 'Codex 内联令牌直连 (0.149+)', mode: 'direct', authMode: 'inline_bearer', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: 'sk-inline-****009', hasCredential: true },
+            { id: 'rt-codex-oauth', name: 'Codex 官方登录 (auth.json OAuth)', mode: 'direct', authMode: 'official_oauth', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: '(auth.json OAuth)', hasCredential: true },
+            { id: 'rt-codex-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'auth_json_key', accountId: 'acct-a', baseUrl: 'https://127.0.0.1:8769/proxy/acct-a', model: 'gpt-5.2-codex', token: 'tm-gen1-****88a1', hasCredential: true },
           ],
           customPreserveToml: '# 用户自定义注释\n[projects."/Users/jq/Projects/pay-core"]\ntrust_level = "trusted"',
+          customPreserveAuthJson: { last_refresh: '2026-11-20T09:00:00Z' },
           diskFiles: null, // lazily initialized from activeRouteId when matched
           restorePoints: [],
           lastWrite: null,
@@ -310,6 +313,7 @@
           configReadState: 'matched',
           configRevision: 1,
           activeRouteId: 'rt-claude-direct',
+          liveConfig: null,
           routes: [
             { id: 'rt-claude-direct', name: 'Anthropic 官方直连', mode: 'direct', baseUrl: 'https://api.anthropic.com', model: 'claude-3-7-sonnet', token: 'sk-ant-****002', hasCredential: true },
             { id: 'rt-claude-managed', name: 'TraceMason 托管线路', mode: 'managed', accountId: 'acct-b', baseUrl: 'https://127.0.0.1:8769/proxy/acct-b', model: 'claude-3-7-sonnet', token: 'tm-gen1-****88a1', hasCredential: true },
@@ -346,10 +350,10 @@
 
       // CC Switch & Local Read-Only Import Candidates
       importCandidates: [
-        { id: 'imp-1', source: 'CC Switch', tool: 'codex', name: 'OpenAI 官方直连', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', hasCredential: true, duplicate: true, imported: false },
-        { id: 'imp-2', source: 'CC Switch', tool: 'codex', name: '公司内网中转', baseUrl: 'https://llm.corp.internal/v1', model: 'gpt-5.1', hasCredential: false, duplicate: false, imported: false },
-        { id: 'imp-3', source: '本机扫描', tool: 'claude', name: 'Claude 备用线', baseUrl: 'https://api.anthropic.com', model: 'claude-3-5-haiku', hasCredential: true, duplicate: false, imported: false },
-        { id: 'imp-4', source: 'CC Switch', tool: 'gemini', name: 'Gemini 团队线', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash', hasCredential: true, duplicate: false, imported: false },
+        { id: 'imp-1', source: 'CC Switch', tool: 'codex', name: 'OpenAI 原生配置 (config.toml + auth.json)', authMode: 'auth_json_key', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', hasCredential: true, duplicate: true, imported: false },
+        { id: 'imp-2', source: 'CC Switch', tool: 'codex', name: '公司内网中转', authMode: 'auth_json_key', baseUrl: 'https://llm.corp.internal/v1', model: 'gpt-5.1', hasCredential: false, duplicate: false, imported: false },
+        { id: 'imp-3', source: '本机扫描', tool: 'claude', name: 'Claude 备用线', authMode: 'api_key', baseUrl: 'https://api.anthropic.com', model: 'claude-3-5-haiku', hasCredential: true, duplicate: false, imported: false },
+        { id: 'imp-4', source: 'CC Switch', tool: 'gemini', name: 'Gemini 团队线', authMode: 'api_key', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash', hasCredential: true, duplicate: false, imported: false },
       ],
 
       // Server Client Devices (i16-i20)
