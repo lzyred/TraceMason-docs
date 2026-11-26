@@ -1,176 +1,333 @@
-/* TraceMason 0.0.1 — Unified Controller, Split Drawers (Server Provider vs Client Disk Preview) & Keyboard Support */
+/* TraceMason 0.0.1 — Accessible Controller, Scroll Preservation, Partial Drawer Patching & Clipboard Fallback */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  let lastFocusedEl = null;
+  let drawerMountedKey = null;
+
+  // Preserve & Restore Scroll Positions across re-renders (Fixes Bug #8 / i31!)
+  function saveScrollPositions() {
+    const map = {};
+    document.querySelectorAll('[data-scroll-key]').forEach((el) => {
+      map[el.dataset.scrollKey] = el.scrollTop;
+    });
+    return map;
+  }
+  function restoreScrollPositions(map) {
+    document.querySelectorAll('[data-scroll-key]').forEach((el) => {
+      if (map[el.dataset.scrollKey] !== undefined) el.scrollTop = map[el.dataset.scrollKey];
+    });
+  }
+
+  function renderStageBar(state) {
+    const tr = global.TM.tr;
+    document.querySelectorAll('.stage-btn[data-surface]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.surface === state.surface);
+    });
+    const rbBtn = document.getElementById('btn-review-bar');
+    if (rbBtn) rbBtn.textContent = tr('reviewBar');
+    const dkBtn = document.getElementById('dark-toggle');
+    if (dkBtn) dkBtn.textContent = state.dark ? tr('light') : tr('dark');
+    const rsBtn = document.getElementById('btn-reset');
+    if (rsBtn) rsBtn.textContent = tr('reset');
+    const cDot = document.getElementById('client-dot');
+    const sDot = document.getElementById('server-dot');
+    if (cDot) cDot.style.display = state.clientNoticeDot ? 'inline-block' : 'none';
+    if (sDot) sDot.style.display = state.serverNoticeDot ? 'inline-block' : 'none';
+  }
+
+  // Review Bar: Holds ALL simulation controls + 2 product-decision TBD items (Cleanly isolated from product UI!)
   function renderReviewBar(state) {
     const bar = document.getElementById('review-bar');
     if (!bar) return;
     bar.classList.toggle('hidden', !state.reviewBarOpen);
     const sc = state.scenarios;
     const tool = state.tools[state.selectedTool];
+    const preset = !tool.cliInstalled ? 'uninstalled' : tool.configReadState;
+
     bar.innerHTML = `
-      <span class="review-tag">评审模拟栏</span>
-      <label style="display:inline-flex;align-items:center;gap:5px">工具起点(${esc(tool.name)}):
-        <select id="rb-tool-env" class="select" style="width:auto;padding:3px 7px;font-size:12px">
-          <option value="uninstalled" ${tool.envState==='uninstalled'?'selected':''}>未安装</option>
-          <option value="unconfigured" ${tool.envState==='unconfigured'?'selected':''}>已安装未配置</option>
-          <option value="configured" ${tool.envState==='configured'?'selected':''}>已有配置</option>
-        </select>
-      </label>
-      <span class="review-sep"></span>
-      <label style="display:inline-flex;align-items:center;gap:5px">账号测试场景:
-        <select id="rb-prov-mode" class="select" style="width:auto;padding:3px 7px;font-size:12px">
-          <option value="ok" ${sc.providerTestMode==='ok'?'selected':''}>正常 (M1→M2)</option>
-          <option value="empty-catalog" ${sc.providerTestMode==='empty-catalog'?'selected':''}>空目录 (手输 ID)</option>
-          <option value="auth-401" ${sc.providerTestMode==='auth-401'?'selected':''}>鉴权失败 401</option>
-          <option value="m2-404" ${sc.providerTestMode==='m2-404'?'selected':''}>目录成功但生成 404</option>
-          <option value="stale-a-on-b" ${sc.providerTestMode==='stale-a-on-b'?'selected':''}>A 目录迟到不污染 B</option>
-        </select>
-      </label>
-      <span class="review-sep"></span>
-      <label style="display:inline-flex;align-items:center;gap:4px"><input id="rb-busy" type="checkbox" ${sc.rotationCliBusy?'checked':''}/> 轮换时 CLI 忙碌</label>
-      <label style="display:inline-flex;align-items:center;gap:4px"><input id="rb-rot-fail" type="checkbox" ${sc.rotationVerifyFail?'checked':''}/> 轮换验证失败</label>
-      <label style="display:inline-flex;align-items:center;gap:4px"><input id="rb-skill-mod" type="checkbox" ${sc.skillModifiedAfterCompare?'checked':''}/> 技能比较后本地改动</label>
-      <span class="review-sep"></span>
-      <button class="btn btn-sm" data-act="toggle-offline">${state.serverOffline ? '恢复 Server 连接' : '断开 Server (离线)'}</button>
-      <button class="btn btn-sm" data-surface="${state.surface === 'split' ? 'client' : 'split'}">${state.surface === 'split' ? '退出并排核对' : '并排核对同请求'}</button>
+      <div class="review-row">
+        <span class="review-tag">评审模拟栏</span>
+        <label>工具起点(${esc(tool.name)}):
+          <select id="rb-tool-state" class="select" style="width:auto;padding:2px 6px;font-size:12px">
+            <option value="uninstalled" ${preset==='uninstalled'?'selected':''}>未安装</option>
+            <option value="empty" ${preset==='empty'?'selected':''}>已安装未配置</option>
+            <option value="external_modified" ${preset==='external_modified'?'selected':''}>外部改写</option>
+            <option value="matched" ${preset==='matched'?'selected':''}>已有配置</option>
+          </select>
+        </label>
+        <label>账号测试:
+          <select id="rb-prov-mode" class="select" style="width:auto;padding:2px 6px;font-size:12px">
+            <option value="ok" ${sc.providerTestMode==='ok'?'selected':''}>正常</option>
+            <option value="empty-catalog" ${sc.providerTestMode==='empty-catalog'?'selected':''}>空目录</option>
+            <option value="auth-401" ${sc.providerTestMode==='auth-401'?'selected':''}>鉴权 401</option>
+            <option value="m2-404" ${sc.providerTestMode==='m2-404'?'selected':''}>目录成功生成 404</option>
+            <option value="stale-a-on-b" ${sc.providerTestMode==='stale-a-on-b'?'selected':''}>A 慢 (1.8s) B 快 (0.2s)</option>
+          </select>
+        </label>
+        <label>轮换忙碌工具:
+          <select id="rb-rot-busy" class="select" style="width:auto;padding:2px 6px;font-size:12px">
+            <option value="">无</option><option value="codex" ${sc.rotationBusyTool==='codex'?'selected':''}>codex</option><option value="claude" ${sc.rotationBusyTool==='claude'?'selected':''}>claude</option><option value="gemini" ${sc.rotationBusyTool==='gemini'?'selected':''}>gemini</option>
+          </select>
+        </label>
+        <label>轮换失败工具:
+          <select id="rb-rot-fail" class="select" style="width:auto;padding:2px 6px;font-size:12px">
+            <option value="">无</option><option value="codex" ${sc.rotationFailTool==='codex'?'selected':''}>codex</option><option value="claude" ${sc.rotationFailTool==='claude'?'selected':''}>claude</option><option value="gemini" ${sc.rotationFailTool==='gemini'?'selected':''}>gemini</option>
+          </select>
+        </label>
+        <label>技能库态:
+          <select id="rb-skill-scan" class="select" style="width:auto;padding:2px 6px;font-size:12px">
+            <option value="ready" ${state.skillScanState==='ready'?'selected':''}>正常</option>
+            <option value="scanning" ${state.skillScanState==='scanning'?'selected':''}>扫描中</option>
+            <option value="empty" ${state.skillScanState==='empty'?'selected':''}>空库</option>
+            <option value="unreadable" ${state.skillScanState==='unreadable'?'selected':''}>不可读</option>
+          </select>
+        </label>
+      </div>
+      <div class="review-row">
+        <label><input id="rb-2nd-fail" type="checkbox" ${sc.secondFileWriteFail?'checked':''}/> 第2文件写入失败</label>
+        <label><input id="rb-cli-fail" type="checkbox" ${sc.cliLaunchFail?'checked':''}/> CLI 启动失败</label>
+        <label><input id="rb-code-exp" type="checkbox" ${sc.codeExpired?'checked':''}/> 激活码过期</label>
+        <label><input id="rb-sess-fail" type="checkbox" ${sc.sessionFetchFail?'checked':''}/> 会话下载失败</label>
+        <label><input id="rb-sk-unw" type="checkbox" ${sc.skillDirUnwritable?'checked':''}/> 技能目录不可写</label>
+        <label><input id="rb-sk-lmod" type="checkbox" ${sc.skillLocalModAfterCompare?'checked':''}/> 比较后改本地</label>
+        <label><input id="rb-sk-rmod" type="checkbox" ${sc.skillRemoteModAfterCompare?'checked':''}/> 比较后改远端</label>
+        <label><input id="rb-clip-deny" type="checkbox" ${sc.clipboardDeny?'checked':''}/> 拒绝剪贴板权限</label>
+        <button type="button" class="btn btn-sm" data-act="toggle-offline">${state.serverOffline ? '恢复 Server 连接' : '断开 Server'}</button>
+        <button type="button" class="btn btn-sm" data-act="seed-skills">注入100技能</button>
+        <button type="button" class="btn btn-sm" data-surface="${state.surface === 'split' ? 'client' : 'split'}">${state.surface === 'split' ? '退出并排' : '并排核对'}</button>
+      </div>
+      <div class="review-tbd">待产品定案（评审项）：① 零个受管 CLI 时七天轮换如何确认；② 模型测试回复正文是否允许持久保存（当前仅当次结果窗查看，不写入 localStorage）。</div>
     `;
+  }
+
+  // Targeted In-Place Drawer Patching (i31: Async catalog arrival NEVER resets user prompt/model input or focus!)
+  function patchAccountTestDrawer(state) {
+    const d = state.drawer;
+    if (!d || d.type !== 'server-account-test') return;
+    const catReg = document.getElementById('sat-catalog-region');
+    const staleReg = document.getElementById('sat-stale-region');
+    const resReg = document.getElementById('sat-result-region');
+    const tr = global.TM.tr;
+
+    if (staleReg) {
+      staleReg.innerHTML = d.staleLog ? `<div class="callout ok">${esc(d.staleLog)}</div>` : '';
+    }
+    if (catReg) {
+      if (d.catalogLoading) {
+        catReg.innerHTML = `<div style="font-size:12px;color:var(--text-3)">${tr('', '正在拉取上游目录...', 'Fetching upstream catalog...')}</div>`;
+      } else if (d.catalogError) {
+        catReg.innerHTML = `<div class="callout warn" style="margin:0">${esc(d.catalogError)}</div>`;
+      } else {
+        catReg.innerHTML = `<div class="row" style="gap:6px">${d.catalog.map((m) => `<button type="button" class="btn btn-sm ${m === d.modelInput ? 'btn-primary' : ''}" data-act="pick-test-model" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+      }
+    }
+    if (resReg) {
+      resReg.innerHTML = d.result ? `
+        <div class="panel panel-pad" style="margin-top:12px;border-color:${d.result.ok ? 'var(--green)' : 'var(--red)'}">
+          <div class="row-between" style="margin-bottom:8px">
+            <div class="row"><span class="pill ${d.result.ok ? 'ok' : 'danger'}">HTTP ${d.result.http}</span><strong>${esc(d.result.accountName)} · ${esc(d.result.model)}</strong></div>
+            <span class="num" style="font-size:12px;color:var(--text-3)">${d.result.ms} ms · <code>${esc(d.result.reqId)}</code></span>
+          </div>
+          <div style="font-size:12px;color:var(--text-3);margin-bottom:6px">${tr('', '实际路径', 'Path')}: <code>${esc(d.result.reqPath)}</code></div>
+          <div class="code-box" style="margin-bottom:8px">${esc(d.result.reqPayload)}</div>
+          <div style="font-size:13px;line-height:1.6"><strong>${tr('', '当次结果（不落盘）', 'Reply (transient)')}: </strong>${esc(d.result.text)}</div>
+        </div>` : '';
+    }
   }
 
   function renderDrawer(state) {
     const backdrop = document.getElementById('drawer-backdrop');
     if (!backdrop) return;
     const d = state.drawer;
-    if (!d) { backdrop.classList.add('hidden'); backdrop.innerHTML = ''; return; }
+    const tr = global.TM.tr;
+
+    if (!d) {
+      backdrop.classList.add('hidden');
+      backdrop.innerHTML = '';
+      drawerMountedKey = null;
+      if (lastFocusedEl && document.contains(lastFocusedEl)) {
+        lastFocusedEl.focus();
+        lastFocusedEl = null;
+      }
+      return;
+    }
+
+    const mountKey = `${d.type}:${d.accountId || d.toolId || d.skillId || d.sessId || d.devId || 'new'}:${d.routeId || d.direction || ''}`;
+    // If same Account Test drawer is already mounted, ONLY patch dynamic regions so input draft & focus survive!
+    if (d.type === 'server-account-test' && drawerMountedKey === mountKey) {
+      patchAccountTestDrawer(state);
+      return;
+    }
+
+    if (!drawerMountedKey) lastFocusedEl = document.activeElement;
+    drawerMountedKey = mountKey;
 
     let head = '', body = '', foot = '';
 
-    // 1. Client Local File Preview & Switch Drawer
     if (d.type === 'file-preview') {
       const tool = state.tools[d.toolId];
       const route = tool.routes.find((r) => r.id === d.routeId);
-      const files = global.TM.buildToolFilePreview(tool, route);
-      head = `${esc(tool.name)} · 实际磁盘文件预览（${esc(route.name)}）`;
-      body = files.map((f) => `
-        <div class="row-between" style="margin-bottom:6px"><strong><code>${esc(f.path)}</code></strong><button class="btn btn-sm" data-act="copy-text" data-copy="${esc(f.content)}">复制内容</button></div>
-        <div class="code-box" style="margin-bottom:14px">${esc(f.content)}</div>
+      const afterFiles = global.TM.buildToolFiles(tool, route);
+      const diffs = global.TM.buildUnifiedDiff(tool.diskFiles || [], afterFiles);
+      head = `${esc(tool.name)} · ${esc(route.name)}`;
+      body = diffs.map((df) => `
+        <div class="row-between" style="margin-bottom:6px">
+          <strong><code>${esc(df.path)}</code></strong>
+          <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(df.fullContent)}">${tr('copy')}</button>
+        </div>
+        <div class="code-box" style="margin-bottom:14px">${df.lines.map((l) => `<span class="${l.type === 'add' ? 'add' : l.type === 'del' ? 'del' : ''}">${esc(l.text)}</span>`).join('')}</div>
       `).join('');
-      foot = `<button class="btn" data-act="close-drawer">取消</button>${d.allowApply ? `<button class="btn btn-primary" data-act="apply-route" data-tool="${tool.id}" data-route="${route.id}">确认写入并回读</button>` : ''}`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>${d.allowApply ? `<button type="button" class="btn btn-primary" data-act="apply-route" data-tool="${tool.id}" data-route="${route.id}">${tr('', '确认写入并回读', 'Apply & Readback')}</button>` : ''}`;
     }
 
-    // 2. CC Switch Read-Only Import Drawer
+    else if (d.type === 'route-editor') {
+      const tool = state.tools[d.toolId];
+      const r = d.routeId ? tool.routes.find((x) => x.id === d.routeId) : null;
+      head = r ? `${tr('editRoute')} · ${esc(r.name)}` : `${tr('addRoute')} (${esc(tool.name)})`;
+      body = `
+        <div class="field"><label for="re-name">${tr('', '线路名称', 'Route Name')}</label><input id="re-name" data-autofocus class="input" value="${esc(r ? r.name : '')}" placeholder="${tr('', '例如：公司内网中转', 'e.g. Corporate Proxy')}" /></div>
+        <div class="grid grid-2">
+          <div class="field"><label for="re-mode">${tr('', '接入方式', 'Mode')}</label><select id="re-mode" class="select"><option value="direct" ${!r||r.mode==='direct'?'selected':''}>${tr('directBadge')}</option><option value="managed" ${r?.mode==='managed'?'selected':''}>${tr('managedBadge')}</option></select></div>
+          <div class="field"><label for="re-acct">${tr('', '托管目标账号（仅托管模式）', 'Managed Account')}</label><select id="re-acct" class="select">${state.serverAccounts.map((a) => `<option value="${a.id}" ${r?.accountId===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+        </div>
+        ${tool.id === 'codex' || tool.id === 'gemini' ? `<div class="field"><label for="re-auth">${tr('', '认证方式', 'Auth Mode')}</label><select id="re-auth" class="select"><option value="api_key" ${!r||r.authMode!=='official_oauth'?'selected':''}>API Key</option><option value="official_oauth" ${r?.authMode==='official_oauth'?'selected':''}>Official OAuth</option></select></div>` : ''}
+        <div class="field"><label for="re-url">${tr('', '上游 / 网关地址', 'Endpoint URL')}</label><input id="re-url" class="input" value="${esc(r ? r.baseUrl : 'https://api.openai.com/v1')}" /></div>
+        <div class="field"><label for="re-model">${tr('', '默认模型', 'Model')}</label><input id="re-model" class="input" value="${esc(r ? r.model : 'gpt-5.2-codex')}" /></div>
+        <div class="field"><label for="re-token">${tr('', '凭据密钥（留空保留原凭据；缺凭据线路请在此补填）', 'Credential Secret (fill in if missing)')}</label><input id="re-token" type="password" autocomplete="off" class="input" placeholder="${r && r.hasCredential ? esc(r.token) : tr('', '输入虚构凭据...', 'Enter key...')}" /></div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="save-local-route" data-tool="${tool.id}" data-route="${r ? r.id : ''}">${tr('', '保存草稿', 'Save Draft')}</button>`;
+    }
+
     else if (d.type === 'import-cc') {
-      const list = state.ccSwitchCandidates.filter((c) => c.tool === d.toolId);
-      head = `从本机 / CC Switch 只读导入（${esc(state.tools[d.toolId].name)}）`;
+      const list = state.importCandidates.filter((c) => c.tool === d.toolId);
+      head = `${tr('importRoutes')} · ${esc(state.tools[d.toolId].name)}`;
       body = `<div class="panel">${list.map((c) => `
         <div class="list-row">
           <div class="row-body">
-            <div class="row-title">${esc(c.name)} ${c.duplicate ? '<span class="pill warn">重名（导入时自动区分）</span>' : ''} ${!c.hasCredential ? '<span class="pill danger">缺凭据</span>' : '<span class="pill ok">含凭据</span>'}</div>
-            <div class="row-sub"><code>${esc(c.baseUrl)}</code> · 模型 <code>${esc(c.model)}</code></div>
+            <div class="row-title">${esc(c.name)} <span class="pill">${esc(c.source)}</span> ${c.duplicate ? `<span class="pill warn">${tr('', '重名', 'Duplicate')}</span>` : ''} ${!c.hasCredential ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : `<span class="pill ok">${tr('', '含凭据', 'Has Key')}</span>`}</div>
+            <div class="row-sub"><code>${esc(c.baseUrl)}</code> · <code>${esc(c.model)}</code></div>
           </div>
-          ${c.imported ? '<span class="pill ok">已导入</span>' : `<button class="btn btn-sm btn-primary" data-act="do-import" data-id="${c.id}">导入</button>`}
+          ${c.imported ? `<span class="pill ok">${tr('', '已导入', 'Imported')}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-act="do-import" data-id="${c.id}">${tr('', '只读导入', 'Import')}</button>`}
         </div>`).join('')}</div>`;
-      foot = `<button class="btn" data-act="close-drawer">关闭</button>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>`;
     }
 
-    // 3. Server Upstream Account Editor Drawer (Strictly separated from Client!)
+    else if (d.type === 'privacy-test') {
+      const tool = state.tools[d.toolId];
+      const r = tool.routes.find((x) => x.id === tool.activeRouteId);
+      const acct = state.serverAccounts.find((a) => a.id === r?.accountId);
+      head = `${tr('privacyTest')} · ${esc(tool.name)}`;
+      body = `
+        <p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '选择虚构输入样本发送至托管网关，实际处置结果严格由服务端目标账号策略计算：', 'Send fictional payload through the gateway; disposition is computed from target account policy:')}</p>
+        ${acct ? `<div class="callout">${tr('', '目标账号', 'Target')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
+        <div class="grid" style="gap:10px">
+          <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 1：普通无敏感文本', 'Sample 1: Normal Text')}</strong><div class="row-sub">${tr('', '不含邮箱或密钥', 'No sensitive tokens')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="normal">${tr('', '发送样本', 'Send')}</button></div></div>
+          <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 2：含虚构邮箱输入', 'Sample 2: Fictional Email')}</strong><div class="row-sub">${tr('', '触发账号身份策略', 'Evaluated against identity policy')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="email">${tr('', '发送样本', 'Send')}</button></div></div>
+          <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 3：含虚构密钥输入', 'Sample 3: Fictional Secret Key')}</strong><div class="row-sub">${tr('', '触发账号秘密策略（若拦截则上游调用为 0）', 'Evaluated against secret policy (0 upstream calls if blocked)')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="secret">${tr('', '发送样本', 'Send')}</button></div></div>
+        </div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>`;
+    }
+
     else if (d.type === 'server-account-editor') {
       const a = d.accountId ? state.serverAccounts.find((x) => x.id === d.accountId) : null;
-      head = a ? `编辑 Server 上游账号 · ${esc(a.name)}` : '新增 Server 上游账号';
+      head = a ? `${tr('editRoute')} · ${esc(a.name)}` : tr('', '新增上游账号', 'Add Upstream Account');
       body = `
-        <div class="field"><label>账号名称</label><input id="sa-name" class="input" value="${esc(a ? a.name : '新 OpenAI 账号')}" /></div>
-        <div class="field"><label>协议类型</label><select id="sa-proto" class="select"><option value="responses" ${a?.protocol==='responses'?'selected':''}>OpenAI Responses JSON</option><option value="messages" ${a?.protocol==='messages'?'selected':''}>Anthropic Messages JSON</option><option value="gemini" ${a?.protocol==='gemini'?'selected':''}>Google Gemini JSON</option></select></div>
-        <div class="field"><label>上游根地址</label><input id="sa-url" class="input" value="${esc(a ? a.baseUrl : 'https://api.openai.com/v1')}" /></div>
-        <div class="field"><label>默认模型 (M1)</label><input id="sa-model" class="input" value="${esc(a ? a.defaultModel : 'gpt-5.2-codex')}" /></div>
-        <div class="field"><label>更新上游密钥（留空保留原密钥：<code>${esc(a ? a.apiKeyMasked : '未设置')}</code>；修改将使旧测试失效）</label><input id="sa-key" class="input" placeholder="输入新虚构密钥测试失效逻辑..." /></div>
+        <div class="field"><label for="sa-name">${tr('', '账号名称', 'Account Name')}</label><input id="sa-name" data-autofocus class="input" value="${esc(a ? a.name : '')}" placeholder="${tr('', '例如：OpenAI 备用账号', 'e.g. OpenAI Backup')}" /></div>
+        <div class="field"><label for="sa-proto">${tr('', '协议', 'Protocol')}</label><select id="sa-proto" class="select"><option value="responses" ${a?.protocol==='responses'?'selected':''}>OpenAI Responses</option><option value="messages" ${a?.protocol==='messages'?'selected':''}>Anthropic Messages</option><option value="gemini" ${a?.protocol==='gemini'?'selected':''}>Google Gemini</option></select></div>
+        <div class="field"><label for="sa-url">${tr('', '上游根地址', 'Base URL')}</label><input id="sa-url" class="input" value="${esc(a ? a.baseUrl : 'https://api.openai.com/v1')}" /></div>
+        <div class="field"><label for="sa-model">${tr('', '默认模型', 'Default Model')}</label><input id="sa-model" class="input" value="${esc(a ? a.defaultModel : 'gpt-5.2-codex')}" /></div>
+        <div class="field"><label for="sa-key">${tr('', '上游密钥（留空则新账号不具备凭据；修改地址/协议/密钥将使旧测试标为历史）', 'Upstream Secret (empty = unconfigured)')}</label><input id="sa-key" type="password" autocomplete="off" class="input" placeholder="${a && a.hasCredential ? esc(a.apiKeyMasked) : tr('', '留空将显示未配置凭据', 'Leave empty for unconfigured')}" /></div>
         <div class="grid grid-2">
-          <div class="field"><label>秘密出站策略</label><select id="sa-sec" class="select"><option value="block" ${a?.secretPolicy==='block'?'selected':''}>拦截 (block)</option><option value="redact" ${a?.secretPolicy==='redact'?'selected':''}>脱敏移除 (redact)</option><option value="allow" ${a?.secretPolicy==='allow'?'selected':''}>放行 (allow)</option></select></div>
-          <div class="field"><label>身份出站策略</label><select id="sa-id" class="select"><option value="redact" ${a?.identityPolicy==='redact'?'selected':''}>别名化 (redact)</option><option value="block" ${a?.identityPolicy==='block'?'selected':''}>拦截 (block)</option></select></div>
+          <div class="field"><label for="sa-sec">${tr('', '秘密策略', 'Secret Policy')}</label><select id="sa-sec" class="select"><option value="block" ${!a||a.secretPolicy==='block'?'selected':''}>block</option><option value="redact" ${a?.secretPolicy==='redact'?'selected':''}>redact</option><option value="allow" ${a?.secretPolicy==='allow'?'selected':''}>allow</option></select></div>
+          <div class="field"><label for="sa-id">${tr('', '身份策略', 'Identity Policy')}</label><select id="sa-id" class="select"><option value="redact" ${!a||a.identityPolicy==='redact'?'selected':''}>redact</option><option value="block" ${a?.identityPolicy==='block'?'selected':''}>block</option></select></div>
         </div>`;
-      foot = `<button class="btn" data-act="close-drawer">取消</button><button class="btn btn-primary" data-act="save-server-account" data-id="${a ? a.id : ''}">保存上游账号</button>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="save-server-account" data-id="${a ? a.id : ''}">${tr('save')}</button>`;
     }
 
-    // 4. Server Account Model Test Drawer (M1 -> M2, Gemini path vs body, 404, 401, empty, stale A on B)
     else if (d.type === 'server-account-test') {
       const a = state.serverAccounts.find((x) => x.id === d.accountId);
-      head = `单账号模型测试 · ${esc(a.name)} (${esc(a.protocol)})`;
+      head = `${tr('', '单账号模型测试', 'Account Model Test')} · ${esc(a.name)}`;
       body = `
         <div class="row-between" style="margin-bottom:10px">
-          <span style="font-size:12.5px;color:var(--text-2)">${esc(d.catalogNote)}</span>
-          <div class="row">${state.serverAccounts.map((x) => `<button class="btn btn-sm ${x.id===a.id?'btn-primary':''}" data-act="open-server-account-test" data-id="${x.id}">切至 ${esc(x.name.slice(-1))}</button>`).join('')}</div>
+          <div class="row">${state.serverAccounts.map((x) => `<button type="button" class="btn btn-sm ${x.id===a.id?'btn-primary':''}" data-act="open-server-account-test" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+          <button type="button" class="btn btn-sm" data-act="refresh-catalog" data-id="${a.id}">${tr('', '刷新目录', 'Refresh Catalog')}</button>
         </div>
-        ${d.staleGuardLog ? `<div class="tbd-box" style="border-color:var(--green);background:var(--green-soft)">🛡️ ${esc(d.staleGuardLog)}</div>` : ''}
-        <div class="grid grid-2">
-          <div class="field"><label>从上游目录选择模型（默认 M1: ${esc(a.defaultModel)}）</label>
-            <select id="sat-model" class="select">${d.catalog.length ? d.catalog.map((m) => `<option value="${esc(m)}" ${m===d.selectedModel?'selected':''}>${esc(m)}${m!==a.defaultModel?' (非默认 M2)':''}</option>`).join('') : '<option value="">(目录为空)</option>'}</select>
-          </div>
-          <div class="field"><label>或手输模型 ID（优先于下拉框）</label><input id="sat-manual" class="input" value="${esc(d.manualModel)}" placeholder="例如 gpt-5.1-mini" /></div>
-        </div>
-        <div class="field"><label>测试提示词</label><input id="sat-prompt" class="input" value="${esc(d.prompt)}" /></div>
-        ${d.result ? `
-          <div class="panel panel-pad" style="margin-top:12px;border-color:${d.result.ok?'var(--green)':'var(--red)'}">
-            <div class="row-between" style="margin-bottom:8px">
-              <div class="row"><span class="pill ${d.result.ok?'ok':'danger'}">HTTP ${d.result.http}</span><strong>${esc(d.result.accountName)} · ${esc(d.result.model)}</strong></div>
-              <span class="num" style="font-size:12px;color:var(--text-3)">${d.result.ms} ms · <code>${esc(d.result.reqId)}</code></span>
-            </div>
-            <div style="font-size:12px;color:var(--text-3);margin-bottom:6px">实际请求路径：<code>${esc(d.result.reqPath)}</code></div>
-            <div class="code-box" style="margin-bottom:8px">${esc(d.result.reqPayload)}</div>
-            <div style="font-size:13px;line-height:1.6"><strong>当次回复 / 错误：</strong>${esc(d.result.text)}</div>
-          </div>` : ''}`;
-      foot = `<button class="btn" data-act="close-drawer">关闭</button><button class="btn btn-primary" data-act="run-server-account-test" data-id="${a.id}">发送测试</button>`;
+        <div id="sat-stale-region"></div>
+        <div class="field"><label>${tr('', '上游目录快速选择（点击直接替换下方模型值）', 'Upstream Catalog (click to set model)')}</label><div id="sat-catalog-region"></div></div>
+        <div class="field"><label for="sat-model-input">${tr('', '本次提交模型 ID（唯一模型输入，手输与点选互相替换）', 'Target Model ID (single input)')}</label><input id="sat-model-input" data-autofocus class="input" value="${esc(d.modelInput)}" /></div>
+        <div class="field"><label for="sat-prompt">${tr('', '测试提示词（支持换行与引号）', 'Test Prompt')}</label><textarea id="sat-prompt" class="input" rows="3">${esc(d.prompt)}</textarea></div>
+        <div id="sat-result-region"></div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button><button type="button" class="btn btn-primary" data-act="run-server-account-test" data-id="${a.id}">${tr('', '发送测试', 'Send Test')}</button>`;
     }
 
-    // 5. Create Client Device Drawer
-    else if (d.type === 'create-client') {
-      head = '创建客户端设备并签发一次性激活码';
+    else if (d.type === 'create-client' || d.type === 'edit-client') {
+      const dev = d.devId ? state.clients.find((c) => c.id === d.devId) : null;
+      head = dev ? `${tr('', '编辑设备授权', 'Edit Device Access')} · ${esc(dev.name)}` : tr('', '创建客户端设备', 'Create Client Device');
       body = `
-        <div class="field"><label>设备名称</label><input id="cc-name" class="input" value="MacBook Air（设备 C）" /></div>
-        <div class="field"><label>设备 ID</label><input id="cc-id" class="input" value="dev-air-c" /></div>
-        <div class="field"><label>分配授权账号</label>
-          ${state.serverAccounts.map((a) => `<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" class="cc-acct" value="${a.id}" checked /> ${esc(a.name)}</label>`).join('')}
+        ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID）', 'Device Name (unique ID assigned by Server)')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
+        <div class="field"><label>${tr('', '授权账号（可留空为零授权）', 'Authorized Accounts (0 allowed)')}</label>
+          ${state.serverAccounts.map((a) => `<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" class="cc-acct" value="${a.id}" ${dev ? (dev.authorizedAccounts.includes(a.id) ? 'checked' : '') : ''} /> ${esc(a.name)}</label>`).join('')}
         </div>`;
-      foot = `<button class="btn" data-act="close-drawer">取消</button><button class="btn btn-primary" data-act="do-create-client">创建并签发激活码</button>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="${dev ? 'do-edit-client' : 'do-create-client'}" data-id="${dev ? dev.id : ''}">${tr('save')}</button>`;
     }
 
-    // 6. Add Session Correction Drawer
     else if (d.type === 'add-correction') {
-      head = `纠正消息 ${esc(d.msgId)}`;
-      body = `<div class="field"><label>纠正意见（将指回原消息并可生成技能修改差异）</label><textarea id="cor-txt" class="input" rows="3">改完代码必须先运行单元测试并贴出结果，不要直接宣称完成。</textarea></div>`;
-      foot = `<button class="btn" data-act="close-drawer">取消</button><button class="btn btn-primary" data-act="do-add-correction" data-sess="${d.sessId}" data-msg="${d.msgId}">保存纠正</button>`;
+      head = `${tr('', '纠正消息', 'Correct Message')} ${esc(d.msgId)}`;
+      body = `
+        <div class="field"><label for="cor-txt">${tr('', '纠正意见（必填，不自动填充默认文案）', 'Correction Note (required)')}</label><textarea id="cor-txt" data-autofocus class="input" rows="3" placeholder="${tr('', '输入具体纠正要求...', 'Enter specific correction...')}"></textarea></div>
+        <div class="field"><label for="cor-skill">${tr('', '关联目标技能', 'Target Skill')}</label>
+          <select id="cor-skill" class="select">
+            <option value="">${tr('', '仅保留纠正记录（不关联技能）', 'Keep record only (no skill)')}</option>
+            ${state.skills.map((s) => `<option value="${s.id}">${esc(s.name)} (${esc(s.localVer)})</option>`).join('')}
+          </select>
+        </div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="do-add-correction" data-sess="${d.sessId}" data-msg="${d.msgId}">${tr('save')}</button>`;
     }
 
-    // 7. Session Proposed Skill Diff Preview Drawer
     else if (d.type === 'session-skill-diff') {
       const s = state.sessions.find((x) => x.id === d.sessId);
       const cor = s.corrections.find((c) => c.id === d.corId);
-      const sk = state.skills.find((x) => x.id === d.skillId);
-      head = `预览来自会话的技能修改差异（${esc(sk.name)}）`;
+      const sk = state.skills.find((x) => x.id === cor.targetSkillId);
+      head = `${tr('', '预览技能差异', 'Preview Skill Diff')} · ${esc(sk.name)}`;
       body = `
-        <p style="font-size:13px;color:var(--text-2);margin-top:0">目标路径：<code>${esc(sk.dir)}/SKILL.md</code></p>
+        <p style="margin-top:0;font-size:12.5px;color:var(--text-3)"><code>${esc(sk.dir)}/SKILL.md</code> · rev ${sk.localRev}</p>
         <div class="code-box"><span class="del">  ${esc(sk.localContent)}</span><span class="add">+ - [来自会话 ${esc(s.id)}] ${esc(cor.text)}</span></div>`;
-      foot = `<button class="btn" data-act="close-drawer">取消</button><button class="btn btn-primary" data-act="do-apply-skill-diff" data-sess="${s.id}" data-cor="${cor.id}" data-skill="${sk.id}">确认应用差异</button>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="do-apply-skill-diff" data-sess="${s.id}" data-cor="${cor.id}" data-rev="${sk.localRev}">${tr('', '确认应用', 'Apply Diff')}</button>`;
     }
 
-    backdrop.innerHTML = `<div class="drawer"><div class="drawer-head"><h3>${head}</h3><button class="btn btn-sm" data-act="close-drawer">关闭</button></div><div class="drawer-body">${body}</div><div class="drawer-foot">${foot}</div></div>`;
+    else if (d.type === 'confirm-skill-sync') {
+      const sk = state.skills.find((x) => x.id === d.skillId);
+      head = d.direction === 'pull' ? tr('', '确认从远端覆盖本机技能', 'Confirm Restore From Remote') : tr('', '确认将本机技能上传至远端', 'Confirm Upload To Remote');
+      body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', '已核对双方版本摘要无并发变更，确认执行本次同步覆盖？', 'Digests verified unchanged since compare. Confirm overwrite?')}</div>`;
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${d.direction}">${tr('', '确认覆盖', 'Confirm')}</button>`;
+    }
+
+    else if (d.type === 'manual-copy') {
+      head = tr('', '剪贴板权限受限 · 请手工复制', 'Clipboard Denied — Copy Manually');
+      body = `<p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '已自动全选下方文本，请按 Cmd/Ctrl + C 复制：', 'Text selected below; press Cmd/Ctrl + C:')}</p><textarea id="manual-copy-box" data-autofocus class="input mono" rows="10" readonly>${esc(d.text)}</textarea>`;
+      foot = `<button type="button" class="btn btn-primary" data-act="close-drawer">${tr('close')}</button>`;
+    }
+
+    backdrop.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-label="${esc(head)}"><div class="drawer-head"><h3>${head}</h3><button type="button" class="btn btn-sm" data-act="close-drawer">${tr('close')}</button></div><div class="drawer-body">${body}</div><div class="drawer-foot">${foot}</div></div>`;
     backdrop.classList.remove('hidden');
+
+    if (d.type === 'server-account-test') patchAccountTestDrawer(state);
+
+    // Move keyboard focus into drawer (i32)
+    const focusTarget = backdrop.querySelector('[data-autofocus]') || backdrop.querySelector('button');
+    if (focusTarget) {
+      focusTarget.focus();
+      if (d.type === 'manual-copy' && focusTarget.select) focusTarget.select();
+    }
   }
 
   function render() {
     const state = global.TM.getState();
+    const scrollMap = saveScrollPositions();
     document.documentElement.classList.toggle('dark', !!state.dark);
-    document.querySelectorAll('.stage-btn[data-surface]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.surface === state.surface);
-    });
-    const cDot = document.getElementById('client-dot');
-    const sDot = document.getElementById('server-dot');
-    if (cDot) cDot.style.display = state.clientNoticeDot ? 'inline-block' : 'none';
-    if (sDot) sDot.style.display = state.serverNoticeDot ? 'inline-block' : 'none';
-
-    const darkBtn = document.getElementById('dark-toggle');
-    if (darkBtn) darkBtn.textContent = state.dark ? '浅色' : '深色';
-
+    renderStageBar(state);
     renderReviewBar(state);
 
     const vp = document.getElementById('viewport');
@@ -182,13 +339,36 @@
 
     if (state.surface !== 'server') cPane.innerHTML = global.TMClientViews.render(state);
     if (state.surface !== 'client') sPane.innerHTML = global.TMServiceViews.render(state);
+    restoreScrollPositions(scrollMap);
     renderDrawer(state);
+  }
+
+  function tryCloseDrawer() {
+    const state = global.TM.getState();
+    if (state.drawer && state.drawer.dirty) {
+      if (!window.confirm(global.TM.tr('', '存在未保存的草稿修改，确认放弃并关闭？', 'Discard unsaved draft changes?'))) return;
+    }
+    global.TM.actions.closeDrawer();
+  }
+
+  // Real Async Clipboard with Success Feedback & Denied Fallback (i34)
+  async function handleCopy(btn, text) {
+    const state = global.TM.getState();
+    try {
+      if (state.scenarios.clipboardDeny || !navigator.clipboard) throw new Error('denied');
+      await navigator.clipboard.writeText(text);
+      const oldText = btn.textContent;
+      btn.textContent = global.TM.tr('copied');
+      setTimeout(() => { if (document.contains(btn)) btn.textContent = oldText; }, 1600);
+    } catch (_) {
+      global.TM.actions.openDrawer({ type: 'manual-copy', text });
+    }
   }
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act], [data-surface]');
     if (!el) {
-      if (e.target && e.target.id === 'drawer-backdrop') global.TM.actions.closeDrawer();
+      if (e.target && e.target.id === 'drawer-backdrop') tryCloseDrawer();
       return;
     }
     const { actions } = global.TM;
@@ -200,36 +380,66 @@
       case 'toggle-dark': actions.toggleDark(); break;
       case 'reset': actions.reset(); break;
       case 'toggle-offline': actions.toggleOffline(); break;
+      case 'seed-skills': actions.seedManySkills(); break;
       case 'client-nav': actions.setClientNav(el.dataset.nav, el.dataset.sub); break;
       case 'server-nav': actions.setServerNav(el.dataset.nav, el.dataset.sub); break;
       case 'select-tool': actions.selectTool(el.dataset.tool); break;
       case 'install-redetect': actions.installAndRedetect(el.dataset.tool); break;
       case 'open-import': actions.openDrawer({ type: 'import-cc', toolId: el.dataset.tool }); break;
-      case 'do-import': actions.importFromCcSwitch(el.dataset.id); break;
+      case 'do-import': actions.importCandidate(el.dataset.id); break;
+      case 'open-route-editor': actions.openDrawer({ type: 'route-editor', toolId: el.dataset.tool, routeId: el.dataset.route || null, dirty: false }); break;
+      case 'save-local-route':
+        actions.saveLocalRoute(el.dataset.tool, {
+          id: el.dataset.route || null,
+          name: document.getElementById('re-name')?.value,
+          mode: document.getElementById('re-mode')?.value,
+          accountId: document.getElementById('re-acct')?.value,
+          authMode: document.getElementById('re-auth')?.value,
+          baseUrl: document.getElementById('re-url')?.value,
+          model: document.getElementById('re-model')?.value,
+          token: document.getElementById('re-token')?.value,
+        });
+        break;
       case 'open-file-preview': actions.openDrawer({ type: 'file-preview', toolId: el.dataset.tool, routeId: el.dataset.route, allowApply: !!el.dataset.apply }); break;
       case 'apply-route': actions.applyRouteSwitch(el.dataset.tool, el.dataset.route); break;
-      case 'restore-route': actions.restorePreviousRoute(el.dataset.tool); break;
-      case 'copy-text': navigator.clipboard?.writeText(el.dataset.copy || ''); break;
-      case 'cli-verify': actions.runCliVerify(el.dataset.tool, el.dataset.case); break;
+      case 'restore-snapshot': actions.restoreFromSnapshot(el.dataset.tool); break;
+      case 'copy-text': handleCopy(el, el.dataset.copy || ''); break;
+      case 'cli-verify': actions.runCliVerify(el.dataset.tool, el.dataset.payload); break;
+      case 'open-privacy-test': actions.openDrawer({ type: 'privacy-test', toolId: el.dataset.tool }); break;
+      case 'run-privacy-sample': actions.runCliVerify(el.dataset.tool, el.dataset.payload); actions.closeDrawer(); break;
+      case 'inspect-audit': actions.inspectAuditReq(el.dataset.req, el.dataset.tool); break;
+      case 'return-to-tool': actions.returnFromAuditToTool(); break;
       case 'pick-session': state.selectedSessionId = el.dataset.id; state.highlightMsgId = null; render(); break;
-      case 'resume-session': actions.restoreAndResumeSession(el.dataset.id); break;
+      case 'fetch-session': actions.fetchRemoteSession(el.dataset.id); break;
+      case 'launch-session': actions.launchSessionCli(el.dataset.id); break;
+      case 'append-msg': actions.appendSessionMessage(el.dataset.id); break;
       case 'backup-session': actions.backupSession(el.dataset.id); break;
-      case 'open-correction': actions.openDrawer({ type: 'add-correction', sessId: el.dataset.sess, msgId: el.dataset.msg }); break;
-      case 'do-add-correction': actions.addSessionCorrection(el.dataset.sess, el.dataset.msg, document.getElementById('cor-txt')?.value); break;
-      case 'locate-msg': actions.highlightMessage(el.dataset.msg); break;
-      case 'open-session-skill-diff': actions.openDrawer({ type: 'session-skill-diff', sessId: el.dataset.sess, corId: el.dataset.cor, skillId: el.dataset.skill }); break;
-      case 'do-apply-skill-diff': actions.applySessionProposedSkillDiff(el.dataset.sess, el.dataset.cor, el.dataset.skill); break;
+      case 'restore-sess-ver': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev); break;
+      case 'open-correction': actions.openDrawer({ type: 'add-correction', sessId: el.dataset.sess, msgId: el.dataset.msg, dirty: false }); break;
+      case 'do-add-correction': actions.addSessionCorrection(el.dataset.sess, el.dataset.msg, document.getElementById('cor-txt')?.value, document.getElementById('cor-skill')?.value); break;
+      case 'locate-msg': state.highlightMsgId = el.dataset.msg; render(); break;
+      case 'open-session-skill-diff': actions.openDrawer({ type: 'session-skill-diff', sessId: el.dataset.sess, corId: el.dataset.cor }); break;
+      case 'do-apply-skill-diff': actions.applySessionProposedSkillDiff(el.dataset.sess, el.dataset.cor, Number(el.dataset.rev)); break;
       case 'pick-skill': state.selectedSkillId = el.dataset.id; render(); break;
-      case 'compare-skill': actions.markSkillCompared(el.dataset.id); break;
-      case 'sync-skill': actions.syncSkillDirection(el.dataset.id, el.dataset.dir); break;
+      case 'skill-rescan-ready': actions.setSkillScanState('ready'); break;
+      case 'compare-skill': actions.compareSkillVersions(el.dataset.id); break;
+      case 'sync-skill': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, false); break;
+      case 'confirm-skill-sync': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, true); break;
+      case 'skill-save-as': actions.resolveSkillConflictSaveAs(el.dataset.id); break;
       case 'toggle-skill-tool': actions.toggleSkillTool(el.dataset.skill, el.dataset.tool); break;
+      case 'rescan-skill-tool': actions.rescanSkillTool(el.dataset.skill, el.dataset.tool); break;
+      case 'save-srv-url': actions.updateMiniServerUrl(document.getElementById('mini-srv-url')?.value); break;
+      case 'unbind-mini': actions.unbindMiniDevice(); break;
       case 'mini-activate': actions.activateMiniDevice(document.getElementById('mini-act-code')?.value); break;
       case 'mini-pair-backup': actions.completeBackupPairing(document.getElementById('mini-bkp-token')?.value); break;
       case 'rot-start': actions.startRotation(el.dataset.dev); break;
-      case 'rot-idle': actions.rotationApplyAfterIdle(el.dataset.dev); break;
-      case 'rot-verify': actions.rotationVerifyAndRetire(el.dataset.dev); break;
+      case 'rot-idle': actions.rotationApplyToolAfterIdle(el.dataset.dev, el.dataset.tool); break;
+      case 'rot-verify-cli': actions.rotationVerifyToolCli(el.dataset.dev, el.dataset.tool); break;
+      case 'rot-confirm-audit': actions.rotationConfirmToolAudit(el.dataset.dev, el.dataset.tool); break;
+      case 'rot-retire': actions.rotationRetireOldGen(el.dataset.dev); break;
       case 'toggle-debug': actions.toggleDebug(); break;
-      case 'open-server-account-editor': actions.openDrawer({ type: 'server-account-editor', accountId: el.dataset.id }); break;
+      case 'toggle-server-account': actions.toggleServerAccount(el.dataset.id); break;
+      case 'open-server-account-editor': actions.openDrawer({ type: 'server-account-editor', accountId: el.dataset.id || null, dirty: false }); break;
       case 'save-server-account':
         actions.saveServerAccount({
           id: el.dataset.id || null,
@@ -243,17 +453,35 @@
         });
         break;
       case 'open-server-account-test': actions.openAccountTestDrawer(el.dataset.id); break;
-      case 'run-server-account-test':
-        actions.runServerAccountTest(el.dataset.id, document.getElementById('sat-model')?.value, document.getElementById('sat-manual')?.value, document.getElementById('sat-prompt')?.value);
-        break;
-      case 'open-create-client': actions.openDrawer({ type: 'create-client' }); break;
-      case 'do-create-client': {
-        const accts = [...document.querySelectorAll('.cc-acct:checked')].map((x) => x.value);
-        actions.createClientDevice(document.getElementById('cc-name')?.value, document.getElementById('cc-id')?.value, accts);
+      case 'refresh-catalog': actions.fetchAccountCatalog(el.dataset.id); break;
+      case 'pick-test-model': {
+        // i8: Selecting catalog chip directly replaces unified model input!
+        if (state.drawer && state.drawer.type === 'server-account-test') {
+          state.drawer.modelInput = el.dataset.model;
+          const inp = document.getElementById('sat-model-input');
+          if (inp) inp.value = el.dataset.model;
+          patchAccountTestDrawer(state);
+        }
         break;
       }
+      case 'run-server-account-test':
+        actions.runServerAccountTest(el.dataset.id, document.getElementById('sat-model-input')?.value, document.getElementById('sat-prompt')?.value);
+        break;
+      case 'open-create-client': actions.openDrawer({ type: 'create-client', dirty: false }); break;
+      case 'open-edit-client': actions.openDrawer({ type: 'edit-client', devId: el.dataset.id, dirty: false }); break;
+      case 'do-create-client': {
+        const accts = [...document.querySelectorAll('.cc-acct:checked')].map((x) => x.value);
+        actions.createClientDevice(document.getElementById('cc-name')?.value, accts);
+        break;
+      }
+      case 'do-edit-client': {
+        const accts = [...document.querySelectorAll('.cc-acct:checked')].map((x) => x.value);
+        actions.updateClientAccounts(el.dataset.id, accts);
+        break;
+      }
+      case 'reissue-code': actions.reissueActivationCode(el.dataset.id); break;
       case 'revoke-client': actions.revokeClientDevice(el.dataset.id); break;
-      case 'close-drawer': actions.closeDrawer(); break;
+      case 'close-drawer': tryCloseDrawer(); break;
     }
   });
 
@@ -263,29 +491,66 @@
     const state = global.TM.getState();
     if (id === 'lang-select') actions.setLang(e.target.value);
     else if (id === 'sf-tool') { state.sessionFilterTool = e.target.value; render(); }
+    else if (id === 'sf-proj') { state.sessionFilterProject = e.target.value; render(); }
     else if (id === 'sf-src') { state.sessionFilterSource = e.target.value; render(); }
     else if (id === 'sf-rec') { state.sessionFilterRecency = e.target.value; render(); }
-    else if (id === 'rb-tool-env') actions.setToolEnvState(state.selectedTool, e.target.value);
+    else if (id === 'sk-src') { state.skillFilterSource = e.target.value; render(); }
+    else if (id === 'sk-tool') { state.skillFilterTool = e.target.value; render(); }
+    else if (id === 'af-acct') { state.auditFilterAccount = e.target.value; render(); }
+    else if (id === 'af-dev') { state.auditFilterDevice = e.target.value; render(); }
+    else if (id === 'af-disp') { state.auditFilterDisposition = e.target.value; render(); }
+    else if (id === 'rb-tool-state') actions.setToolStateScenario(state.selectedTool, e.target.value);
     else if (id === 'rb-prov-mode') actions.setScenario('providerTestMode', e.target.value);
-    else if (id === 'rb-busy') actions.setScenario('rotationCliBusy', e.target.checked);
-    else if (id === 'rb-rot-fail') actions.setScenario('rotationVerifyFail', e.target.checked);
-    else if (id === 'rb-skill-mod') actions.setScenario('skillModifiedAfterCompare', e.target.checked);
+    else if (id === 'rb-rot-busy') actions.setScenario('rotationBusyTool', e.target.value);
+    else if (id === 'rb-rot-fail') actions.setScenario('rotationFailTool', e.target.value);
+    else if (id === 'rb-skill-scan') actions.setSkillScanState(e.target.value);
+    else if (id === 'rb-2nd-fail') actions.setScenario('secondFileWriteFail', e.target.checked);
+    else if (id === 'rb-cli-fail') actions.setScenario('cliLaunchFail', e.target.checked);
+    else if (id === 'rb-code-exp') actions.setScenario('codeExpired', e.target.checked);
+    else if (id === 'rb-sess-fail') actions.setScenario('sessionFetchFail', e.target.checked);
+    else if (id === 'rb-sk-unw') actions.setScenario('skillDirUnwritable', e.target.checked);
+    else if (id === 'rb-sk-lmod') actions.setScenario('skillLocalModAfterCompare', e.target.checked);
+    else if (id === 'rb-sk-rmod') actions.setScenario('skillRemoteModAfterCompare', e.target.checked);
+    else if (id === 'rb-clip-deny') actions.setScenario('clipboardDeny', e.target.checked);
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'sess-search') {
-      global.TM.getState().sessionQuery = e.target.value;
+    const id = e.target && e.target.id;
+    const state = global.TM.getState();
+    if (e.target.closest('.drawer') && state.drawer) {
+      if (id === 'sat-model-input') state.drawer.modelInput = e.target.value;
+      else if (id === 'sat-prompt') state.drawer.prompt = e.target.value;
+      else state.drawer.dirty = true;
+      return;
+    }
+    if (id === 'sess-search' || id === 'sk-search' || id === 'audit-search') {
+      if (id === 'sess-search') state.sessionQuery = e.target.value;
+      if (id === 'sk-search') state.skillQuery = e.target.value;
+      if (id === 'audit-search') state.auditQuery = e.target.value;
       const pos = e.target.selectionStart;
       render();
-      const next = document.getElementById('sess-search');
+      const next = document.getElementById(id);
       if (next) { next.focus(); next.setSelectionRange(pos, pos); }
     }
   });
 
+  // Keyboard Focus Trap inside Drawer + Esc to close (i32)
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && global.TM.getState().drawer) global.TM.actions.closeDrawer();
+    const state = global.TM.getState();
+    if (!state.drawer) return;
+    if (e.key === 'Escape') { e.preventDefault(); tryCloseDrawer(); return; }
+    if (e.key === 'Tab') {
+      const drawer = document.querySelector('.drawer');
+      if (!drawer) return;
+      const focusables = [...drawer.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
   });
 
   global.TM.subscribe(render);
+  global.TM.subscribeDrawerPatch(patchAccountTestDrawer);
   render();
 })(window);

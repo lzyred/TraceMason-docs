@@ -14,14 +14,14 @@
     </div>
 
     <div class="stage-switch" role="tablist" aria-label="客户端与服务端切换">
-      <button class="stage-btn active" data-surface="client">Client Mini <i id="client-dot" class="dot-alert" style="display:none"></i></button>
-      <button class="stage-btn" data-surface="server">Server <i id="server-dot" class="dot-alert" style="display:none"></i></button>
+      <button type="button" class="stage-btn active" data-surface="client">Client Mini <i id="client-dot" class="dot-alert" style="display:none"></i></button>
+      <button type="button" class="stage-btn" data-surface="server">Server <i id="server-dot" class="dot-alert" style="display:none"></i></button>
     </div>
 
     <div class="row">
-      <button class="btn btn-sm" data-act="toggle-review">评审栏</button>
-      <button id="dark-toggle" class="btn btn-sm" data-act="toggle-dark">深色</button>
-      <button class="btn btn-sm" data-act="reset">重置</button>
+      <button id="btn-review-bar" type="button" class="btn btn-sm" data-act="toggle-review">评审栏</button>
+      <button id="dark-toggle" type="button" class="btn btn-sm" data-act="toggle-dark">深色</button>
+      <button id="btn-reset" type="button" class="btn btn-sm" data-act="reset">重置</button>
     </div>
   </header>
 
@@ -35,6 +35,7 @@
   <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   <div id="toast-wrap" class="toast-wrap" role="status" aria-live="polite"></div>
 
+  <script src="i18n.js"></script>
   <script src="mock-data.js"></script>
   <script src="state.js"></script>
   <script src="client-views.js"></script>

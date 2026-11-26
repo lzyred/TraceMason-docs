@@ -1,10 +1,9 @@
-/* TraceMason 0.0.1 — Client Mini (macOS Native) Views strictly aligned to gemini-handoff.html */
+/* TraceMason 0.0.1 — Client Mini Views (Full i18n, Accessible Controls, Honest Empty/Unconfigured States) */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // Custom crisp SVG Brand Marks (Codex, Claude, Gemini)
   const BRAND = {
     codex: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
     claude: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07L19.07 4.93"/></svg>',
@@ -18,323 +17,514 @@
     settings: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
   };
 
+  function toolStatusLabel(state, t) {
+    const tr = global.TM.tr;
+    if (!t.cliInstalled) return tr('stUninstalled');
+    if (t.configReadState === 'empty') return tr('stEmpty');
+    if (t.configReadState === 'external_modified') return tr('stExternal');
+    return tr('stMatched');
+  }
+
   function renderTools(state) {
-    const T = global.TM.t;
+    const tr = global.TM.tr;
+    const sep = global.TMI18n.sep(state.lang);
     const tool = state.tools[state.selectedTool];
-    const activeRoute = tool.routes.find((r) => r.id === tool.activeRouteId) || tool.routes[0];
-    const importCount = state.ccSwitchCandidates.filter((c) => c.tool === tool.id && !c.imported).length;
+    // i1: Strictly match activeRouteId ONLY when installed & matched — NEVER fall back to routes[0]!
+    const activeRoute = tool.cliInstalled && tool.configReadState === 'matched' && tool.activeRouteId
+      ? tool.routes.find((r) => r.id === tool.activeRouteId) || null
+      : null;
+    const importCount = state.importCandidates.filter((c) => c.tool === tool.id && !c.imported).length;
+    const verifyIsStale = tool.lastVerify && tool.lastVerify.configRevision !== tool.configRevision;
 
     return `
       <div class="heading">
         <div>
-          <h1>${T('开发工具', 'Developer Tools')} · ${esc(tool.name)}</h1>
-          <p>${T('写入路径', 'Config files')}：${tool.files.map((f) => `<code>${esc(f)}</code>`).join(' · ')} · ${T('凭据存入钥匙串，自定义字段原位保留', 'Custom fields preserved in place')}</p>
+          <h1>${tr('navTools')} · ${esc(tool.name)}</h1>
+          <p>${tr('', '配置目录', 'Config dir')}${sep}<code>${esc(tool.configDir)}</code> · ${tr('', '检测路径', 'Binary')}${sep}<code>${esc(tool.binaryPath)}</code></p>
         </div>
         <div class="row">
-          <button class="btn" data-act="open-import" data-tool="${tool.id}">${T('从 CC Switch / 本机导入', 'Import from CC Switch')} ${importCount ? `(${importCount})` : ''}</button>
-          ${tool.previousRouteId ? `<button class="btn" data-act="restore-route" data-tool="${tool.id}">${T('恢复原线路 A', 'Restore Route A')}</button>` : ''}
+          <button type="button" class="btn" data-act="open-import" data-tool="${tool.id}">${tr('importRoutes')}${importCount ? ` (${importCount})` : ''}</button>
+          <button type="button" class="btn" data-act="open-route-editor" data-tool="${tool.id}">${tr('addRoute')}</button>
+          ${tool.restorePoints.length ? `<button type="button" class="btn" data-act="restore-snapshot" data-tool="${tool.id}">${tr('restorePrev')} (${tool.restorePoints.length})</button>` : ''}
         </div>
       </div>
 
-      <div class="seg">
+      <div class="seg" role="tablist" aria-label="${tr('navTools')}">
         ${Object.values(state.tools).map((t) => `
-          <button class="${t.id === tool.id ? 'active' : ''}" data-act="select-tool" data-tool="${t.id}">
-            ${esc(t.name)} · ${t.envState === 'uninstalled' ? T('未安装', 'Not installed') : t.envState === 'unconfigured' ? T('未配置', 'Unconfigured') : T('已配置', 'Configured')}
+          <button type="button" role="tab" aria-selected="${t.id === tool.id}" class="${t.id === tool.id ? 'active' : ''}" data-act="select-tool" data-tool="${t.id}">
+            ${esc(t.name)} · ${esc(toolStatusLabel(state, t))}
           </button>`).join('')}
       </div>
 
-      ${tool.envState === 'uninstalled' ? `
-        <div class="panel panel-pad" style="border-color:var(--amber);background:var(--amber-soft)">
+      ${!tool.cliInstalled ? `
+        <div class="callout warn">
           <div class="row-between">
             <div>
-              <strong>${esc(tool.name)} ${T('未检测到本机 CLI', 'CLI not detected')}</strong>
-              <div style="font-size:12.5px;margin-top:4px">${T('安装命令', 'Install command')}：<code>${esc(tool.installCmd)}</code></div>
+              <strong>${esc(tool.name)} ${tr('stUninstalled')}</strong>
+              <div style="margin-top:4px">${tr('', '安装命令', 'Install command')}${sep}<code>${esc(tool.installCmd)}</code></div>
+              ${tool.lastInstallError ? `<div style="color:var(--red);margin-top:4px">${esc(tool.lastInstallError)}</div>` : ''}
             </div>
-            <button class="btn btn-primary btn-sm" data-act="install-redetect" data-tool="${tool.id}">${T('安装并重新检测', 'Install & Re-detect')}</button>
+            <button type="button" class="btn btn-primary btn-sm" data-act="install-redetect" data-tool="${tool.id}">${tr('', '安装并重新检测', 'Install & Re-detect')}</button>
           </div>
         </div>` : ''}
 
-      <div class="hero">
-        <div class="hero-top">
-          <span class="pill ${activeRoute.mode === 'managed' ? 'ok' : 'blue'}">
-            ${activeRoute.mode === 'managed' ? T('托管线路 · 经网关鉴权与隐私处置', 'Managed · Via TraceMason Gateway') : T('本地直连 · 直达上游不经网关', 'Direct · Straight to Upstream')}
-          </span>
-          <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · ${tool.envState === 'unconfigured' ? T('尚未写入 API 配置', 'No API config yet') : T('已回读一致', 'Readback verified')}</span>
-        </div>
-        <h2>${esc(activeRoute.name)}</h2>
-        <div class="hero-meta">
-          <span>${T('模型', 'Model')} <strong>${esc(activeRoute.model)}</strong></span>
-          <span>${T('上游 / 网关', 'Endpoint')} <code>${esc(activeRoute.baseUrl)}</code></span>
-          <span>${T('累计上游调用', 'Upstream calls')} <strong class="num">${state.upstreamCallCount}</strong></span>
-        </div>
-        <div class="route-bar">
-          <span>${esc(tool.name)} CLI</span>
-          <i class="route-line"></i>
-          ${activeRoute.mode === 'managed' ? '<i class="route-dot"></i><span>TraceMason 隐私网关</span><i class="route-line"></i>' : ''}
-          <span>${activeRoute.mode === 'managed' ? T('上游模型', 'Upstream Model') : T('直连上游', 'Direct Upstream')}</span>
-        </div>
-        <div class="hero-actions">
-          <button class="btn-hero solid" data-act="cli-verify" data-tool="${tool.id}" data-case="allow" ${tool.envState === 'uninstalled' ? 'disabled' : ''}>${T('验证 CLI（放行）', 'Verify CLI (Allow)')}</button>
-          ${activeRoute.mode === 'managed' ? `
-            <button class="btn-hero" data-act="cli-verify" data-tool="${tool.id}" data-case="redact">${T('虚构邮箱（脱敏）', 'Fake Email (Redact)')}</button>
-            <button class="btn-hero" data-act="cli-verify" data-tool="${tool.id}" data-case="block">${T('虚构密钥（拦截）', 'Fake Key (Block)')}</button>
-          ` : ''}
-          <button class="btn-hero" data-act="open-file-preview" data-tool="${tool.id}" data-route="${activeRoute.id}">${T('查看实际写入文件', 'Preview Disk Files')}</button>
-        </div>
-      </div>
+      ${tool.lastWrite && !tool.lastWrite.ok ? `
+        <div class="callout danger">
+          <strong>${tr('', '上次写入失败并已回滚', 'Last write failed and rolled back')}</strong> (${esc(tool.lastWrite.time)})<br/>
+          <span>${esc(tool.lastWrite.error)}</span>
+        </div>` : ''}
+
+      ${activeRoute ? `
+        <div class="hero">
+          <div class="hero-top">
+            <span class="pill ${activeRoute.mode === 'managed' ? 'ok' : 'blue'}">${activeRoute.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+            <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · ${tool.lastWrite && tool.lastWrite.ok ? tr('', `已回读 (${tool.lastWrite.readbackHash})`, `Verified (${tool.lastWrite.readbackHash})`) : tr('', '配置已匹配', 'Config matched')}</span>
+          </div>
+          <h2>${esc(activeRoute.name)}</h2>
+          <div class="hero-meta">
+            <span>${tr('', '模型', 'Model')}${sep}<strong>${esc(activeRoute.model)}</strong></span>
+            <span>${tr('', '地址', 'Endpoint')}${sep}<code>${esc(activeRoute.baseUrl)}</code></span>
+            ${activeRoute.authMode === 'official_oauth' ? `<span class="pill blue">auth.json OAuth</span>` : ''}
+          </div>
+          <div class="route-bar">
+            <span class="route-node">${esc(tool.name)} CLI</span>
+            <i class="route-line"></i>
+            ${activeRoute.mode === 'managed' ? `<span class="route-node"><i class="route-dot"></i>${tr('', 'TraceMason 网关', 'TraceMason Gateway')}</span><i class="route-line"></i>` : ''}
+            <span class="route-node">${activeRoute.mode === 'managed' ? tr('', '上游模型', 'Upstream Model') : tr('', '直连上游', 'Direct Upstream')}</span>
+          </div>
+          <div class="hero-actions">
+            <button type="button" class="btn-hero solid" data-act="cli-verify" data-tool="${tool.id}" data-payload="normal">${tr('verifyCli')}</button>
+            ${activeRoute.mode === 'managed' ? `<button type="button" class="btn-hero" data-act="open-privacy-test" data-tool="${tool.id}">${tr('privacyTest')}</button>` : ''}
+            <button type="button" class="btn-hero" data-act="open-file-preview" data-tool="${tool.id}" data-route="${activeRoute.id}">${tr('', '查看当前磁盘文件', 'Inspect Disk Files')}</button>
+          </div>
+        </div>` : `
+        <div class="panel panel-pad">
+          <div class="row-between">
+            <div>
+              <strong>${!tool.cliInstalled ? tr('', '请先安装本机 CLI', 'Install CLI first') : tool.configReadState === 'external_modified' ? tr('', '检测到配置文件被外部改写（未匹配任何已保存线路）', 'Config modified externally (unmatched)') : tr('', '当前工具尚未写入 API 配置', 'No active API configuration')}</strong>
+              <div class="row-sub">${tr('', '你可以从本机/CC Switch 导入、手工新增线路，或在下方选择一条线路预览并应用。', 'Import from CC Switch, add a route manually, or apply a route below.')}</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-act="open-route-editor" data-tool="${tool.id}">${tr('addRoute')}</button>
+          </div>
+        </div>`}
 
       ${tool.lastVerify ? `
-        <div class="panel panel-pad" style="border-color:${tool.lastVerify.disposition === 'blocked' ? 'var(--red)' : 'var(--green)'}">
+        <div class="panel panel-pad" style="border-color:${verifyIsStale ? 'var(--border-strong)' : tool.lastVerify.ok ? 'var(--green)' : 'var(--red)'}">
           <div class="row-between" style="margin-bottom:6px">
             <div class="row">
-              <span class="pill ${tool.lastVerify.disposition === 'blocked' ? 'danger' : tool.lastVerify.disposition === 'redacted' ? 'warn' : 'ok'}">${esc(tool.lastVerify.disposition.toUpperCase())}</span>
-              <strong>${T('最近一次 CLI 验证结果', 'Latest CLI Verification')}</strong>
-              <code>${esc(tool.lastVerify.reqId)}</code>
-            </div>
-            <span class="pill num">${T('本次上游调用增量', 'Upstream delta')}：+${tool.lastVerify.upstreamDelta}</span>
-          </div>
-          <div style="font-size:13px;color:var(--text-2)">${esc(tool.lastVerify.reply)}</div>
-        </div>` : ''}
-
-      <div class="sec-title"><span>${T('本机线路列表（A → B → 恢复 A）', 'Local Routes (A → B → Restore A)')}</span><span style="font-weight:500;color:var(--text-3)">${T('预览实际磁盘文件与保留字段后再应用', 'Preview exact disk files before applying')}</span></div>
-      <div class="panel">
-        ${tool.routes.map((r) => {
-          const isCur = r.id === tool.activeRouteId;
-          return `<div class="list-row ${isCur ? 'selected' : ''}">
-            <div class="brand-tile lg ${tool.id}">${BRAND[tool.id]}</div>
-            <div class="row-body">
-              <div class="row-title">
-                ${esc(r.name)}
-                ${isCur ? `<span class="pill ok">${T('当前生效', 'Active')}</span>` : ''}
-                <span class="pill ${r.mode === 'managed' ? 'purple' : 'blue'}">${r.mode === 'managed' ? T('托管', 'Managed') : T('直连', 'Direct')}</span>
-                ${r.missingCredential ? `<span class="pill danger">${T('缺凭据', 'Missing Credential')}</span>` : ''}
-              </div>
-              <div class="row-sub"><code>${esc(r.baseUrl)}</code> · ${T('模型', 'Model')} <code>${esc(r.model)}</code></div>
+              <span class="pill ${verifyIsStale ? 'warn' : tool.lastVerify.ok ? 'ok' : 'danger'}">${verifyIsStale ? tr('', '历史验证（线路已变更）', 'Historical (Route Changed)') : esc(tr(tool.lastVerify.disposition, tool.lastVerify.disposition, tool.lastVerify.disposition))}</span>
+              <strong>${esc(tool.lastVerify.routeName)}</strong>
+              ${tool.lastVerify.reqId ? `<code>${esc(tool.lastVerify.reqId)}</code>` : ''}
             </div>
             <div class="row">
-              <button class="btn btn-sm" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}">${T('预览文件', 'Preview')}</button>
-              ${isCur ? '' : `<button class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}" data-apply="1">${T('预览并切换', 'Switch')}</button>`}
+              <span class="pill num">${tr('', '上游调用', 'Upstream')}${sep}+${tool.lastVerify.upstreamDelta}</span>
+              ${tool.lastVerify.mode === 'managed' && tool.lastVerify.reqId ? `<button type="button" class="btn btn-sm" data-act="inspect-audit" data-req="${esc(tool.lastVerify.reqId)}" data-tool="${tool.id}">${tr('viewAuditLink')}</button>` : ''}
             </div>
-          </div>`;
-        }).join('')}
-      </div>
+          </div>
+          <div style="font-size:13px;color:var(--text-2)">${esc(tool.lastVerify.message)}</div>
+          ${tool.lastVerify.forwardedPreview ? `<div style="font-size:12px;color:var(--text-3);margin-top:4px">${tr('', '实际外发副本', 'Forwarded payload')}${sep}<code>${esc(tool.lastVerify.forwardedPreview)}</code></div>` : ''}
+        </div>` : ''}
+
+      <div class="sec-title"><span>${tr('', '已保存线路', 'Saved Routes')} (${tool.routes.length})</span><span style="font-weight:500;color:var(--text-3)">${tr('', '编辑先存草稿；切换前展示变更前后 Diff 并保留用户自定义字段', 'Edits save as draft; preview field diff before writing')}</span></div>
+      ${tool.routes.length ? `
+        <div class="panel">
+          ${tool.routes.map((r) => {
+            const isCur = activeRoute && r.id === activeRoute.id;
+            return `<div class="list-row ${isCur ? 'selected' : ''}">
+              <div class="brand-tile lg ${tool.id}">${BRAND[tool.id]}</div>
+              <div class="row-body">
+                <div class="row-title">
+                  ${esc(r.name)}
+                  ${isCur ? `<span class="pill ok">${tr('activeBadge')}</span>` : ''}
+                  <span class="pill ${r.mode === 'managed' ? 'purple' : 'blue'}">${r.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+                  ${!r.hasCredential && r.authMode !== 'official_oauth' ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : ''}
+                </div>
+                <div class="row-sub"><code>${esc(r.baseUrl)}</code> · <code>${esc(r.model)}</code></div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}" data-route="${r.id}">${!r.hasCredential && r.authMode !== 'official_oauth' ? tr('', '补填凭据', 'Add Key') : tr('editRoute')}</button>
+                <button type="button" class="btn btn-sm" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}">${tr('previewFiles')}</button>
+                ${isCur ? '' : `<button type="button" class="btn btn-sm btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}" data-apply="1" ${!tool.cliInstalled ? 'disabled' : ''}>${tr('switchRoute')}</button>`}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>` : `<div class="panel panel-pad" style="color:var(--text-3)">${tr('', '暂无已保存线路，可点击右上角「手工新增」或「导入线路」。', 'No saved routes yet. Add or import a route above.')}</div>`}
     `;
   }
 
   function renderSessions(state) {
-    const T = global.TM.t;
+    const tr = global.TM.tr;
+    const sep = global.TMI18n.sep(state.lang);
     const q = (state.sessionQuery || '').trim().toLowerCase();
+    const projects = [...new Set(state.sessions.map((s) => s.project))];
+
     const list = state.sessions.filter((s) => {
       if (state.serverOffline && !s.local) return false;
       if (state.sessionFilterTool !== 'all' && s.tool !== state.sessionFilterTool) return false;
+      if (state.sessionFilterProject !== 'all' && s.project !== state.sessionFilterProject) return false;
       if (state.sessionFilterSource === 'local' && !s.local) return false;
       if (state.sessionFilterSource === 'cloud' && !s.cloud) return false;
       if (state.sessionFilterRecency !== 'all' && s.recency !== state.sessionFilterRecency) return false;
-      return !q || s.title.toLowerCase().includes(q) || s.project.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+      if (!q) return true;
+      // i21: Full-text search across title, project, ID, AND all message bodies!
+      return s.title.toLowerCase().includes(q)
+        || s.project.toLowerCase().includes(q)
+        || s.id.toLowerCase().includes(q)
+        || s.messages.some((m) => m.text.toLowerCase().includes(q));
     });
-    const active = list.find((s) => s.id === state.selectedSessionId) || list[0];
+    const active = list.find((s) => s.id === state.selectedSessionId) || null;
+    const needsRebackup = active && active.local && active.localRevision > active.remoteRevision;
 
     return `
       <div class="heading">
         <div>
-          <h1>${T('会话', 'Sessions')} <span class="pill num">${list.length} / ${state.sessions.length}</span></h1>
-          <p>${state.serverOffline ? T('当前已断开 Server（离线浏览本机会话中）', 'Server offline — browsing local sessions only') : T('按工具、项目、时间、来源检索；支持同名区分、大列表独立滚动与纠正回指', 'Filter by tool, project, recency & source; safe against duplicate titles')}</p>
+          <h1>${tr('navSessions')} <span class="pill num">${list.length} / ${state.sessions.length}</span></h1>
+          <p>${state.serverOffline ? tr('', '当前已断开 Server，仅展示本机可用会话', 'Server offline — showing local sessions only') : tr('', '支持按工具、项目、来源、时间与消息正文全文检索', 'Filter by tool, project, source, recency, and full message body')}</p>
         </div>
         <div class="row">
-          <select id="sf-tool" class="select" style="width:115px"><option value="all">${T('全部工具', 'All tools')}</option><option value="codex" ${state.sessionFilterTool==='codex'?'selected':''}>Codex</option><option value="claude" ${state.sessionFilterTool==='claude'?'selected':''}>Claude Code</option><option value="gemini" ${state.sessionFilterTool==='gemini'?'selected':''}>Gemini CLI</option></select>
-          <select id="sf-src" class="select" style="width:110px"><option value="all">${T('全部来源', 'All sources')}</option><option value="local" ${state.sessionFilterSource==='local'?'selected':''}>${T('本机可用', 'Local')}</option><option value="cloud" ${state.sessionFilterSource==='cloud'?'selected':''}>${T('远端备份', 'Remote')}</option></select>
-          <select id="sf-rec" class="select" style="width:105px"><option value="all">${T('全部时间', 'Any time')}</option><option value="today" ${state.sessionFilterRecency==='today'?'selected':''}>${T('今天', 'Today')}</option><option value="week" ${state.sessionFilterRecency==='week'?'selected':''}>${T('近 7 天', '7 days')}</option></select>
-          <input id="sess-search" class="input" style="width:190px" placeholder="${T('搜索标题 / 项目 / ID...', 'Search title / project / ID...')}" value="${esc(state.sessionQuery)}" />
+          <select id="sf-tool" class="select" aria-label="${tr('', '按工具筛选', 'Filter by tool')}" style="width:110px">
+            <option value="all">${tr('', '全部工具', 'All tools')}</option>
+            <option value="codex" ${state.sessionFilterTool==='codex'?'selected':''}>Codex</option>
+            <option value="claude" ${state.sessionFilterTool==='claude'?'selected':''}>Claude Code</option>
+            <option value="gemini" ${state.sessionFilterTool==='gemini'?'selected':''}>Gemini CLI</option>
+          </select>
+          <select id="sf-proj" class="select" aria-label="${tr('', '按项目筛选', 'Filter by project')}" style="width:130px">
+            <option value="all">${tr('', '全部项目', 'All projects')}</option>
+            ${projects.map((p) => `<option value="${esc(p)}" ${state.sessionFilterProject===p?'selected':''}>${esc(p)}</option>`).join('')}
+          </select>
+          <select id="sf-src" class="select" aria-label="${tr('', '按来源筛选', 'Filter by source')}" style="width:105px">
+            <option value="all">${tr('', '全部来源', 'All sources')}</option>
+            <option value="local" ${state.sessionFilterSource==='local'?'selected':''}>${tr('localOnly')}</option>
+            <option value="cloud" ${state.sessionFilterSource==='cloud'?'selected':''}>${tr('remoteOnly')}</option>
+          </select>
+          <select id="sf-rec" class="select" aria-label="${tr('', '按时间筛选', 'Filter by recency')}" style="width:98px">
+            <option value="all">${tr('', '全部时间', 'Any time')}</option>
+            <option value="today" ${state.sessionFilterRecency==='today'?'selected':''}>${tr('', '今天', 'Today')}</option>
+            <option value="week" ${state.sessionFilterRecency==='week'?'selected':''}>${tr('', '近 7 天', '7 days')}</option>
+          </select>
+          <input id="sess-search" class="input" style="width:190px" placeholder="${tr('', '搜索标题或消息正文...', 'Search title or message...')}" value="${esc(state.sessionQuery)}" />
         </div>
       </div>
 
       <div class="master-detail">
-        <div class="panel scroll-list" style="margin:0">
-          ${list.map((s) => `
-            <div class="list-row ${active && active.id === s.id ? 'selected' : ''}" style="cursor:pointer;display:block" data-act="pick-session" data-id="${s.id}">
-              <div class="row-between" style="margin-bottom:3px"><span class="pill">${esc(s.tool)}</span><code style="font-size:11px;color:var(--text-3)">${esc(s.id)}</code></div>
-              <div style="font-weight:600;font-size:13px;margin-bottom:3px">${esc(s.title)}</div>
-              <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">${esc(s.project)} · ${esc(s.device)}</span><span class="pill ${s.local && s.cloud ? 'ok' : s.local ? 'blue' : 'purple'}">${s.local && s.cloud ? '本机+远端' : s.local ? '仅本机' : '仅远端'}</span></div>
-            </div>`).join('')}
+        <div class="panel scroll-list" data-scroll-key="client-sess-list" style="margin:0">
+          ${list.length ? list.map((s) => {
+            const matchedMsg = q ? s.messages.find((m) => m.text.toLowerCase().includes(q)) : null;
+            return `<button type="button" class="list-pick ${active && active.id === s.id ? 'selected' : ''}" data-act="pick-session" data-id="${s.id}">
+              <div style="font-weight:650;font-size:13px;margin-bottom:3px">${esc(s.title)}</div>
+              <div class="row-between" style="font-size:11.5px;color:var(--text-3)">
+                <span>${esc(s.project)} · ${esc(s.tool)}</span>
+                <span class="num">${esc(s.time.slice(5))}</span>
+              </div>
+              <div class="row-between" style="margin-top:4px">
+                <span style="font-size:11px;color:var(--text-3)">${esc(s.device)}</span>
+                <span class="pill ${s.local && s.cloud ? 'ok' : s.local ? 'blue' : 'purple'}">${s.local && s.cloud ? tr('syncedBoth') : s.local ? tr('localOnly') : tr('remoteOnly')}</span>
+              </div>
+              ${matchedMsg ? `<div class="snippet">${tr('', '正文命中', 'Match')}${sep}${esc(matchedMsg.text)}</div>` : ''}
+            </button>`;
+          }).join('') : `<div class="panel-pad" style="color:var(--text-3)">${tr('', '没有匹配的会话。', 'No matching sessions.')}</div>`}
         </div>
 
-        <div class="panel panel-pad" style="margin:0">
+        <div class="panel panel-pad detail-pane" data-scroll-key="client-sess-detail" style="margin:0">
           ${active ? `
             <div class="row-between" style="padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px">
               <div>
                 <div style="font-size:16px;font-weight:700">${esc(active.title)}</div>
-                <div style="font-size:12px;color:var(--text-3)">ID: <code>${esc(active.id)}</code> · ${esc(active.tool)} · <code>${esc(active.dir)}</code> · ${esc(active.time)}</div>
+                <div style="font-size:12px;color:var(--text-3)">${esc(active.project)} · ${esc(active.tool)} · <code>${esc(active.dir)}</code> · <code>${esc(active.id)}</code> · v${active.localRevision}/${active.remoteRevision}</div>
               </div>
               <div class="row">
-                <button class="btn btn-primary btn-sm" data-act="resume-session" data-id="${active.id}">${active.local ? T('继续此会话', 'Resume') : T('取回并继续', 'Restore & Resume')}</button>
-                ${active.local && !active.cloud ? `<button class="btn btn-sm" data-act="backup-session" data-id="${active.id}">${T('备份此会话', 'Back Up')}</button>` : ''}
+                ${!active.local
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-act="fetch-session" data-id="${active.id}">${tr('', '1. 取回至本机', '1. Download Local')}</button>`
+                  : `<button type="button" class="btn btn-primary btn-sm" data-act="launch-session" data-id="${active.id}">${tr('', '在原 CLI 继续', 'Resume in CLI')}</button>`}
+                ${active.local ? `<button type="button" class="btn btn-sm" data-act="append-msg" data-id="${active.id}">${tr('', '补充消息', 'Add Message')}</button>` : ''}
+                ${needsRebackup ? `<button type="button" class="btn btn-sm" data-act="backup-session" data-id="${active.id}">${active.cloud ? tr('', '再次备份 (待上传)', 'Back Up New Rev') : tr('', '备份此会话', 'Back Up')}</button>` : ''}
               </div>
             </div>
+
+            ${active.resumeStep && active.resumeStep.error ? `
+              <div class="callout danger">
+                <div class="row-between">
+                  <span>${esc(active.resumeStep.error)}</span>
+                  ${active.resumeStep.stage === 'fetch_failed'
+                    ? `<button type="button" class="btn btn-sm" data-act="fetch-session" data-id="${active.id}">${tr('retry')}</button>`
+                    : `<button type="button" class="btn btn-sm" data-act="launch-session" data-id="${active.id}">${tr('', '重试启动 CLI', 'Retry Launch')}</button>`}
+                </div>
+              </div>` : ''}
+
+            ${active.backupVersions.length > 1 ? `
+              <div class="row" style="margin-bottom:10px;font-size:12px;color:var(--text-3)">
+                <span>${tr('', '历史备份版本', 'Backup versions')}${sep}</span>
+                ${active.backupVersions.map((bv) => `<button type="button" class="btn btn-sm" data-act="restore-sess-ver" data-id="${active.id}" data-rev="${bv.rev}">v${bv.rev} (${bv.msgCount}${tr('', '条', ' msgs')})</button>`).join('')}
+              </div>` : ''}
+
             ${active.messages.map((m) => `
               <div class="turn-card ${state.highlightMsgId === m.id ? 'highlight' : ''}">
                 <div class="turn-head">
-                  <strong style="color:var(--text-1)">${m.role === 'user' ? T('你', 'User') : esc(active.tool)} · <code>${esc(m.id)}</code></strong>
+                  <strong style="color:var(--text-1)">${m.role === 'user' ? tr('', '你', 'User') : esc(active.tool)} · <code>${esc(m.id)}</code></strong>
                   <div class="row">
                     <span>${esc(m.time)}</span>
-                    ${m.role === 'assistant' ? `<button class="btn btn-sm" data-act="open-correction" data-sess="${active.id}" data-msg="${m.id}">${T('纠正此消息', 'Correct')}</button>` : ''}
+                    ${m.role === 'assistant' ? `<button type="button" class="btn btn-sm" data-act="open-correction" data-sess="${active.id}" data-msg="${m.id}">${tr('', '纠正此消息', 'Correct')}</button>` : ''}
                   </div>
                 </div>
                 <div class="turn-text">${esc(m.text)}</div>
               </div>`).join('')}
+
             ${active.corrections.length ? `
-              <div class="sec-title"><span>${T('关联纠正意见（点击指回原消息）', 'Corrections (Click to locate message)')}</span></div>
-              ${active.corrections.map((c) => `
-                <div class="panel panel-pad" style="margin-bottom:8px;background:var(--bg-subtle)">
+              <div class="sec-title"><span>${tr('', '已记录纠正（点击指回原消息）', 'Corrections')}</span></div>
+              ${active.corrections.map((c) => {
+                const targetSk = c.targetSkillId ? state.skills.find((x) => x.id === c.targetSkillId) : null;
+                return `<div class="callout" style="margin-bottom:8px">
                   <div class="row-between">
-                    <div style="font-size:13px"><strong>${T('纠正', 'Correction')}：</strong>${esc(c.text)}</div>
+                    <div style="font-size:12.5px">
+                      <strong>${tr('', '纠正', 'Note')}${sep}</strong>${esc(c.text)}
+                      <div style="font-size:11.5px;color:var(--text-3);margin-top:2px">${targetSk ? `${tr('', '目标技能', 'Target skill')}${sep}${esc(targetSk.name)}` : tr('', '仅保留纠正记录', 'Record only')}</div>
+                    </div>
                     <div class="row">
-                      <button class="btn btn-sm" data-act="locate-msg" data-msg="${c.targetMsgId}">${T('指回原消息', 'Locate')} ${esc(c.targetMsgId)}</button>
-                      ${c.applied ? `<span class="pill ok">${T('已应用至技能', 'Applied to Skill')}</span>` : `<button class="btn btn-sm btn-primary" data-act="open-session-skill-diff" data-sess="${active.id}" data-cor="${c.id}" data-skill="${c.proposedSkillId}">${T('预览技能差异', 'Preview Skill Diff')}</button>`}
+                      <button type="button" class="btn btn-sm" data-act="locate-msg" data-msg="${c.targetMsgId}">${tr('', '定位', 'Locate')} ${esc(c.targetMsgId)}</button>
+                      ${targetSk ? (c.applied ? `<span class="pill ok">${tr('', '已应用', 'Applied')}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-act="open-session-skill-diff" data-sess="${active.id}" data-cor="${c.id}">${tr('', '预览技能差异', 'Preview Diff')}</button>`) : ''}
                     </div>
                   </div>
-                </div>`).join('')}
-            ` : ''}
-          ` : '<div style="color:var(--text-3)">无匹配会话</div>'}
+                </div>`;
+              }).join('')}` : ''}
+          ` : `<div style="color:var(--text-3)">${tr('', '请从左侧选择一条会话查看消息。', 'Select a session from the left list.')}</div>`}
         </div>
       </div>
     `;
   }
 
   function renderSkills(state) {
-    const T = global.TM.t;
-    const sk = state.skills.find((x) => x.id === state.selectedSkillId) || state.skills[0];
+    const tr = global.TM.tr;
+    const sep = global.TMI18n.sep(state.lang);
+    const q = (state.skillQuery || '').trim().toLowerCase();
+
+    if (state.skillScanState === 'scanning') {
+      return `<div class="heading"><div><h1>${tr('navSkills')}</h1></div></div><div class="panel panel-pad">${tr('', '正在扫描 ~/.tracemason/skills 目录...', 'Scanning ~/.tracemason/skills...')}</div>`;
+    }
+    if (state.skillScanState === 'unreadable') {
+      return `<div class="heading"><div><h1>${tr('navSkills')}</h1></div></div><div class="callout danger"><div class="row-between"><span>${tr('', '无法读取技能目录 ~/.tracemason/skills（权限不足）', 'Cannot read ~/.tracemason/skills (permission denied)')}</span><button type="button" class="btn btn-sm" data-act="skill-rescan-ready">${tr('retry')}</button></div></div>`;
+    }
+    const visibleSkills = state.skillScanState === 'empty' ? [] : state.skills.filter((s) => {
+      if (state.skillFilterSource !== 'all' && s.source !== state.skillFilterSource) return false;
+      if (state.skillFilterTool !== 'all' && !s.toolsState[state.skillFilterTool]?.enabled) return false;
+      return !q || s.name.toLowerCase().includes(q) || s.localContent.toLowerCase().includes(q);
+    });
+    const sk = visibleSkills.find((x) => x.id === state.selectedSkillId) || null;
+    const localChangedAfterCompare = sk && sk.comparedHashes && sk.localHash !== sk.comparedHashes.localHash;
+    const remoteChangedAfterCompare = sk && sk.comparedHashes && sk.remoteHash !== sk.comparedHashes.remoteHash;
+
     return `
       <div class="heading">
         <div>
-          <h1>${T('技能', 'Skills')}</h1>
-          <p>${T('查看实际读写目录、来源、各工具发现结果，以及同名冲突与比较后本地改动保护', 'Inspect actual paths, per-tool discovery, and conflict protection')}</p>
+          <h1>${tr('navSkills')} <span class="pill num">${visibleSkills.length}</span></h1>
+          <p>${tr('', '查看读写目录、比较双方摘要、解决冲突，并分别确认写入与 CLI 实际发现结果', 'Inspect paths, compare hashes before sync, and verify write vs CLI discovery')}</p>
+        </div>
+        <div class="row">
+          <select id="sk-src" class="select" aria-label="${tr('', '按来源筛选', 'Filter by source')}" style="width:110px">
+            <option value="all">${tr('', '全部来源', 'All sources')}</option>
+            <option value="both" ${state.skillFilterSource==='both'?'selected':''}>${tr('syncedBoth')}</option>
+            <option value="local" ${state.skillFilterSource==='local'?'selected':''}>${tr('localOnly')}</option>
+          </select>
+          <select id="sk-tool" class="select" aria-label="${tr('', '按启用工具筛选', 'Filter by tool')}" style="width:115px">
+            <option value="all">${tr('', '全部工具', 'All tools')}</option>
+            <option value="codex" ${state.skillFilterTool==='codex'?'selected':''}>Codex</option>
+            <option value="claude" ${state.skillFilterTool==='claude'?'selected':''}>Claude Code</option>
+            <option value="gemini" ${state.skillFilterTool==='gemini'?'selected':''}>Gemini CLI</option>
+          </select>
+          <input id="sk-search" class="input" style="width:180px" placeholder="${tr('', '搜索技能名或正文...', 'Search skill or body...')}" value="${esc(state.skillQuery)}" />
         </div>
       </div>
 
-      <div class="master-detail">
-        <div class="panel" style="margin:0">
-          ${state.skills.map((s) => `
-            <div class="list-row ${sk.id === s.id ? 'selected' : ''}" style="cursor:pointer;display:block" data-act="pick-skill" data-id="${s.id}">
-              <div class="row-between" style="margin-bottom:3px"><strong>${esc(s.name)}</strong><span class="pill ${s.nameConflict ? 'danger' : 'purple'}">${s.nameConflict ? T('同名冲突', 'Name Conflict') : esc(s.localVer)}</span></div>
-              <div style="font-size:11.5px;color:var(--text-3)"><code>${esc(s.dir)}</code></div>
-            </div>`).join('')}
-        </div>
-
-        <div class="panel panel-pad" style="margin:0">
-          <div class="row-between" style="margin-bottom:10px">
-            <div>
-              <div style="font-size:16px;font-weight:700">${esc(sk.name)}</div>
-              <div style="font-size:12px;color:var(--text-3)">${T('实际目录', 'Directory')}：<code>${esc(sk.dir)}</code> · ${T('来源', 'Source')}：${esc(sk.source)}</div>
-            </div>
-            <div class="row">
-              <button class="btn btn-sm" data-act="compare-skill" data-id="${sk.id}">${T('比较本地与远端', 'Compare Versions')}</button>
-              <button class="btn btn-sm" data-act="sync-skill" data-id="${sk.id}" data-dir="push">${T('备份到远端', 'Back Up')}</button>
-              <button class="btn btn-sm btn-primary" data-act="sync-skill" data-id="${sk.id}" data-dir="pull">${T('从远端恢复', 'Restore Remote')}</button>
-            </div>
+      ${visibleSkills.length === 0 ? `
+        <div class="panel panel-pad">
+          <div class="row-between">
+            <div><strong>${tr('', '当前技能库为空或无匹配项', 'Skill library is empty or no matches')}</strong><div class="row-sub"><code>~/.tracemason/skills</code></div></div>
+            <button type="button" class="btn btn-primary btn-sm" data-act="skill-rescan-ready">${tr('', '重新扫描目录', 'Rescan Directory')}</button>
           </div>
-
-          ${sk.nameConflict ? `<div class="tbd-box" style="border-color:var(--red);background:var(--red-soft)">⚠️ <strong>${T('检测到同名冲突', 'Duplicate Name Conflict')}</strong>：本机 (${esc(sk.localVer)}) 与远端 (${esc(sk.remoteVer)}) 存在不同内容，请先比较差异再选择方向。</div>` : ''}
-          ${sk.localModifiedAfterCompare ? `<div class="tbd-box" style="border-color:var(--red);background:var(--red-soft)">🛑 <strong>${T('比较后本地又有改动', 'Local File Modified After Compare')}</strong>：已自动中止远端覆盖，请重新点击「比较本地与远端」确认。</div>` : ''}
-
-          <div class="grid grid-2" style="margin-bottom:14px">
-            <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">本机正文 (${esc(sk.localVer)})</div><div class="code-box">${esc(sk.localContent)}</div></div>
-            <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">远端正文 (${esc(sk.remoteVer)})</div><div class="code-box">${esc(sk.remoteContent)}</div></div>
-          </div>
-
-          <div class="sec-title"><span>${T('各工具启用与实际发现结果', 'Tool Enablement & Discovery Results')}</span></div>
-          <div class="panel" style="margin:0">
-            ${['codex', 'claude', 'gemini'].map((tid) => {
-              const on = sk.enabledTools.includes(tid);
-              return `<div class="list-row">
-                <div class="brand-tile ${tid}">${BRAND[tid]}</div>
-                <div class="row-body">
-                  <div class="row-title">${esc(state.tools[tid].name)}</div>
-                  <div class="row-sub">${esc(sk.discoveredBy[tid])}</div>
+        </div>` : `
+        <div class="master-detail">
+          <div class="panel scroll-list" data-scroll-key="client-skill-list" style="margin:0">
+            ${visibleSkills.map((s) => `
+              <button type="button" class="list-pick ${sk && sk.id === s.id ? 'selected' : ''}" data-act="pick-skill" data-id="${s.id}">
+                <div class="row-between" style="margin-bottom:3px">
+                  <strong>${esc(s.name)}</strong>
+                  <span class="pill ${s.nameConflict ? 'danger' : 'purple'}">${s.nameConflict ? tr('', '同名冲突', 'Conflict') : esc(s.localVer)}</span>
                 </div>
-                <button class="switch ${on ? 'on' : ''}" data-act="toggle-skill-tool" data-skill="${sk.id}" data-tool="${tid}"></button>
-              </div>`;
-            }).join('')}
+                <div style="font-size:11.5px;color:var(--text-3)"><code>${esc(s.dir)}</code></div>
+              </button>`).join('')}
           </div>
-        </div>
-      </div>
+
+          <div class="panel panel-pad detail-pane" data-scroll-key="client-skill-detail" style="margin:0">
+            ${sk ? `
+              <div class="row-between" style="margin-bottom:10px">
+                <div>
+                  <div style="font-size:16px;font-weight:700">${esc(sk.name)}</div>
+                  <div style="font-size:12px;color:var(--text-3)">${tr('', '读写目录', 'Path')}${sep}<code>${esc(sk.dir)}</code></div>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-sm" data-act="compare-skill" data-id="${sk.id}">${tr('', '比较版本', 'Compare')}</button>
+                  <button type="button" class="btn btn-sm" data-act="sync-skill" data-id="${sk.id}" data-dir="push" ${!sk.comparedHashes ? 'disabled' : ''}>${tr('', '备份到远端', 'Upload')}</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-act="sync-skill" data-id="${sk.id}" data-dir="pull" ${!sk.comparedHashes ? 'disabled' : ''}>${tr('', '从远端恢复', 'Restore')}</button>
+                </div>
+              </div>
+
+              ${sk.nameConflict ? `
+                <div class="callout danger">
+                  <div class="row-between">
+                    <span><strong>${tr('', '同名冲突', 'Name Conflict')}</strong>${sep}${tr('', '本机与远端存在同名不同内容，请选择处理方式：', 'Local and remote differ under the same name:')}</span>
+                    <div class="row">
+                      <button type="button" class="btn btn-sm" data-act="compare-skill" data-id="${sk.id}">${tr('', '重新比较', 'Re-compare')}</button>
+                      <button type="button" class="btn btn-sm" data-act="skill-save-as" data-id="${sk.id}">${tr('', '远端另存为新技能', 'Save Remote Copy')}</button>
+                    </div>
+                  </div>
+                </div>` : ''}
+              ${localChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后本机文件已变动（摘要不一致），已阻止远端覆盖，请重新比较。', 'Local changed after compare; restore blocked. Re-compare first.')}</div>` : ''}
+              ${remoteChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后远端版本已变动（摘要不一致），已阻止本机上传覆盖，请重新比较。', 'Remote changed after compare; upload blocked. Re-compare first.')}</div>` : ''}
+
+              <div class="grid grid-2" style="margin-bottom:14px">
+                <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', '本机正文', 'Local')} (${esc(sk.localVer)} · <code>${esc(sk.localHash)}</code>)</div><div class="code-box">${esc(sk.localContent)}</div></div>
+                <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', '远端正文', 'Remote')} (${esc(sk.remoteVer)} · <code>${esc(sk.remoteHash)}</code>)</div><div class="code-box">${esc(sk.remoteContent)}</div></div>
+              </div>
+
+              <div class="sec-title"><span>${tr('', '各工具启用、写入与 CLI 实际发现状态', 'Tool Enablement, Disk Write & CLI Scan')}</span></div>
+              <div class="panel" style="margin:0">
+                ${['codex', 'claude', 'gemini'].map((tid) => {
+                  const ts = sk.toolsState[tid];
+                  return `<div class="list-row">
+                    <div class="brand-tile ${tid}">${BRAND[tid]}</div>
+                    <div class="row-body">
+                      <div class="row-title">
+                        ${esc(state.tools[tid].name)}
+                        <span class="pill ${ts.writeStatus === 'ok' ? 'ok' : ts.writeStatus === 'unwritable' ? 'danger' : ''}">${tr('', '写入', 'Write')}${sep}${esc(ts.writeStatus)}</span>
+                        <span class="pill ${ts.scanStatus === 'discovered' ? 'ok' : ts.scanStatus === 'cli_missing' || ts.scanStatus === 'not_found' ? 'danger' : ''}">${tr('', 'CLI 发现', 'Scan')}${sep}${esc(ts.scanStatus)}</span>
+                      </div>
+                      <div class="row-sub"><code>${esc(ts.path)}</code></div>
+                    </div>
+                    <div class="row">
+                      ${ts.enabled ? `<button type="button" class="btn btn-sm" data-act="rescan-skill-tool" data-skill="${sk.id}" data-tool="${tid}">${tr('', '重扫', 'Rescan')}</button>` : ''}
+                      <button type="button" role="switch" aria-checked="${ts.enabled}" aria-label="${esc(state.tools[tid].name)} ${esc(sk.name)}" class="switch ${ts.enabled ? 'on' : ''}" data-act="toggle-skill-tool" data-skill="${sk.id}" data-tool="${tid}"></button>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            ` : `<div style="color:var(--text-3)">${tr('', '请从左侧选择一个技能查看详情。', 'Select a skill from the list.')}</div>`}
+          </div>
+        </div>`}
     `;
   }
 
   function renderSettings(state) {
-    const T = global.TM.t;
+    const tr = global.TM.tr;
+    const sep = global.TMI18n.sep(state.lang);
     const sub = state.clientSettingsSub;
-    const dev = state.clients.find((c) => c.id === state.miniClientId) || state.clients[0];
+    // i20: NEVER fall back to clients[0] when miniClientId is unbound!
+    const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) || null : null;
+    const managedTools = global.TM.getManagedToolIds();
 
     return `
-      <div class="heading"><div><h1>${T('设置', 'Settings')}</h1><p>${T('通用、设备与服务器、本机诊断三级独立归属', 'General, Devices & Server, Local Diagnostics')}</p></div></div>
-      <div class="seg">
-        <button class="${sub === 'general' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="general">${T('通用', 'General')}</button>
-        <button class="${sub === 'device' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="device">${T('设备与服务器', 'Devices & Server')}</button>
-        <button class="${sub === 'diagnostics' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="diagnostics">${T('本机诊断', 'Local Diagnostics')}</button>
+      <div class="heading"><div><h1>${tr('navSettings')}</h1><p>${tr('', '通用设置、设备与服务器连接、本机只读诊断', 'General, Devices & Server, Local Diagnostics')}</p></div></div>
+      <div class="seg" role="tablist">
+        <button type="button" role="tab" aria-selected="${sub === 'general'}" class="${sub === 'general' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="general">${tr('setGeneral')}</button>
+        <button type="button" role="tab" aria-selected="${sub === 'device'}" class="${sub === 'device' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="device">${tr('setDevice')}</button>
+        <button type="button" role="tab" aria-selected="${sub === 'diagnostics'}" class="${sub === 'diagnostics' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="diagnostics">${tr('setDiag')}</button>
       </div>
 
       ${sub === 'general' ? `
         <div class="panel panel-pad">
-          <div class="field"><label>${T('显示语言（中 / 英 / 跟随系统）', 'Display Language')}</label>
-            <select id="lang-select" class="select" style="max-width:240px">
+          <div class="field"><label for="lang-select">${tr('', '显示语言（简体中文 / English / 跟随系统）', 'Display Language')}</label>
+            <select id="lang-select" class="select" style="max-width:260px">
               <option value="zh" ${state.lang === 'zh' ? 'selected' : ''}>简体中文</option>
               <option value="en" ${state.lang === 'en' ? 'selected' : ''}>English</option>
-              <option value="system" ${state.lang === 'system' ? 'selected' : ''}>跟随系统 (System)</option>
+              <option value="system" ${state.lang === 'system' ? 'selected' : ''}>System / 跟随系统</option>
             </select>
           </div>
-          <div style="font-size:13px;color:var(--text-2);margin-top:12px">版本：<strong>TraceMason Client Mini 0.0.1</strong> · 构建号 <code>Build 32 (macOS Universal)</code></div>
+          <div style="font-size:13px;color:var(--text-2);margin-top:12px">${tr('', '客户端版本', 'Client Version')}${sep}<strong>TraceMason Client Mini ${esc(state.appVersion)}</strong></div>
         </div>` : ''}
 
       ${sub === 'device' ? `
-        <div class="tbd-box">📌 <strong>待产品确认 #1</strong>：当本机「零个受管 CLI」时，第 6 天轮换应自动确认还是等待用户手工确认？（当前按待定展示）</div>
-
-        <div class="grid grid-2">
-          <div class="panel panel-pad">
-            <div class="row-between" style="margin-bottom:8px"><strong>1. 网关设备激活（7 天凭据）</strong><span class="pill ${dev.status === 'active' ? 'ok' : 'danger'}">${esc(dev.status)}</span></div>
-            <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">入口：<code>${esc(state.miniServerUrl)}</code>（支持 HTTP / HTTPS）<br>会话到期：${esc(dev.sessionExpiresAt)} · 凭据到期：${esc(dev.keyExpiresAt)}</div>
+        <div class="panel panel-pad">
+          <div class="field" style="margin-bottom:0">
+            <label for="mini-srv-url">${tr('', 'Server 设备入口地址（支持 HTTP / HTTPS）', 'Server Device Endpoint (HTTP / HTTPS)')}</label>
             <div class="row">
-              <input id="mini-act-code" class="input" style="flex:1" placeholder="输入 Server 激活码（如 ACT-7315）" value="${esc(state.clients.find((c) => !c.codeUsed)?.activationCode || '')}" />
-              <button class="btn btn-primary btn-sm" data-act="mini-activate">激活绑定</button>
-            </div>
-          </div>
-
-          <div class="panel panel-pad">
-            <div class="row-between" style="margin-bottom:8px"><strong>2. 备份服务配对（会话与技能独立凭据）</strong><span class="pill ${state.backupPairing.miniPaired ? 'ok' : 'warn'}">${state.backupPairing.miniPaired ? '已配对' : '未配对'}</span></div>
-            <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">与设备激活状态分开呈现。最近同步：${esc(state.backupPairing.lastSync)}</div>
-            <div class="row">
-              <input id="mini-bkp-token" class="input" style="flex:1" value="${esc(state.backupPairing.serverToken)}" />
-              <button class="btn btn-primary btn-sm" data-act="mini-pair-backup">确认配对</button>
+              <input id="mini-srv-url" class="input" style="flex:1" value="${esc(state.miniServerUrl)}" placeholder="https://127.0.0.1:8769" />
+              <button type="button" class="btn btn-sm" data-act="save-srv-url">${tr('save')}</button>
+              ${dev ? `<button type="button" class="btn btn-sm btn-danger" data-act="unbind-mini">${tr('', '解除绑定', 'Unbind')}</button>` : ''}
             </div>
           </div>
         </div>
 
-        <div class="panel panel-pad">
-          <div class="row-between" style="margin-bottom:8px">
-            <div><strong>7 天凭据轮换状态机（支持刷新重开保留状态）</strong><div style="font-size:12px;color:var(--text-3)">设备：${esc(dev.name)} · 当前代：Gen-${dev.currentGen} · 待确认代：${dev.pendingGen ? 'Gen-' + dev.pendingGen : '无'} · 阶段：<code>${esc(dev.rotationStage)}</code></div></div>
+        <div class="grid grid-2">
+          <div class="panel panel-pad">
+            <div class="row-between" style="margin-bottom:8px">
+              <strong>${tr('', '1. 网关设备激活', '1. Device Activation')}</strong>
+              <span class="pill ${dev && dev.status === 'active' ? 'ok' : 'warn'}">${dev ? tr(dev.status, dev.status, dev.status) : tr('', '未绑定', 'Unbound')}</span>
+            </div>
+            ${dev ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${esc(dev.name)} (<code>${esc(dev.id)}</code>)<br/>${tr('', '会话到期', 'Session expires')}${sep}${esc(dev.sessionExpiresAt)}<br/>${tr('', '凭据到期', 'Key expires')}${sep}${esc(dev.keyExpiresAt)}</div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '请输入管理员签发的一次性激活码完成设备绑定。', 'Enter the one-time activation code issued by Server admin.')}</div>`}
             <div class="row">
-              <button class="btn btn-sm" data-act="rot-start" data-dev="${dev.id}" ${dev.pendingGen ? 'disabled' : ''}>1. 发起第 6 天续领</button>
-              <button class="btn btn-sm" data-act="rot-idle" data-dev="${dev.id}" ${dev.rotationStage !== 'deferred_busy' ? 'disabled' : ''}>2. CLI 空闲后应用</button>
-              <button class="btn btn-sm btn-primary" data-act="rot-verify" data-dev="${dev.id}" ${dev.rotationStage !== 'applied_pending_verify' && dev.rotationStage !== 'verify_failed' ? 'disabled' : ''}>3. CLI 验证并审计退役旧代</button>
+              <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入一次性激活码', 'Enter one-time code')}" value="" />
+              <button type="button" class="btn btn-primary btn-sm" data-act="mini-activate">${tr('', '激活绑定', 'Activate')}</button>
             </div>
           </div>
-          ${dev.pendingTools.length ? `<div style="font-size:12.5px;color:var(--amber);margin-bottom:6px">待处理工具：${dev.pendingTools.map((x) => `<code>${x}</code>`).join('、')} ${dev.rotationStage === 'deferred_busy' ? '（因活动 CLI 忙碌已延后应用）' : ''}</div>` : ''}
-          ${dev.lastError ? `<div style="font-size:12.5px;color:var(--red)">❌ ${esc(dev.lastError)}</div>` : ''}
-        </div>` : ''}
+
+          <div class="panel panel-pad">
+            <div class="row-between" style="margin-bottom:8px">
+              <strong>${tr('', '2. 备份服务配对', '2. Backup Service Pairing')}</strong>
+              <span class="pill ${state.backupPairing.miniPaired ? 'ok' : 'warn'}">${state.backupPairing.miniPaired ? tr('', '已配对', 'Paired') : tr('', '未配对', 'Unpaired')}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '独立于设备激活，供会话与技能同步使用。', 'Separate from device activation; used for session & skill backups.')}${state.backupPairing.lastSync ? ` · ${esc(state.backupPairing.lastSync)}` : ''}</div>
+            <div class="row">
+              <input id="mini-bkp-token" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入备份配对凭据', 'Enter backup pairing token')}" value="" />
+              <button type="button" class="btn btn-primary btn-sm" data-act="mini-pair-backup">${tr('', '配对', 'Pair')}</button>
+            </div>
+          </div>
+        </div>
+
+        ${dev && dev.status === 'active' ? `
+          <div class="panel panel-pad">
+            <div class="row-between" style="margin-bottom:10px">
+              <div>
+                <strong>${tr('', '七天网关凭据轮换', '7-Day Gateway Key Rotation')}</strong>
+                <div style="font-size:12px;color:var(--text-3)">${tr('', '当前代次', 'Active Gen')}${sep}Gen-${dev.currentGen} · ${tr('', '受管 CLI', 'Managed CLIs')}${sep}${managedTools.length ? managedTools.join(', ') : tr('', '0 个', '0')}</div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-sm" data-act="rot-start" data-dev="${dev.id}" ${dev.pendingGen ? 'disabled' : ''}>${tr('', '发起续领', 'Start Renewal')}</button>
+                ${dev.pendingGen ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-retire" data-dev="${dev.id}">${tr('', '确认并退役旧代', 'Confirm & Retire Old Gen')}</button>` : ''}
+              </div>
+            </div>
+            ${dev.pendingGen ? (Object.keys(dev.toolRotations).length ? `
+              <div class="panel" style="margin:0">
+                ${Object.entries(dev.toolRotations).map(([tid, rt]) => `
+                  <div class="list-row">
+                    <div class="row-body">
+                      <div class="row-title">
+                        <code>${esc(tid)}</code>
+                        <span class="pill ${rt.stage === 'audit_confirmed' ? 'ok' : rt.stage === 'verify_failed' ? 'danger' : 'warn'}">${esc(rt.stage)}</span>
+                        ${rt.verifyReqId ? `<code>${esc(rt.verifyReqId)}</code>` : ''}
+                      </div>
+                      ${rt.lastError ? `<div class="row-sub" style="color:var(--red)">${esc(rt.lastError)}</div>` : ''}
+                    </div>
+                    <div class="row">
+                      ${rt.stage === 'deferred_busy' ? `<button type="button" class="btn btn-sm" data-act="rot-idle" data-dev="${dev.id}" data-tool="${tid}">${tr('', '空闲后写入', 'Apply When Idle')}</button>` : ''}
+                      ${rt.stage === 'written' || rt.stage === 'verify_failed' ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-verify-cli" data-dev="${dev.id}" data-tool="${tid}">${tr('', '验证 CLI 回复', 'Verify CLI Reply')}</button>` : ''}
+                      ${rt.stage === 'cli_verified' ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-confirm-audit" data-dev="${dev.id}" data-tool="${tid}">${tr('', '确认服务端审计', 'Confirm Audit')}</button>` : ''}
+                    </div>
+                  </div>`).join('')}
+              </div>` : `<div class="callout warn">${tr('', '当前无受管 CLI，暂不自动退役旧代。', '0 managed CLIs detected; old gen not automatically retired.')}</div>`) : ''}
+          </div>` : ''}` : ''}
 
       ${sub === 'diagnostics' ? `
         <div class="panel panel-pad">
           <div class="row-between" style="margin-bottom:10px">
-            <div><strong>本机只读调试（tm-debug）</strong><div style="font-size:12px;color:var(--text-3)">凭据始终脱敏，关闭后诊断入口立即撤除。</div></div>
-            <button class="switch ${state.debugEnabled ? 'on' : ''}" data-act="toggle-debug"></button>
+            <div><strong>${tr('', '本机只读调试', 'Local Read-Only Debug')}</strong><div class="row-sub">${tr('', '日志已脱敏，关闭开关立即撤除本机诊断入口。', 'Redacted logs; disabling removes local diagnostic socket immediately.')}</div></div>
+            <button type="button" role="switch" aria-checked="${state.debugEnabled}" aria-label="${tr('', '本机只读调试开关', 'Toggle local debug')}" class="switch ${state.debugEnabled ? 'on' : ''}" data-act="toggle-debug"></button>
           </div>
-          ${state.debugEnabled ? `<div class="code-box">${state.debugLogs.map(esc).join('\n')}</div>` : '<div style="color:var(--text-3)">诊断入口已关闭。</div>'}
+          ${state.debugEnabled ? `<div class="code-box">${state.debugLogs.map(esc).join('\n')}</div>` : `<div style="color:var(--text-3)">${tr('', '诊断入口已关闭。', 'Diagnostics disabled.')}</div>`}
         </div>` : ''}
     `;
   }
 
   global.TMClientViews = {
     render(state) {
-      const T = global.TM.t;
+      const tr = global.TM.tr;
       const nav = state.clientNav;
       let body = '';
       if (nav === 'tools') body = renderTools(state);
@@ -346,19 +536,19 @@
         <div class="shell">
           <aside class="sidebar">
             <div class="lights"><i></i><i></i><i></i></div>
-            <div class="app-brand"><div class="app-logo">Tm</div><div><strong>TraceMason</strong><span>Client Mini · 0.0.1</span></div></div>
-            <div class="nav-sec">${T('主导航', 'Workspace')}</div>
-            <button class="nav-item ${nav === 'tools' ? 'active' : ''}" data-act="client-nav" data-nav="tools">${ICONS.tools} ${T('开发工具', 'Developer Tools')}</button>
-            <button class="nav-item ${nav === 'sessions' ? 'active' : ''}" data-act="client-nav" data-nav="sessions">${ICONS.chat} ${T('会话', 'Sessions')} <span class="nav-badge num">${state.sessions.length}</span></button>
-            <button class="nav-item ${nav === 'skills' ? 'active' : ''}" data-act="client-nav" data-nav="skills">${ICONS.spark} ${T('技能', 'Skills')}</button>
+            <div class="app-brand"><div class="app-logo">Tm</div><div><strong>TraceMason</strong><span>Client Mini · ${esc(state.appVersion)}</span></div></div>
+            <div class="nav-sec">${tr('navWorkspace')}</div>
+            <button type="button" class="nav-item ${nav === 'tools' ? 'active' : ''}" data-act="client-nav" data-nav="tools">${ICONS.tools} ${tr('navTools')}</button>
+            <button type="button" class="nav-item ${nav === 'sessions' ? 'active' : ''}" data-act="client-nav" data-nav="sessions">${ICONS.chat} ${tr('navSessions')} <span class="nav-badge num">${state.sessions.length}</span></button>
+            <button type="button" class="nav-item ${nav === 'skills' ? 'active' : ''}" data-act="client-nav" data-nav="skills">${ICONS.spark} ${tr('navSkills')}</button>
             <div class="side-bottom">
-              <button class="nav-item ${nav === 'settings' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="general">${ICONS.settings} ${T('设置', 'Settings')}</button>
-              <div class="device-pill"><i class="dot-live ${state.serverOffline ? 'off' : ''}"></i><span>${state.serverOffline ? T('Server 已断开', 'Server Offline') : 'MacBook Pro · 0.0.1'}</span></div>
+              <button type="button" class="nav-item ${nav === 'settings' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="general">${ICONS.settings} ${tr('navSettings')}</button>
+              <div class="device-pill"><i class="dot-live ${state.serverOffline ? 'off' : ''}"></i><span>${state.serverOffline ? tr('offline') : 'MacBook Pro'}</span></div>
             </div>
           </aside>
           <section class="work">
-            <header class="work-head"><span>TraceMason Client Mini</span><span>${state.serverOffline ? '离线模式' : esc(state.miniServerUrl)}</span></header>
-            <main class="work-main"><div class="work-wrap">${body}</div></main>
+            <header class="work-head"><span>TraceMason Client Mini</span><span>${state.serverOffline ? tr('offline') : esc(state.miniServerUrl)}</span></header>
+            <main class="work-main" data-scroll-key="client-main"><div class="work-wrap">${body}</div></main>
           </section>
         </div>
       `;

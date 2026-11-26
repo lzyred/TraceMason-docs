@@ -1,26 +1,129 @@
-/* TraceMason 0.0.1 — Deterministic State Machine with localStorage Persistence & i18n */
+/* TraceMason 0.0.1 — Deterministic State Engine (All 35 Audit Items Addressed) */
 (function (global) {
-  const STORAGE_KEY = 'tracemason_v001_proto_state';
+  const STORAGE_KEY = 'tracemason_v001_clean_state_v2';
   function nowHMS() { return new Date().toTimeString().slice(0, 8); }
+  function nowYMDHM() { return new Date().toISOString().replace('T', ' ').slice(0, 16); }
+
+  // Strict Whitelist Persistence (i30: NEVER persist drawer, transient test prompts/replies, or raw secrets)
+  const PERSIST_KEYS = [
+    'surface', 'dark', 'lang', 'serverOffline', 'clientNav', 'clientSettingsSub',
+    'selectedTool', 'serverNav', 'serverSettingsSub', 'scenarios',
+    'selectedSessionId', 'selectedSkillId', 'skillScanState',
+    'metrics', 'reqSeq', 'deviceSeq', 'serverAccounts', 'tools', 'importCandidates',
+    'clients', 'miniClientId', 'miniServerUrl', 'backupPairing',
+    'gatewayAudits', 'sessions', 'skills', 'debugEnabled', 'debugLogs',
+  ];
 
   function loadState() {
+    const base = global.TM001Data();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.serverAccounts && parsed.tools && parsed.clients) return parsed;
+        const saved = JSON.parse(raw);
+        for (const k of PERSIST_KEYS) {
+          if (saved[k] !== undefined) base[k] = saved[k];
+        }
       }
     } catch (_) {}
-    return global.TM001Data();
+    // Ensure initial diskFiles are populated for matched tools
+    Object.values(base.tools).forEach((tool) => {
+      if (tool.configReadState === 'matched' && !tool.diskFiles && tool.activeRouteId) {
+        const r = tool.routes.find((x) => x.id === tool.activeRouteId);
+        if (r) tool.diskFiles = buildToolFiles(tool, r);
+      }
+    });
+    return base;
+  }
+
+  // Authentic Per-Tool File Generation & Deep Merge (i4)
+  function buildToolFiles(tool, route) {
+    if (tool.id === 'codex') {
+      if (route.authMode === 'official_oauth') {
+        return [
+          {
+            path: `${tool.configDir}/config.toml`,
+            content: `# Official OAuth 登录（已清理第三方 custom 路由表）\nmodel = "${route.model}"\n\n${tool.customPreserveToml}`,
+          },
+          {
+            path: `${tool.configDir}/auth.json`,
+            content: JSON.stringify({ auth_mode: 'official_oauth', tokens: { access_token: 'oauth-****-keychain' } }, null, 2),
+          },
+        ];
+      }
+      return [
+        {
+          path: `${tool.configDir}/config.toml`,
+          content: `model_provider = "custom"\nmodel = "${route.model}"\n\n[model_providers.custom]\nname = "${route.name}"\nbase_url = "${route.baseUrl}"\nwire_api = "responses"\nexperimental_bearer_token = "${route.hasCredential ? route.token : ''}"\n\n${tool.customPreserveToml}`,
+        },
+      ];
+    }
+    if (tool.id === 'claude') {
+      // Field-level deep merge of env so existing user env (e.g. HTTP_PROXY) is preserved, never overwritten by old top-level spread!
+      const mergedEnv = {
+        ...(tool.customPreserveJson.env || {}),
+        ANTHROPIC_BASE_URL: route.baseUrl,
+        ANTHROPIC_AUTH_TOKEN: route.hasCredential ? route.token : '',
+        ANTHROPIC_MODEL: route.model,
+      };
+      const merged = {
+        ...tool.customPreserveJson,
+        model: route.model,
+        env: mergedEnv,
+      };
+      return [{ path: `${tool.configDir}/settings.json`, content: JSON.stringify(merged, null, 2) }];
+    }
+    // Gemini CLI: .env + settings.json (deep field merge)
+    const envLines = [
+      `GOOGLE_GEMINI_BASE_URL=${route.baseUrl}`,
+      `GEMINI_API_KEY=${route.hasCredential ? route.token : ''}`,
+      `GEMINI_MODEL=${route.model}`,
+      '',
+      tool.customPreserveEnv,
+    ].join('\n');
+    const selectedType = route.authMode === 'official_oauth' ? 'oauth-personal' : 'gemini-api-key';
+    const mergedJson = {
+      ...tool.customPreserveJson,
+      security: { ...(tool.customPreserveJson.security || {}), auth: { selectedType } },
+      model: { ...(tool.customPreserveJson.model || {}), name: route.model },
+    };
+    return [
+      { path: `${tool.configDir}/.env`, content: envLines },
+      { path: `${tool.configDir}/settings.json`, content: JSON.stringify(mergedJson, null, 2) },
+    ];
+  }
+
+  function buildUnifiedDiff(beforeFiles, afterFiles) {
+    const beforeMap = new Map((beforeFiles || []).map((f) => [f.path, f.content]));
+    return afterFiles.map((af) => {
+      const oldLines = (beforeMap.get(af.path) || '').split('\n');
+      const newLines = af.content.split('\n');
+      const out = [];
+      const maxLen = Math.max(oldLines.length, newLines.length);
+      for (let i = 0; i < maxLen; i++) {
+        const o = oldLines[i], n = newLines[i];
+        if (o === n) { if (o !== undefined) out.push({ type: 'same', text: '  ' + o }); }
+        else {
+          if (o !== undefined && o !== '') out.push({ type: 'del', text: '- ' + o });
+          if (n !== undefined && n !== '') out.push({ type: 'add', text: '+ ' + n });
+        }
+      }
+      return { path: af.path, lines: out, fullContent: af.content };
+    });
   }
 
   let state = loadState();
-  let staleTimer = null;
   const listeners = new Set();
+  const drawerPatchListeners = new Set();
   const toasts = [];
+  let catalogSeqCounter = 0;
+  let pendingTimers = [];
 
   function persist() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    try {
+      const safe = {};
+      for (const k of PERSIST_KEYS) safe[k] = state[k];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+    } catch (_) {}
   }
 
   function emit() {
@@ -28,92 +131,59 @@
     listeners.forEach((fn) => fn(state));
   }
 
+  function emitDrawerPatch() {
+    drawerPatchListeners.forEach((fn) => fn(state));
+  }
+
+  // Safe Text-Node Toast Rendering (i29: ZERO HTML interpolation for user strings!)
   function toast(text) {
     const id = Math.random().toString(36).slice(2);
-    toasts.push({ id, text });
-    const renderT = () => {
-      const el = document.getElementById('toast-wrap');
-      if (el) el.innerHTML = toasts.map((t) => `<div class="toast">${t.text}</div>`).join('');
-    };
-    renderT();
+    toasts.push({ id, text: String(text) });
+    renderToasts();
     setTimeout(() => {
       const i = toasts.findIndex((t) => t.id === id);
       if (i >= 0) toasts.splice(i, 1);
-      renderT();
+      renderToasts();
     }, 3400);
   }
 
-  function nextReqId() {
-    state.reqSeq = (state.reqSeq || 1043) + 1;
-    return 'REQ-' + state.reqSeq;
+  function renderToasts() {
+    const wrap = document.getElementById('toast-wrap');
+    if (!wrap) return;
+    wrap.replaceChildren();
+    for (const item of toasts) {
+      const div = document.createElement('div');
+      div.className = 'toast';
+      div.textContent = item.text; // Strictly textContent!
+      wrap.appendChild(div);
+    }
   }
 
+  function tr(key, zh, en) { return global.TMI18n.tr(state.lang, key, zh, en); }
+  function nextReqId() { state.reqSeq += 1; return 'REQ-' + state.reqSeq; }
   function logDiag(msg) {
     state.debugLogs.unshift(`${nowHMS()} ${msg}`);
     if (state.debugLogs.length > 40) state.debugLogs.pop();
   }
 
-  // Build authentic per-tool disk preview matching config-editor/src/live/project/*.rs
-  function buildToolFilePreview(tool, route) {
-    if (tool.id === 'codex') {
-      return [
-        {
-          path: `${tool.configDir}/config.toml`,
-          content: `# TraceMason 写入字段（其余自定义字段原位保留）
-model_provider = "custom"
-model = "${route.model}"
-
-[model_providers.custom]
-name = "${route.name}"
-base_url = "${route.baseUrl}"
-wire_api = "responses"
-experimental_bearer_token = "${route.token}"
-
-${tool.customPreserve}`,
-        },
-      ];
-    }
-    if (tool.id === 'claude') {
-      const merged = {
-        model: route.model,
-        env: {
-          ANTHROPIC_BASE_URL: route.baseUrl,
-          ANTHROPIC_AUTH_TOKEN: route.token,
-          ANTHROPIC_MODEL: route.model,
-        },
-        ...tool.customPreserve,
-      };
-      return [{ path: `${tool.configDir}/settings.json`, content: JSON.stringify(merged, null, 2) }];
-    }
-    // Gemini CLI writes TWO files: .env + settings.json
-    const envText = `GOOGLE_GEMINI_BASE_URL=${route.baseUrl}
-GEMINI_API_KEY=${route.token}
-GEMINI_MODEL=${route.model}
-
-${tool.customPreserveEnv}`;
-    const jsonObj = {
-      security: { auth: { selectedType: 'gemini-api-key' } },
-      model: { name: route.model },
-      ...tool.customPreserveJson,
-    };
-    return [
-      { path: `${tool.configDir}/.env`, content: envText },
-      { path: `${tool.configDir}/settings.json`, content: JSON.stringify(jsonObj, null, 2) },
-    ];
-  }
-
-  // Deterministic i18n helper
-  function t(zh, en) {
-    const lang = state.lang === 'system' ? ((navigator.language || '').startsWith('en') ? 'en' : 'zh') : state.lang;
-    return lang === 'en' ? en : zh;
+  function getManagedToolIds() {
+    return Object.values(state.tools)
+      .filter((t) => {
+        if (!t.cliInstalled || t.configReadState !== 'matched' || !t.activeRouteId) return false;
+        const r = t.routes.find((x) => x.id === t.activeRouteId);
+        return r && r.mode === 'managed';
+      })
+      .map((t) => t.id);
   }
 
   const actions = {
     reset() {
+      pendingTimers.forEach(clearTimeout);
+      pendingTimers = [];
       localStorage.removeItem(STORAGE_KEY);
-      state = global.TM001Data();
+      state = loadState();
       document.documentElement.classList.toggle('dark', !!state.dark);
-      toast('已重置全部 0.0.1 场景数据');
+      toast(tr('', '已重置全部 0.0.1 场景数据', 'All 0.0.1 scenario data reset'));
       emit();
     },
     toggleDark() {
@@ -123,7 +193,7 @@ ${tool.customPreserveEnv}`;
     },
     setLang(lang) {
       state.lang = lang;
-      toast(lang === 'en' ? 'Language switched to English' : lang === 'zh' ? '已切换为简体中文' : '已设为跟随系统语言');
+      toast(tr('', '显示语言已更新', 'Display language updated'));
       emit();
     },
     setSurface(s) {
@@ -133,18 +203,28 @@ ${tool.customPreserveEnv}`;
       emit();
     },
     toggleReviewBar() { state.reviewBarOpen = !state.reviewBarOpen; emit(); },
-    setScenario(key, val) {
-      state.scenarios[key] = val;
-      if (key === 'skillModifiedAfterCompare' && val) {
-        const sk = state.skills.find((x) => x.id === state.selectedSkillId);
-        if (sk) sk.localModifiedAfterCompare = true;
-      }
-      toast(`已切换评审场景：${key} = ${val}`);
-      emit();
-    },
     toggleOffline() {
       state.serverOffline = !state.serverOffline;
-      toast(state.serverOffline ? '已断开 Server 连接（演示离线浏览本机会话）' : '已重新连接 Server');
+      toast(state.serverOffline ? tr('', '已断开 Server 连接（离线模式）', 'Disconnected from Server (Offline)') : tr('', '已恢复 Server 连接', 'Reconnected to Server'));
+      emit();
+    },
+    setScenario(key, val) {
+      state.scenarios[key] = val;
+      if (key === 'skillLocalModAfterCompare' && val) {
+        const sk = state.skills.find((x) => x.id === state.selectedSkillId);
+        if (sk) {
+          sk.localContent += '\n# 本地新改动';
+          sk.localHash = global.TMHash(sk.localContent);
+        }
+      }
+      if (key === 'skillRemoteModAfterCompare' && val) {
+        const sk = state.skills.find((x) => x.id === state.selectedSkillId);
+        if (sk) {
+          sk.remoteContent += '\n# 远端新改动';
+          sk.remoteHash = global.TMHash(sk.remoteContent);
+        }
+      }
+      toast(tr('', `评审场景已更新：${key}`, `Scenario updated: ${key}`));
       emit();
     },
     setClientNav(nav, sub) {
@@ -159,474 +239,890 @@ ${tool.customPreserveEnv}`;
     },
     selectTool(id) { state.selectedTool = id; emit(); },
     openDrawer(d) { state.drawer = d; emit(); },
-    closeDrawer() { state.drawer = null; emit(); },
+    closeDrawer() {
+      pendingTimers.forEach(clearTimeout);
+      pendingTimers = [];
+      state.drawer = null;
+      emit();
+    },
 
-    // 1. Developer Tools: Environment State, Install, CC Switch Import, A -> B -> Restore A
-    setToolEnvState(toolId, envState) {
-      state.tools[toolId].envState = envState;
+    // --- 1. Tools: Honest States, Install, Import, CRUD, Write+Rollback (i1-i5) ---
+    setToolStateScenario(toolId, preset) {
+      const t = state.tools[toolId];
+      if (preset === 'uninstalled') {
+        t.cliInstalled = false; t.configReadState = 'empty'; t.activeRouteId = null; t.diskFiles = [];
+      } else if (preset === 'empty') {
+        t.cliInstalled = true; t.configReadState = 'empty'; t.activeRouteId = null; t.diskFiles = [];
+      } else if (preset === 'external_modified') {
+        t.cliInstalled = true; t.configReadState = 'external_modified'; t.activeRouteId = null;
+        t.diskFiles = [{ path: `${t.configDir}/external.conf`, content: '# 外部工具直接改写了当前配置文件，未匹配任何已保存线路' }];
+      } else {
+        t.cliInstalled = true; t.configReadState = 'matched';
+        if (!t.activeRouteId && t.routes.length) t.activeRouteId = t.routes[0].id;
+        const r = t.routes.find((x) => x.id === t.activeRouteId);
+        t.diskFiles = r ? buildToolFiles(t, r) : [];
+      }
       emit();
     },
     installAndRedetect(toolId) {
-      const tool = state.tools[toolId];
-      tool.envState = 'unconfigured';
-      logDiag(`[INFO] tool=${toolId} op=install_redetect result=cli_detected`);
-      toast(`${tool.name} 安装完成并已重新检测到本机 CLI`);
+      const t = state.tools[toolId];
+      if (state.scenarios.installFail) {
+        t.lastInstallError = tr('', `安装命令退出码 1（检测目录 ${t.binaryPath} 未发现可执行文件），请检查网络或 PATH 后重试`, `Install exited with code 1 (binary not found at ${t.binaryPath}). Retry after checking PATH.`);
+        toast(tr('', `${t.name} 安装失败，可查看原因并重试`, `${t.name} install failed`));
+        emit();
+        return;
+      }
+      t.cliInstalled = true;
+      t.lastInstallError = '';
+      logDiag(`[INFO] tool=${toolId} op=install_redetect binary=${t.binaryPath}`);
+      toast(tr('', `已检测到 ${t.name} (${t.binaryPath})`, `Detected ${t.name} at ${t.binaryPath}`));
       emit();
     },
-    importFromCcSwitch(impId) {
-      const cand = state.ccSwitchCandidates.find((c) => c.id === impId);
-      if (!cand || cand.imported) return;
-      const tool = state.tools[cand.tool];
-      const finalName = cand.duplicate ? `${cand.name} (导入副本)` : cand.name;
-      tool.routes.push({
-        id: 'rt-imp-' + cand.id,
+    importCandidate(impId) {
+      const c = state.importCandidates.find((x) => x.id === impId);
+      if (!c || c.imported) return;
+      const t = state.tools[c.tool];
+      const finalName = c.duplicate ? `${c.name} (${c.source})` : c.name;
+      t.routes.push({
+        id: 'rt-imp-' + c.id,
         name: finalName,
         mode: 'direct',
-        baseUrl: cand.baseUrl,
-        model: cand.model,
-        token: cand.hasCredential ? 'sk-ccswitch-****imp' : '(缺失凭据 · 需补填)',
-        missingCredential: !cand.hasCredential,
+        authMode: 'api_key',
+        baseUrl: c.baseUrl,
+        model: c.model,
+        token: c.hasCredential ? 'sk-imported-****09' : '',
+        hasCredential: c.hasCredential,
       });
-      cand.imported = true;
-      logDiag(`[INFO] tool=${tool.id} op=import_cc_switch name="${finalName}" missing_cred=${!cand.hasCredential}`);
-      toast(cand.hasCredential ? `已只读导入「${finalName}」` : `已导入「${finalName}」（标出缺凭据，应用前需补填）`);
+      c.imported = true;
+      logDiag(`[INFO] tool=${t.id} op=import_readonly source=${c.source} missing_cred=${!c.hasCredential}`);
+      toast(c.hasCredential ? tr('', `已只读导入「${finalName}」`, `Imported "${finalName}"`) : tr('', `已导入「${finalName}」（缺凭据，请点击编辑补填）`, `Imported "${finalName}" (missing credential — click Edit)`));
+      emit();
+    },
+    saveLocalRoute(toolId, draft) {
+      const t = state.tools[toolId];
+      const name = (draft.name || '').trim();
+      const baseUrl = (draft.baseUrl || '').trim();
+      const model = (draft.model || '').trim();
+      if (!name || !baseUrl || !model) {
+        toast(tr('', '线路名称、地址与模型不能为空', 'Route name, endpoint and model are required'));
+        return;
+      }
+      const tokenInput = (draft.token || '').trim();
+      const existing = draft.id ? t.routes.find((r) => r.id === draft.id) : null;
+      if (existing) {
+        existing.name = name;
+        existing.mode = draft.mode || existing.mode;
+        existing.authMode = draft.authMode || existing.authMode || 'api_key';
+        existing.accountId = draft.mode === 'managed' ? (draft.accountId || 'acct-a') : undefined;
+        existing.baseUrl = baseUrl;
+        existing.model = model;
+        if (tokenInput) {
+          existing.token = tokenInput.slice(0, 6) + '****' + tokenInput.slice(-3);
+          existing.hasCredential = true;
+        }
+        toast(tr('', `已保存草稿「${name}」（需预览并应用才会写入磁盘）`, `Draft "${name}" saved (preview & apply to write to disk)`));
+      } else {
+        t.routes.push({
+          id: 'rt-' + Math.random().toString(36).slice(2, 7),
+          name,
+          mode: draft.mode || 'direct',
+          authMode: draft.authMode || 'api_key',
+          accountId: draft.mode === 'managed' ? (draft.accountId || 'acct-a') : undefined,
+          baseUrl,
+          model,
+          token: tokenInput ? tokenInput.slice(0, 6) + '****' + tokenInput.slice(-3) : '',
+          hasCredential: draft.authMode === 'official_oauth' ? true : tokenInput.length > 0,
+        });
+        toast(tr('', `已新增线路草稿「${name}」`, `Route draft "${name}" created`));
+      }
+      state.drawer = null;
       emit();
     },
     applyRouteSwitch(toolId, routeId) {
-      const tool = state.tools[toolId];
-      const route = tool.routes.find((r) => r.id === routeId);
+      const t = state.tools[toolId];
+      const route = t.routes.find((r) => r.id === routeId);
       if (!route) return;
-      if (route.missingCredential) {
-        toast('该导入线路缺少凭据，请先补填凭据再应用');
+      if (!route.hasCredential && route.authMode !== 'official_oauth') {
+        toast(tr('', '该线路缺少凭据，请先点击「编辑」补填凭据', 'Missing credential — click Edit to fill it in first'));
         return;
       }
-      tool.previousRouteId = tool.activeRouteId;
-      tool.activeRouteId = routeId;
-      tool.envState = 'configured';
-      state.drawer = null;
-      logDiag(`[INFO] tool=${toolId} op=apply_switch route=${route.name} readback=verified custom_fields=preserved`);
-      toast(`${tool.name} 已写入并回读验证一致（自定义字段已完整保留）`);
-      emit();
-    },
-    restorePreviousRoute(toolId) {
-      const tool = state.tools[toolId];
-      if (!tool.previousRouteId) return;
-      tool.activeRouteId = tool.previousRouteId;
-      tool.previousRouteId = null;
-      logDiag(`[INFO] tool=${toolId} op=restore_route readback=verified`);
-      toast(`${tool.name} 已恢复原线路 A 并回读一致`);
-      emit();
-    },
+      const prevSnapshot = {
+        id: 'rp-' + Date.now(),
+        time: nowYMDHM(),
+        routeId: t.activeRouteId,
+        configReadState: t.configReadState,
+        files: JSON.parse(JSON.stringify(t.diskFiles || [])),
+        label: t.activeRouteId ? (t.routes.find((x) => x.id === t.activeRouteId)?.name || '原配置') : '空配置快照',
+      };
+      const targetFiles = buildToolFiles(t, route);
 
-    // 2. CLI Verify & 3-State Privacy Probe (Allow / Redact / Block with 0 upstream calls)
-    runCliVerify(toolId, privacyCase) {
-      const tool = state.tools[toolId];
-      const route = tool.routes.find((r) => r.id === tool.activeRouteId);
-      if (!route) return;
-      const reqId = nextReqId();
-
-      if (route.mode === 'direct') {
-        state.upstreamCallCount += 1;
-        tool.lastVerify = {
-          reqId,
-          mode: 'direct',
-          routeName: route.name,
-          disposition: 'direct',
-          reply: `直达上游 ${route.baseUrl} 返回 OK（未经过 TraceMason 隐私网关，上游调用 +1）`,
-          upstreamDelta: 1,
+      // Simulate atomic rollback on 2nd-file write failure (i3: Gemini .env succeeded, settings.json failed!)
+      if (state.scenarios.secondFileWriteFail && targetFiles.length >= 2) {
+        t.restorePoints.unshift(prevSnapshot);
+        t.lastWrite = {
+          ok: false,
+          time: nowHMS(),
+          error: tr('', `写入第 2 个文件 ${targetFiles[1].path} 失败（EACCES），已自动回滚第 1 个文件 ${targetFiles[0].path} 至原快照`, `Write failed on 2nd file ${targetFiles[1].path} (EACCES); rolled back ${targetFiles[0].path} to previous snapshot`),
         };
-        logDiag(`[VERIFY] tool=${toolId} mode=direct req_id=${reqId} upstream_calls=+1`);
-        toast(`${tool.name} 直连验证完成（直达上游，不经过网关）`);
+        state.drawer = null;
+        logDiag(`[ERROR] tool=${toolId} op=write_failed file=${targetFiles[1].path} rollback=ok`);
+        toast(tr('', '第 2 个文件写入失败，已自动回滚并保留原恢复点', '2nd file write failed — rolled back safely'));
         emit();
         return;
       }
 
-      // Managed route -> goes through Server Gateway!
-      const dev = state.clients.find((c) => c.id === state.miniClientId);
-      if (!dev || dev.status === 'revoked') {
-        tool.lastVerify = { reqId, mode: 'managed', routeName: route.name, disposition: 'blocked', reply: '403 设备已撤销，网关拒绝转发（上游调用 = 0）', upstreamDelta: 0 };
-        toast('设备已撤销，请求被网关拒绝');
-        emit();
-        return;
-      }
-      if (!dev.authorizedAccounts.includes(route.accountId)) {
-        tool.lastVerify = { reqId, mode: 'managed', routeName: route.name, disposition: 'blocked', reply: '403 越权访问未授权账号，网关拒绝转发（上游调用 = 0）', upstreamDelta: 0 };
-        toast('该设备未被授权访问此账号，网关已拒绝');
-        emit();
-        return;
-      }
-
-      const mode = privacyCase || 'allow';
-      let disposition = 'allowed', riskCategory = '无风险', reason = '原请求合规放行至上游', reply = `OK · 已通过托管线路转发，请求 ID ${reqId}`, delta = 1;
-      if (mode === 'redact') {
-        disposition = 'redacted';
-        riskCategory = '个人身份 (虚构邮箱 demo@example.invalid)';
-        reason = '已替换为 [ALIAS_EMAIL_1] 后转发上游，审计不留原文';
-        reply = `OK · 虚构邮箱已脱敏后转发上游，请求 ID ${reqId}`;
-        delta = 1;
-      } else if (mode === 'block') {
-        disposition = 'blocked';
-        riskCategory = '认证秘密 (虚构密钥 sk-fake-9988)';
-        reason = '命中秘密拦截策略，返回原因与请求 ID，上游调用次数为 0';
-        reply = `403 已拦截：检测到虚构密钥（请求 ID ${reqId}，上游调用 = 0）`;
-        delta = 0;
-      }
-
-      state.upstreamCallCount += delta;
-      tool.lastVerify = { reqId, mode: 'managed', routeName: route.name, disposition, reply, upstreamDelta: delta };
-      state.gatewayAudits.unshift({
-        reqId,
+      t.restorePoints.unshift(prevSnapshot);
+      t.diskFiles = targetFiles;
+      t.activeRouteId = route.id;
+      t.configReadState = 'matched';
+      t.configRevision += 1;
+      t.lastWrite = {
+        ok: true,
         time: nowHMS(),
-        deviceId: dev.id,
-        tool: toolId,
-        accountId: route.accountId,
-        disposition,
-        riskCategory,
-        reason,
-        upstreamCalls: delta,
-        rawStored: false,
-      });
-      state.serverNoticeDot = true;
-      logDiag(`[VERIFY] tool=${toolId} mode=managed req_id=${reqId} disposition=${disposition} upstream_delta=${delta}`);
-      toast(`托管验证完成（请求 ID：${reqId}，上游调用 +${delta}）`);
+        files: targetFiles.map((f) => f.path),
+        readbackHash: global.TMHash(targetFiles.map((f) => f.content).join('\n')),
+      };
+      state.drawer = null;
+      logDiag(`[INFO] tool=${toolId} op=apply_switch rev=${t.configRevision} readback=${t.lastWrite.readbackHash}`);
+      toast(tr('', `${t.name} 已写入并完成磁盘回读校验 (${t.lastWrite.readbackHash})`, `${t.name} applied & verified readback (${t.lastWrite.readbackHash})`));
+      emit();
+    },
+    restoreFromSnapshot(toolId, rpId) {
+      const t = state.tools[toolId];
+      const rp = rpId ? t.restorePoints.find((x) => x.id === rpId) : t.restorePoints[0];
+      if (!rp) return;
+      t.diskFiles = JSON.parse(JSON.stringify(rp.files));
+      t.activeRouteId = rp.routeId;
+      t.configReadState = rp.configReadState;
+      t.configRevision += 1;
+      t.lastWrite = { ok: true, time: nowHMS(), files: rp.files.map((f) => f.path), readbackHash: global.TMHash(rp.files.map((f) => f.content).join('\n')), restoredFrom: rp.time };
+      logDiag(`[INFO] tool=${toolId} op=restore_snapshot from=${rp.time} rev=${t.configRevision}`);
+      toast(tr('', `${t.name} 已恢复至快照（${rp.label}）并回读一致`, `${t.name} restored to snapshot (${rp.label})`));
       emit();
     },
 
-    // 3. Server Provider Editor & Account Model Test (M1->M2, Gemini path vs body, 404, 401, empty, stale A on B)
+    // --- 2. CLI Verify & Policy-Driven Privacy Evaluation (i5, i11, i12, i13, i18) ---
+    runCliVerify(toolId, payloadKind) {
+      const t = state.tools[toolId];
+      if (!t.cliInstalled) { toast(tr('', 'CLI 未安装，无法验证', 'CLI not installed')); return; }
+      if (t.configReadState !== 'matched' || !t.activeRouteId) { toast(tr('', '当前未匹配生效配置，请先应用线路', 'No active configuration — apply a route first')); return; }
+      const route = t.routes.find((r) => r.id === t.activeRouteId);
+      if (!route) return;
+
+      if (state.scenarios.cliLaunchFail) {
+        t.lastVerify = {
+          ok: false, kind: 'cli_launch_failed', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
+          mode: route.mode, reqId: null, disposition: 'error', upstreamDelta: 0,
+          message: tr('', `本机启动 ${t.binaryPath} 失败（进程退出码 127），请检查可执行文件权限或重新安装`, `Failed to launch ${t.binaryPath} (exit 127). Check binary permissions or reinstall.`),
+        };
+        emit();
+        return;
+      }
+
+      const reqId = nextReqId();
+      if (route.mode === 'direct') {
+        state.metrics.clientDirectCalls += 1; // i13: NEVER added to Server Gateway metrics!
+        if (state.scenarios.directUpstreamFail) {
+          t.lastVerify = {
+            ok: false, kind: 'upstream_error', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
+            mode: 'direct', reqId, disposition: 'error', upstreamDelta: 1,
+            message: tr('', `直连上游 ${route.baseUrl} 返回 HTTP 502（不经过 TraceMason 网关），请检查直连地址与网络`, `Direct upstream ${route.baseUrl} returned HTTP 502 (bypassed gateway). Check endpoint & network.`),
+          };
+        } else {
+          t.lastVerify = {
+            ok: true, kind: 'ok', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
+            mode: 'direct', reqId, disposition: 'direct', upstreamDelta: 1,
+            message: tr('', `本地直连上游 ${route.baseUrl} 返回 OK（未经过网关，不计入服务端调用）`, `Direct upstream ${route.baseUrl} returned OK (not counted in Server metrics)`),
+          };
+        }
+        logDiag(`[VERIFY] tool=${toolId} mode=direct ok=${t.lastVerify.ok}`);
+        emit();
+        return;
+      }
+
+      // Managed Route — Strict Admission Chain (i18)
+      const failManaged = (code, msgZh, msgEn) => {
+        t.lastVerify = {
+          ok: false, kind: 'admission_rejected', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
+          mode: 'managed', reqId, disposition: 'blocked', upstreamDelta: 0,
+          message: `${code} · ${tr('', msgZh, msgEn)}`,
+        };
+        emit();
+      };
+      if (state.serverOffline) return failManaged('OFFLINE', '无法连接 Server（当前离线），请恢复网络后重试', 'Server offline — reconnect and retry');
+      const dev = state.clients.find((c) => c.id === state.miniClientId);
+      if (!dev || dev.status === 'pending') return failManaged('401', '设备尚未完成激活，请前往「设置 → 设备与服务器」绑定', 'Device not activated — bind in Settings');
+      if (dev.status === 'revoked') return failManaged('403', '当前设备已被管理员撤销，网关已拒绝所有托管请求', 'Device revoked by admin — gateway rejected request');
+      if (dev.currentGen <= 0) return failManaged('401', '当前无有效设备代次凭据，请重新激活', 'No valid device credential generation');
+      if (!dev.authorizedAccounts.includes(route.accountId)) return failManaged('403', `设备未被授权访问账号 ${route.accountId}`, `Device not authorized for account ${route.accountId}`);
+      const acct = state.serverAccounts.find((a) => a.id === route.accountId);
+      if (!acct || !acct.enabled) return failManaged('503', '目标上游账号已在服务端停用，请联系管理员启用', 'Target upstream account is disabled on Server');
+      if (!acct.hasCredential) return failManaged('503', '目标上游账号缺少凭据，无法转发', 'Target upstream account has no credential');
+
+      // i11 & i12: Policy-Driven Privacy Evaluation (NEVER determined by button!) & ZERO raw values in audit/logs!
+      state.metrics.gatewayAttempts += 1;
+      const kind = payloadKind || 'normal';
+      let disposition = 'allowed', rule = 'none', riskCategory = tr('', '无敏感命中', 'None'), actionSummary = tr('', '未命中敏感规则，原样转发上游', 'No risk rules triggered; forwarded as-is');
+      let forwardedPreview = '请回复 OK 确认当前连接。';
+
+      if (kind === 'email') {
+        rule = 'identity.email';
+        riskCategory = tr('', '个人身份', 'Personal Identity');
+        if (acct.identityPolicy === 'block') {
+          disposition = 'blocked';
+          actionSummary = tr('', '命中个人身份规则，按账号策略拦截（未调用上游）', 'Matched identity rule; blocked per account policy (0 upstream calls)');
+          forwardedPreview = '';
+        } else if (acct.identityPolicy === 'redact') {
+          disposition = 'redacted';
+          actionSummary = tr('', '命中个人身份规则，已替换为安全别名后转发上游', 'Matched identity rule; aliased before forwarding');
+          forwardedPreview = '测试联系人：[ALIAS_EMAIL_1]，请回复 OK。';
+        }
+      } else if (kind === 'secret') {
+        rule = 'secret.api_key';
+        riskCategory = tr('', '认证秘密', 'Auth Secret');
+        if (acct.secretPolicy === 'block') {
+          disposition = 'blocked';
+          actionSummary = tr('', '命中认证秘密规则，按账号策略拦截（未调用上游）', 'Matched secret rule; blocked per account policy (0 upstream calls)');
+          forwardedPreview = '';
+        } else if (acct.secretPolicy === 'redact') {
+          disposition = 'redacted';
+          actionSummary = tr('', '命中认证秘密规则，已移除密钥片段后转发上游', 'Matched secret rule; redacted before forwarding');
+          forwardedPreview = '测试密钥：[REDACTED_SECRET_1]，请回复 OK。';
+        } else {
+          disposition = 'allowed';
+          actionSummary = tr('', '命中认证秘密规则，按账号放行策略转发', 'Matched secret rule; allowed per account policy');
+          forwardedPreview = '(按账号 allow 策略放行)';
+        }
+      }
+
+      const upstreamDelta = disposition === 'blocked' ? 0 : 1;
+      if (disposition === 'blocked') {
+        state.metrics.gatewayLocalBlocked += 1;
+      } else {
+        state.metrics.gatewayForwarded += 1;
+        state.metrics.gatewayUpstreamResponses += 1;
+      }
+
+      const auditEntry = {
+        reqId, time: nowHMS(), deviceId: dev.id, tool: toolId, accountId: acct.id,
+        disposition, rule, riskCategory, actionSummary, upstreamCalls: upstreamDelta, rawStored: false,
+      };
+      state.gatewayAudits.unshift(auditEntry);
+      state.serverNoticeDot = true;
+
+      t.lastVerify = {
+        ok: disposition !== 'blocked',
+        kind: disposition === 'blocked' ? 'privacy_blocked' : 'ok',
+        routeId: route.id, routeName: route.name, accountName: acct.name, configRevision: t.configRevision,
+        mode: 'managed', reqId, disposition, rule, upstreamDelta, forwardedPreview,
+        message: `${reqId} · ${actionSummary}`,
+      };
+      // Log uses the exact same sanitized rule/action, NEVER raw values!
+      logDiag(`[AUDIT] req_id=${reqId} tool=${toolId} rule=${rule} disposition=${disposition} upstream_calls=${upstreamDelta}`);
+      emit();
+    },
+
+    inspectAuditReq(reqId, fromToolId) {
+      state.highlightReqId = reqId;
+      state.auditQuery = reqId;
+      state.returnToolAfterAudit = fromToolId || state.selectedTool;
+      state.serverNav = 'gateway';
+      state.surface = 'server';
+      emit();
+    },
+    returnFromAuditToTool() {
+      if (state.returnToolAfterAudit) state.selectedTool = state.returnToolAfterAudit;
+      state.clientNav = 'tools';
+      state.surface = 'client';
+      emit();
+    },
+
+    // --- 3. Server Accounts & Real Concurrent Async Catalog Test (i6-i10) ---
     saveServerAccount(draft) {
+      const name = (draft.name || '').trim();
+      const baseUrl = (draft.baseUrl || '').trim();
+      const defaultModel = (draft.defaultModel || '').trim();
+      if (!name || !baseUrl || !defaultModel) {
+        toast(tr('', '账号名称、地址与默认模型不能为空', 'Name, endpoint and default model are required'));
+        return;
+      }
+      const newKey = (draft.newSecret || '').trim();
       const existing = draft.id ? state.serverAccounts.find((a) => a.id === draft.id) : null;
       if (existing) {
-        const credChanged = draft.newSecret && draft.newSecret.trim().length > 0;
-        existing.name = draft.name || existing.name;
-        existing.protocol = draft.protocol || existing.protocol;
-        existing.baseUrl = draft.baseUrl || existing.baseUrl;
-        existing.defaultModel = draft.defaultModel || existing.defaultModel;
-        existing.secretPolicy = draft.secretPolicy || existing.secretPolicy;
-        existing.identityPolicy = draft.identityPolicy || existing.identityPolicy;
-        if (credChanged) {
-          existing.apiKeyMasked = draft.newSecret.slice(0, 6) + '****' + draft.newSecret.slice(-4);
-          if (existing.lastTest) existing.lastTest.valid = false; // 换凭据后旧测试失效
+        const changed = existing.baseUrl !== baseUrl || existing.protocol !== draft.protocol || existing.defaultModel !== defaultModel || newKey.length > 0;
+        existing.name = name;
+        existing.protocol = draft.protocol;
+        existing.baseUrl = baseUrl;
+        existing.defaultModel = defaultModel;
+        existing.secretPolicy = draft.secretPolicy;
+        existing.identityPolicy = draft.identityPolicy;
+        if (newKey) {
+          existing.hasCredential = true;
+          existing.apiKeyMasked = newKey.slice(0, 6) + '****' + newKey.slice(-4);
         }
-        toast(credChanged ? '已更新凭据（旧测试结果已标为失效，请重新测试）' : `已保存上游账号「${existing.name}」`);
+        if (changed) existing.configRevision += 1; // i7: bumps revision on address/protocol/model/key change!
+        toast(changed ? tr('', '配置已保存，原测试结果已标为历史记录', 'Saved; prior test marked as historical') : tr('', '账号信息已保存', 'Account saved'));
       } else {
-        const id = 'acct-' + Math.random().toString(36).slice(2, 5);
+        // i6: Empty key => hasCredential: false, catalog: [] (NEVER fabricate fake mask/catalog!)
+        const hasCred = newKey.length > 0;
         state.serverAccounts.push({
-          id,
-          name: draft.name || '新上游账号',
-          protocol: draft.protocol || 'responses',
-          baseUrl: draft.baseUrl || 'https://api.openai.com/v1',
-          apiKeyMasked: 'sk-new-****1234',
-          defaultModel: draft.defaultModel || 'gpt-5.2-codex',
-          catalog: [draft.defaultModel || 'gpt-5.2-codex', 'gpt-5.1-mini'],
-          enabled: true,
+          id: 'acct-' + Math.random().toString(36).slice(2, 6),
+          name, protocol: draft.protocol || 'responses', baseUrl,
+          hasCredential: hasCred,
+          apiKeyMasked: hasCred ? newKey.slice(0, 6) + '****' + newKey.slice(-4) : '',
+          defaultModel,
+          catalogSource: 'none',
+          catalog: [],
+          enabled: draft.enabled !== false,
+          configRevision: 1,
           secretPolicy: draft.secretPolicy || 'block',
           identityPolicy: draft.identityPolicy || 'redact',
           lastTest: null,
         });
-        toast('已新增 Server 上游账号');
+        toast(hasCred ? tr('', '已新增上游账号', 'Account added') : tr('', '已新增账号（未配置凭据，目录为空）', 'Account added (no credential configured)'));
       }
       state.drawer = null;
       emit();
     },
+    toggleServerAccount(accountId) {
+      const a = state.serverAccounts.find((x) => x.id === accountId);
+      if (!a) return;
+      a.enabled = !a.enabled;
+      const affected = state.clients.filter((c) => c.authorizedAccounts.includes(a.id)).map((c) => c.name);
+      if (!a.enabled && affected.length) {
+        toast(tr('', `已停用「${a.name}」，受影响设备：${affected.join('、')}`, `Disabled "${a.name}"; affected devices: ${affected.join(', ')}`));
+      } else {
+        toast(a.enabled ? tr('', `已启用「${a.name}」`, `Enabled "${a.name}"`) : tr('', `已停用「${a.name}」`, `Disabled "${a.name}"`));
+      }
+      emit();
+    },
 
+    // Real Async Catalog Fetch with Sequence Guard (i8, i9, i31)
     openAccountTestDrawer(accountId) {
-      if (staleTimer) { clearTimeout(staleTimer); staleTimer = null; }
       const acct = state.serverAccounts.find((a) => a.id === accountId);
       if (!acct) return;
-      const mode = state.scenarios.providerTestMode;
-      let catalog = [...acct.catalog];
-      let catalogNote = `已按账号 ${acct.name} 的凭据拉取上游目录（${catalog.length} 个模型）`;
-      if (mode === 'empty-catalog') {
-        catalog = [];
-        catalogNote = '上游目录返回为空，可直接手输模型 ID 发送测试';
-      } else if (mode === 'auth-401') {
-        catalog = [];
-        catalogNote = 'HTTP 401 鉴权失败：请检查账号凭据后重试，或手输模型 ID 验证错误回执';
-      } else if (mode === 'stale-a-on-b') {
-        catalogNote = '已切换至当前账号目录（已开启「迟到响应隔离」校验：1.2s 后旧账号 A 的迟到目录到达将被丢弃）';
-        const openedId = accountId;
-        staleTimer = setTimeout(() => {
-          if (state.drawer && state.drawer.type === 'server-account-test' && state.drawer.accountId === openedId) {
-            state.drawer.staleGuardLog = `已拦截并丢弃迟到的账号 A 目录响应（当前归属：${acct.name}，选项未被污染）`;
-            emit();
-          }
-        }, 1200);
-      }
-
-      const defaultSelected = catalog[1] || catalog[0] || acct.defaultModel; // 便于直接演示选非默认 M2
+      const preservePrompt = state.drawer && state.drawer.type === 'server-account-test' ? state.drawer.prompt : '请回复 OK 并确认本次模型。';
       state.drawer = {
         type: 'server-account-test',
         accountId: acct.id,
-        catalog,
-        catalogNote,
-        selectedModel: defaultSelected,
-        manualModel: '',
-        prompt: '请回复 OK 并确认本次模型名。',
+        catalogLoading: true,
+        catalogError: '',
+        catalog: [],
+        staleLog: '',
+        modelInput: acct.defaultModel, // i8: starts at defaultModel, single unified model state!
+        prompt: preservePrompt,
         result: null,
-        staleGuardLog: '',
+        dirty: false,
       };
       emit();
+      actions.fetchAccountCatalog(acct.id);
     },
-
-    runServerAccountTest(accountId, selectedModel, manualModel, prompt) {
+    fetchAccountCatalog(accountId) {
       const acct = state.serverAccounts.find((a) => a.id === accountId);
-      if (!acct) return;
-      const model = (manualModel || '').trim() || selectedModel || acct.defaultModel;
+      if (!acct || !state.drawer || state.drawer.type !== 'server-account-test') return;
+      const reqSeq = ++catalogSeqCounter;
+      state.drawer.activeCatalogSeq = reqSeq;
+      state.drawer.catalogLoading = true;
+      state.drawer.catalogError = '';
+      emitDrawerPatch();
+
+      const mode = state.scenarios.providerTestMode;
+      // i9: Real race! In stale-a-on-b, acct-a takes 1800ms while acct-b takes 200ms!
+      const delayMs = mode === 'stale-a-on-b' ? (acct.id === 'acct-a' ? 1800 : 220) : 180;
+      const tid = setTimeout(() => {
+        if (!state.drawer || state.drawer.type !== 'server-account-test') return;
+        if (state.drawer.accountId !== acct.id || state.drawer.activeCatalogSeq !== reqSeq) {
+          // Stale response arrived after switching account! Discard without polluting current account or user draft!
+          state.drawer.staleLog = tr('', `已丢弃账号「${acct.name}」的迟到目录响应（序号 #${reqSeq}），当前目录与输入草稿未受影响`, `Discarded stale catalog from "${acct.name}" (seq #${reqSeq}); current view untouched`);
+          emitDrawerPatch();
+          return;
+        }
+        state.drawer.catalogLoading = false;
+        if (!acct.hasCredential || mode === 'auth-401') {
+          state.drawer.catalog = [];
+          state.drawer.catalogError = tr('', 'HTTP 401 鉴权失败或凭据缺失，无法拉取目录（仍可手输模型 ID 测试）', 'HTTP 401 auth failed or missing credential (manual model ID still allowed)');
+        } else if (mode === 'empty-catalog') {
+          state.drawer.catalog = [];
+          state.drawer.catalogError = tr('', '上游返回空目录，请直接手输模型 ID', 'Upstream returned empty catalog; enter model ID manually');
+        } else {
+          state.drawer.catalog = acct.catalog.length ? [...acct.catalog] : [acct.defaultModel];
+        }
+        emitDrawerPatch();
+      }, delayMs);
+      pendingTimers.push(tid);
+    },
+    runServerAccountTest(accountId, modelInput, prompt) {
+      const acct = state.serverAccounts.find((a) => a.id === accountId);
+      if (!acct || !state.drawer) return;
+      const model = (modelInput || '').trim() || acct.defaultModel;
       const reqId = nextReqId();
       const mode = state.scenarios.providerTestMode;
 
-      // Exact protocol path/body encoding per review.html
-      let reqPath = '/v1/responses';
-      let reqPayload = `{ "model": "${model}", "input": "${prompt}" }`;
+      // i10: Structured JSON.stringify + encodeURIComponent for Gemini path!
+      let reqPath, reqBodyObj;
       if (acct.protocol === 'messages') {
         reqPath = '/v1/messages';
-        reqPayload = `{ "model": "${model}", "messages": [{"role":"user","content":"${prompt}"}] }`;
+        reqBodyObj = { model, max_tokens: 64, messages: [{ role: 'user', content: prompt }] };
       } else if (acct.protocol === 'gemini') {
-        reqPath = `/v1beta/models/${model}:generateContent`;
-        reqPayload = `{ "contents": [{"parts":[{"text":"${prompt}"}]}] }  // 模型已编码进路径`;
+        reqPath = `/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        reqBodyObj = { contents: [{ parts: [{ text: prompt }] }] };
+      } else {
+        reqPath = '/v1/responses';
+        reqBodyObj = { model, input: prompt };
       }
+      const reqPayload = JSON.stringify(reqBodyObj, null, 2);
 
       let result;
-      if (mode === 'auth-401') {
-        result = { ok: false, http: 401, ms: 128, reqId, accountName: acct.name, model, reqPath, reqPayload, text: 'Error 401 Unauthorized: Invalid API key provided.' };
+      if (!acct.hasCredential || mode === 'auth-401') {
+        state.metrics.gatewayUpstreamResponses += 1;
+        result = { ok: false, http: 401, ms: 128, reqId, accountName: acct.name, model, reqPath, reqPayload, text: 'HTTP 401 Unauthorized' };
       } else if (mode === 'm2-404') {
-        result = { ok: false, http: 404, ms: 214, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `Error 404 Not Found: 目录可见但生成接口不支持模型 "${model}"。` };
+        state.metrics.gatewayUpstreamResponses += 1;
+        // i10: Report actual HTTP 404 & path without fabricating unproven causes!
+        result = { ok: false, http: 404, ms: 214, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `HTTP 404 Not Found (${reqPath}) · 上游未返回可用正文` };
       } else {
-        state.upstreamCallCount += 1;
-        result = { ok: true, http: 200, ms: acct.protocol === 'gemini' ? 295 : 312, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `OK — 上游账号「${acct.name}」已收到模型 ${model} 并返回有效文本。` };
+        state.metrics.gatewayUpstreamResponses += 1;
+        result = { ok: true, http: 200, ms: acct.protocol === 'gemini' ? 295 : 312, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `OK — ${acct.name} (${model}) 返回文本响应。` };
       }
 
-      acct.lastTest = { status: result.ok ? 'pass' : 'fail', model, http: result.http, ms: result.ms, reqId, valid: true };
-      if (state.drawer && state.drawer.type === 'server-account-test') {
-        state.drawer.selectedModel = selectedModel;
-        state.drawer.manualModel = manualModel;
-        state.drawer.prompt = prompt;
-        state.drawer.result = result;
-      }
-      emit();
+      // Persist ONLY minimal metadata in lastTest (ZERO reply text persisted per i30!)
+      acct.lastTest = {
+        status: result.ok ? 'pass' : 'fail', model, baseUrl: acct.baseUrl, protocol: acct.protocol,
+        http: result.http, ms: result.ms, reqId, configRevision: acct.configRevision,
+      };
+      state.drawer.modelInput = model;
+      state.drawer.prompt = prompt;
+      state.drawer.result = result;
+      emitDrawerPatch();
+      persist();
     },
 
-    // 4. Client Management & Multi-Step 7-Day Key Rotation
-    createClientDevice(name, devId, accountIds) {
+    // --- 4. Client Devices, Authorization & Per-Tool 7-Day Rotation (i15-i20) ---
+    createClientDevice(name, accountIds) {
+      const cleanName = (name || '').trim();
+      if (!cleanName) { toast(tr('', '设备名称不能为空', 'Device name is required')); return; }
+      state.deviceSeq += 1;
+      const devId = 'dev-' + String(state.deviceSeq).padStart(4, '0'); // i16: Server assigns guaranteed unique ID!
       const code = 'ACT-' + Math.floor(1000 + Math.random() * 9000);
       state.clients.unshift({
-        id: devId || 'dev-' + Math.random().toString(36).slice(2, 6),
-        name: name || '新开发机',
-        authorizedAccounts: accountIds.length ? accountIds : ['acct-a'],
+        id: devId, name: cleanName,
+        authorizedAccounts: [...accountIds], // i16: 0 selected stays [] (NEVER silently defaults to acct-a!)
         activationCode: code,
+        codeExpiresAt: global.TMIsoOffset(0.04),
         codeUsed: false,
+        codeInvalidated: false,
         status: 'pending',
-        sessionExpiresAt: '未激活',
-        keyExpiresAt: '未签发',
+        sessionExpiresAt: '',
+        keyIssuedAt: '',
+        keyExpiresAt: '',
         currentGen: 0,
         pendingGen: null,
-        rotationStage: 'idle',
-        pendingTools: [],
-        lastError: '',
+        toolRotations: {},
       });
       state.drawer = null;
-      toast(`已创建设备并签发一次性激活码 ${code}`);
+      toast(tr('', `已创建设备 ${devId}，激活码 ${code}（授权 ${accountIds.length} 个账号）`, `Created ${devId}, code ${code} (${accountIds.length} accounts)`));
       emit();
     },
-    activateMiniDevice(codeInput) {
-      const code = (codeInput || '').trim().toUpperCase();
-      const dev = state.clients.find((c) => c.activationCode === code);
-      if (!dev) { toast('激活码不存在'); return; }
-      if (dev.codeUsed) { toast('该一次性激活码已被使用，拒绝重复激活'); return; }
-      dev.codeUsed = true;
-      dev.status = 'active';
-      dev.currentGen = 1;
-      dev.sessionExpiresAt = '2026-12-26 19:30';
-      dev.keyExpiresAt = '2026-12-03 19:30';
-      state.miniClientId = dev.id;
-      toast(`设备「${dev.name}」激活成功，已下发第 1 代 7 天凭据`);
+    updateClientAccounts(devId, accountIds) {
+      const dev = state.clients.find((c) => c.id === devId);
+      if (!dev) return;
+      dev.authorizedAccounts = [...accountIds];
+      state.drawer = null;
+      toast(tr('', `已更新设备「${dev.name}」授权账号（共 ${accountIds.length} 个）`, `Updated authorized accounts for "${dev.name}"`));
+      emit();
+    },
+    reissueActivationCode(devId) {
+      const dev = state.clients.find((c) => c.id === devId);
+      if (!dev || dev.status === 'revoked') return;
+      dev.activationCode = 'ACT-' + Math.floor(1000 + Math.random() * 9000);
+      dev.codeExpiresAt = global.TMIsoOffset(0.04);
+      dev.codeUsed = false;
+      dev.codeInvalidated = false;
+      toast(tr('', `已重发激活码 ${dev.activationCode}（旧激活码已失效）`, `Reissued code ${dev.activationCode} (previous invalidated)`));
       emit();
     },
     revokeClientDevice(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev) return;
       dev.status = 'revoked';
-      toast(`已撤销设备「${dev.name}」，后续请求将被网关拒绝`);
+      dev.codeInvalidated = true; // i17: Revoking pending device immediately invalidates unused code!
+      toast(tr('', `已撤销设备「${dev.name}」并作废其激活码`, `Revoked "${dev.name}" and invalidated activation code`));
       emit();
     },
+    updateMiniServerUrl(url) {
+      const clean = (url || '').trim();
+      if (!/^https?:\/\//.test(clean)) { toast(tr('', '请输入以 http:// 或 https:// 开头的服务地址', 'Enter a URL starting with http:// or https://')); return; }
+      state.miniServerUrl = clean;
+      toast(tr('', `已更新服务地址为 ${clean}`, `Server address updated to ${clean}`));
+      emit();
+    },
+    unbindMiniDevice() {
+      state.miniClientId = null;
+      toast(tr('', '已解除本机绑定，可输入新激活码重新连接', 'Device unbound'));
+      emit();
+    },
+    activateMiniDevice(codeInput) {
+      if (state.serverOffline) { toast(tr('', '当前离线，无法连接 Server 激活', 'Offline — cannot activate')); return; }
+      const code = (codeInput || '').trim().toUpperCase();
+      const dev = state.clients.find((c) => c.activationCode === code);
+      // i15 & i17: Never leak valid codes; strictly check revoked, invalidated, expired, used!
+      if (!dev) { toast(tr('', '激活码无效，请向管理员核对最新一次性激活码', 'Invalid activation code — verify with Server admin')); return; }
+      if (dev.status === 'revoked' || dev.codeInvalidated) { toast(tr('', '该激活码已随设备撤销或重发而失效', 'Activation code invalidated (revoked or reissued)')); return; }
+      if (dev.codeUsed) { toast(tr('', '该激活码已核销，拒绝重复激活', 'Activation code already used')); return; }
+      if (state.scenarios.codeExpired) { toast(tr('', '该激活码已超过 1 小时有效期，请管理员重发', 'Activation code expired (>1h); ask admin to reissue')); return; }
+
+      dev.codeUsed = true;
+      dev.status = 'active';
+      dev.currentGen = 1;
+      dev.sessionExpiresAt = global.TMIsoOffset(30);
+      dev.keyIssuedAt = nowYMDHM();
+      dev.keyExpiresAt = global.TMIsoOffset(7);
+      state.miniClientId = dev.id;
+      toast(tr('', `设备「${dev.name}」激活成功，已签发第 1 代 7 天凭据`, `Device "${dev.name}" activated (Gen-1 issued)`));
+      emit();
+    },
+
+    // i19: Per-Tool 7-Day Rotation State Machine!
     startRotation(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev || dev.status !== 'active') return;
+      const managedTools = getManagedToolIds();
       dev.pendingGen = dev.currentGen + 1;
-      dev.pendingTools = ['codex', 'claude'];
-      dev.lastError = '';
-      if (state.scenarios.rotationCliBusy) {
-        dev.rotationStage = 'deferred_busy';
-        toast(`已续领第 ${dev.pendingGen} 代，但检测到活动 CLI（Codex）忙碌，延后应用`);
-      } else {
-        dev.rotationStage = 'applied_pending_verify';
-        toast(`已续领并应用第 ${dev.pendingGen} 代，等待真实 CLI 回复与审计确认`);
+      dev.toolRotations = {};
+      for (const tid of managedTools) {
+        const isBusy = state.scenarios.rotationBusyTool === tid;
+        dev.toolRotations[tid] = {
+          stage: isBusy ? 'deferred_busy' : 'written',
+          cliVerified: false,
+          auditConfirmed: false,
+          verifyReqId: null,
+          lastError: isBusy ? tr('', '检测到活动 CLI 会话，暂缓写入新凭据', 'Active CLI session detected; write deferred') : '',
+        };
       }
+      toast(managedTools.length
+        ? tr('', `已续领 Gen-${dev.pendingGen}，涉及受管工具：${managedTools.join('、')}`, `Renewed Gen-${dev.pendingGen} for tools: ${managedTools.join(', ')}`)
+        : tr('', `已续领 Gen-${dev.pendingGen}（当前零个受管 CLI，确认策略待产品决策）`, `Renewed Gen-${dev.pendingGen} (0 managed CLIs — policy TBD)`));
       emit();
     },
-    rotationApplyAfterIdle(devId) {
+    rotationApplyToolAfterIdle(devId, toolId) {
       const dev = state.clients.find((c) => c.id === devId);
-      if (!dev) return;
-      dev.rotationStage = 'applied_pending_verify';
-      toast(`CLI 已空闲，已写入第 ${dev.pendingGen} 代凭据，等待 CLI 验证与审计确认`);
+      const trState = dev?.toolRotations?.[toolId];
+      if (!trState) return;
+      trState.stage = 'written';
+      trState.lastError = '';
+      toast(tr('', `${toolId} 已空闲，已写入 Gen-${dev.pendingGen} 凭据`, `${toolId} idle; Gen-${dev.pendingGen} written`));
       emit();
     },
-    rotationVerifyAndRetire(devId) {
+    rotationVerifyToolCli(devId, toolId) {
+      const dev = state.clients.find((c) => c.id === devId);
+      const trState = dev?.toolRotations?.[toolId];
+      if (!trState) return;
+      const reqId = nextReqId();
+      if (state.scenarios.rotationFailTool === toolId) {
+        trState.stage = 'verify_failed';
+        trState.cliVerified = false;
+        trState.verifyReqId = reqId;
+        trState.lastError = tr('', `CLI 回复校验失败 (${reqId})，已保留旧代 Gen-${dev.currentGen}，可单独重试 ${toolId}`, `CLI verification failed (${reqId}); keeping Gen-${dev.currentGen}. Retry ${toolId}.`);
+        toast(tr('', `${toolId} 新代验证失败，旧代保持生效`, `${toolId} verification failed; old gen kept active`));
+        emit();
+        return;
+      }
+      trState.stage = 'cli_verified';
+      trState.cliVerified = true;
+      trState.verifyReqId = reqId;
+      trState.lastError = '';
+      state.gatewayAudits.unshift({
+        reqId, time: nowHMS(), deviceId: dev.id, tool: toolId,
+        accountId: state.tools[toolId].routes.find((r) => r.id === state.tools[toolId].activeRouteId)?.accountId || 'acct-a',
+        disposition: 'allowed', rule: 'rotation.verify', riskCategory: tr('', '轮换验证', 'Rotation Verify'),
+        actionSummary: `Gen-${dev.pendingGen} ${toolId} CLI 回复验证通过`, upstreamCalls: 1, rawStored: false,
+      });
+      toast(tr('', `${toolId} CLI 回复验证通过 (${reqId})，待服务端审计确认`, `${toolId} CLI reply verified (${reqId}); awaiting audit confirmation`));
+      emit();
+    },
+    rotationConfirmToolAudit(devId, toolId) {
+      const dev = state.clients.find((c) => c.id === devId);
+      const trState = dev?.toolRotations?.[toolId];
+      if (!trState || !trState.cliVerified) return;
+      trState.stage = 'audit_confirmed';
+      trState.auditConfirmed = true;
+      toast(tr('', `${toolId} 审计已确认成功转发`, `${toolId} audit confirmed`));
+      emit();
+    },
+    rotationRetireOldGen(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev || !dev.pendingGen) return;
-      const reqId = nextReqId();
-      if (state.scenarios.rotationVerifyFail) {
-        dev.rotationStage = 'verify_failed';
-        dev.lastError = `CLI 验证返回非预期正文（${reqId}），已保留旧代第 ${dev.currentGen} 代不退役，刷新后仍可见待处理工具`;
-        toast('新代验证失败：已保留旧代凭据不中断工作');
-        emit();
+      const entries = Object.values(dev.toolRotations);
+      if (entries.length === 0) {
+        toast(tr('', '零受管 CLI 的轮换确认规则尚未定案，暂不自动退役旧代', '0-CLI rotation confirmation rule is TBD; old gen not retired'));
+        return;
+      }
+      if (!entries.every((e) => e.cliVerified && e.auditConfirmed)) {
+        toast(tr('', '仍有工具未完成 CLI 验证与审计确认，拒绝退役旧代', 'Some tools have not completed CLI verify & audit confirm'));
         return;
       }
       const oldGen = dev.currentGen;
       dev.currentGen = dev.pendingGen;
       dev.pendingGen = null;
-      dev.pendingTools = [];
-      dev.rotationStage = 'idle';
-      dev.lastError = '';
-      dev.keyExpiresAt = '2026-12-09 19:30';
-      state.gatewayAudits.unshift({
-        reqId,
-        time: nowHMS(),
-        deviceId: dev.id,
-        tool: 'codex',
-        accountId: dev.authorizedAccounts[0] || 'acct-a',
-        disposition: 'allowed',
-        riskCategory: '密钥轮换验收',
-        reason: `第 ${dev.currentGen} 代凭据 CLI 实测通过并确认转发，已退役第 ${oldGen} 代`,
-        upstreamCalls: 1,
-        rawStored: false,
-      });
-      toast(`审计确认通过（${reqId}），已正式退役第 ${oldGen} 代！`);
+      dev.toolRotations = {};
+      dev.keyIssuedAt = nowYMDHM();
+      dev.keyExpiresAt = global.TMIsoOffset(7);
+      toast(tr('', `全部受管工具已验收，正式启用 Gen-${dev.currentGen} 并退役 Gen-${oldGen}`, `All managed tools verified; Gen-${dev.currentGen} active, Gen-${oldGen} retired`));
       emit();
     },
 
-    // 5. Backup Service Pairing (with Return-to-Session flow!)
-    gotoBackupPairingFromSession(sessionId) {
-      state.returnToSessionAfterPairing = sessionId;
+    // --- 5. Backup Pairing (i15: Never leak token; returns to original session/skill!) ---
+    redirectBackupPairing(nav, id) {
+      state.returnTargetAfterBackupPair = { nav, id };
       state.clientNav = 'settings';
       state.clientSettingsSub = 'device';
-      toast('请先完成备份服务配对，完成后将自动返回原会话');
+      toast(tr('', '请先输入管理员提供的备份配对凭据，配对后将自动返回原条目', 'Enter backup pairing credential from Server admin; will return automatically'));
       emit();
     },
     completeBackupPairing(tokenInput) {
+      if (state.serverOffline) { toast(tr('', 'Server 离线，无法完成备份配对', 'Server offline — cannot pair')); return; }
       const tok = (tokenInput || '').trim();
-      if (tok !== state.backupPairing.serverToken) {
-        toast(`备份配对凭据不匹配（服务端当前凭据：${state.backupPairing.serverToken}）`);
+      // i15: NEVER print correct server token in error message!
+      if (!tok || tok !== state.backupPairing.serverToken) {
+        toast(tr('', '备份配对凭据无效，请到 Server「设置 → 备份服务配对」重新复制', 'Invalid pairing token. Copy the current token from Server Settings → Backup Pairing.'));
         return;
       }
       state.backupPairing.miniPaired = true;
       state.backupPairing.lastSync = nowHMS();
-      if (state.returnToSessionAfterPairing) {
-        state.selectedSessionId = state.returnToSessionAfterPairing;
-        state.returnToSessionAfterPairing = null;
-        state.clientNav = 'sessions';
-        toast('备份服务配对成功，已自动返回原会话条目');
+      if (state.returnTargetAfterBackupPair) {
+        const ret = state.returnTargetAfterBackupPair;
+        state.returnTargetAfterBackupPair = null;
+        state.clientNav = ret.nav;
+        if (ret.nav === 'sessions') state.selectedSessionId = ret.id;
+        if (ret.nav === 'skills') state.selectedSkillId = ret.id;
+        toast(tr('', '备份配对成功，已自动返回原条目', 'Backup paired; returned to previous item'));
       } else {
-        toast('备份服务配对成功');
+        toast(tr('', '备份服务配对成功', 'Backup service paired'));
       }
       emit();
     },
 
-    // 6. Sessions & Corrections
-    backupSession(sessId) {
-      if (state.serverOffline) { toast('Server 离线，无法上传备份'); return; }
-      if (!state.backupPairing.miniPaired) { actions.gotoBackupPairingFromSession(sessId); return; }
-      const s = state.sessions.find((x) => x.id === sessId);
-      if (s) { s.cloud = true; toast(`已备份会话「${s.title}」(${s.id})`); emit(); }
-    },
-    restoreAndResumeSession(sessId) {
+    // --- 6. Sessions (i21-i24: Step-by-step restore, multi-version backup, targeted correction) ---
+    fetchRemoteSession(sessId) {
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s) return;
+      if (state.serverOffline) {
+        s.resumeStep = { stage: 'fetch_failed', error: tr('', 'Server 已断开，无法下载远端会话（仍保持仅远端）', 'Server offline; download failed (remains remote-only)') };
+        emit(); return;
+      }
+      if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('sessions', sessId); return; }
+      if (state.scenarios.sessionFetchFail) {
+        s.resumeStep = { stage: 'fetch_failed', error: tr('', '远端拉取失败（网络超时），会话仍保持仅远端状态，可重试下载', 'Remote download timed out; remains remote-only. Retry download.') };
+        emit(); return;
+      }
       s.local = true;
-      logDiag(`[SESSION] resume tool=${s.tool} dir=${s.dir} id=${s.id}`);
-      toast(`已按原会话身份继续：${s.tool} · ${s.dir} · ${s.id}`);
+      s.localRevision = Math.max(s.localRevision, s.remoteRevision);
+      s.resumeStep = { stage: 'fetched', error: '' };
+      toast(tr('', `已取回并落盘至 ${s.dir}，可启动 ${s.tool} 继续`, `Downloaded to ${s.dir}; ready to launch ${s.tool}`));
       emit();
     },
-    addSessionCorrection(sessId, msgId, text) {
+    launchSessionCli(sessId) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      if (!s) return;
+      if (!s.local) { actions.fetchRemoteSession(sessId); return; }
+      const tool = state.tools[s.tool];
+      if (!tool.cliInstalled || state.scenarios.cliLaunchFail) {
+        s.resumeStep = { stage: 'cli_failed', error: tr('', `本机未检测到 ${tool.name} 可执行文件或启动失败（会话文件已保留在本机），请安装后单独重试启动`, `${tool.name} CLI missing or failed to launch (local session kept intact). Install CLI and retry launch.`) };
+        emit(); return;
+      }
+      s.resumeStep = { stage: 'launched', error: '' };
+      logDiag(`[SESSION] launch tool=${s.tool} dir=${s.dir} id=${s.id}`);
+      toast(tr('', `已拉起 ${tool.name} 继续会话 ${s.id}（目录 ${s.dir}）`, `Launched ${tool.name} for ${s.id} in ${s.dir}`));
+      emit();
+    },
+    appendSessionMessage(sessId) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      if (!s || !s.local) return;
+      const n = s.messages.length + 1;
+      s.messages.push({ id: `m-new-${n}`, role: 'user', time: nowHMS().slice(0, 5), text: `补充第 ${n} 轮排查记录（待再次备份版本）。` });
+      s.localRevision += 1; // i23: bumps localRevision > remoteRevision!
+      toast(tr('', `已新增本机消息（本机修订 v${s.localRevision}，可再次备份）`, `Added message (local rev v${s.localRevision}; ready to back up)`));
+      emit();
+    },
+    backupSession(sessId) {
+      if (state.serverOffline) { toast(tr('', 'Server 离线，无法上传备份', 'Server offline — cannot back up')); return; }
+      if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('sessions', sessId); return; }
+      const s = state.sessions.find((x) => x.id === sessId);
+      if (!s) return;
+      s.cloud = true;
+      s.remoteRevision = s.localRevision;
+      s.backupVersions.push({ rev: s.remoteRevision, time: nowYMDHM(), msgCount: s.messages.length, messages: JSON.parse(JSON.stringify(s.messages)) });
+      toast(tr('', `已备份会话修订 v${s.remoteRevision}`, `Backed up session rev v${s.remoteRevision}`));
+      emit();
+    },
+    restoreSessionBackupVersion(sessId, rev) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      const bv = s?.backupVersions.find((v) => v.rev === Number(rev));
+      if (!bv) return;
+      s.messages = JSON.parse(JSON.stringify(bv.messages));
+      s.localRevision = bv.rev;
+      toast(tr('', `已还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Restored backup v${bv.rev} (${bv.msgCount} messages)`));
+      emit();
+    },
+    addSessionCorrection(sessId, msgId, text, targetSkillId) {
+      const clean = (text || '').trim();
+      if (!clean) { toast(tr('', '请输入具体的纠正意见，不能提交空白', 'Correction text cannot be empty')); return; } // i24
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s) return;
       s.corrections.push({
-        id: 'cor-' + Date.now(),
-        targetMsgId: msgId,
-        text: text || '请先执行测试再汇报完成。',
-        proposedSkillId: 'skill-verify-gate',
-        applied: false,
+        id: 'cor-' + Date.now(), targetMsgId: msgId, text: clean,
+        targetSkillId: targetSkillId || null, // null = 仅保留记录
+        applied: false, appliedRev: null,
       });
       state.drawer = null;
-      toast('已添加纠正意见并绑定原消息');
+      toast(tr('', '已保存纠正意见并关联原消息', 'Correction saved & linked to message'));
       emit();
     },
-    highlightMessage(msgId) {
-      state.highlightMsgId = msgId;
+    applySessionProposedSkillDiff(sessId, corId, expectedRev) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      const cor = s?.corrections.find((c) => c.id === corId);
+      if (!cor || !cor.targetSkillId) return;
+      if (cor.applied) { toast(tr('', '该纠正已应用，拒绝重复写入', 'Already applied; duplicate write prevented')); return; }
+      const sk = state.skills.find((x) => x.id === cor.targetSkillId);
+      if (!sk) return;
+      if (sk.localRev !== expectedRev) { toast(tr('', '目标技能修订已变化，请重新预览差异', 'Target skill revision changed; re-open diff')); return; }
+      sk.localRev += 1;
+      sk.localVer = `v1.${sk.localRev}`;
+      sk.localContent += `\n- [来自会话 ${s.id}] ${cor.text}`;
+      sk.localHash = global.TMHash(sk.localContent);
+      cor.applied = true;
+      cor.appliedRev = sk.localRev;
+      state.drawer = null;
+      toast(tr('', `已应用差异至技能「${sk.name}」(${sk.localVer})`, `Applied diff to "${sk.name}" (${sk.localVer})`));
       emit();
     },
 
-    // 7. Skills: Enable/Discovery, Compare, Conflict, Apply Session Diff
+    // --- 7. Skills (i25-i28: Offline/Pairing Guard, Dual-Side Hash Concurrency, Tool Write vs Scan) ---
     toggleSkillTool(skillId, toolId) {
       const sk = state.skills.find((x) => x.id === skillId);
-      if (!sk) return;
-      const idx = sk.enabledTools.indexOf(toolId);
-      if (idx >= 0) {
-        sk.enabledTools.splice(idx, 1);
-        sk.discoveredBy[toolId] = '已停用（工具不再发现）';
+      const ts = sk?.toolsState?.[toolId];
+      if (!ts) return;
+      ts.enabled = !ts.enabled;
+      if (!ts.enabled) {
+        ts.writeStatus = 'removed';
+        ts.scanStatus = 'not_enabled';
       } else {
-        sk.enabledTools.push(toolId);
-        sk.discoveredBy[toolId] = `${state.tools[toolId].name} 已在 ${state.tools[toolId].configDir}/skills/${sk.name} 成功发现`;
+        actions.rescanSkillTool(skillId, toolId, true);
+        return;
       }
       emit();
     },
-    markSkillCompared(skillId) {
+    rescanSkillTool(skillId, toolId, fromToggle) {
       const sk = state.skills.find((x) => x.id === skillId);
-      if (!sk) return;
-      sk.comparedBaseHash = 'hash-v1';
-      sk.localModifiedAfterCompare = state.scenarios.skillModifiedAfterCompare;
+      const ts = sk?.toolsState?.[toolId];
+      const tool = state.tools[toolId];
+      if (!ts || !tool) return;
+      if (state.scenarios.skillDirUnwritable) {
+        ts.writeStatus = 'unwritable';
+        ts.scanStatus = 'not_found';
+        if (!fromToggle) toast(tr('', `${tool.name} 技能目录不可写，无法完成同步`, `${tool.name} skill dir unwritable`));
+      } else {
+        ts.writeStatus = 'ok';
+        ts.scanStatus = tool.cliInstalled ? 'discovered' : 'cli_missing';
+      }
       emit();
     },
-    syncSkillDirection(skillId, direction) {
+    compareSkillVersions(skillId) {
       const sk = state.skills.find((x) => x.id === skillId);
       if (!sk) return;
-      if (direction === 'pull' && (sk.localModifiedAfterCompare || state.scenarios.skillModifiedAfterCompare)) {
-        sk.localModifiedAfterCompare = true;
-        toast('已中止替换：比较后本机文件发生新改动，请重新比较后再决定！');
-        emit();
-        return;
+      sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
+      toast(tr('', `已记录双方版本摘要（本地 ${sk.localHash} / 远端 ${sk.remoteHash}）`, `Compared digests (local ${sk.localHash} / remote ${sk.remoteHash})`));
+      emit();
+    },
+    syncSkillDirection(skillId, direction, confirmed) {
+      const sk = state.skills.find((x) => x.id === skillId);
+      if (!sk) return;
+      // i25: Strictly enforce online + backup paired for BOTH push & pull!
+      if (state.serverOffline) { toast(tr('', 'Server 已断开，两侧内容均未修改', 'Server offline; neither side modified')); return; }
+      if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('skills', skillId); return; }
+      // Require compare before overwriting!
+      if (!sk.comparedHashes) { toast(tr('', '请先点击「比较本地与远端」核对差异后再同步', 'Compare local vs remote versions first')); return; }
+      // i26: Dual-direction concurrency hash checks!
+      if (direction === 'pull' && sk.localHash !== sk.comparedHashes.localHash) {
+        toast(tr('', '中止恢复：比较后本机文件发生新改动，请重新比较！', 'Blocked restore: local file changed after compare'));
+        emit(); return;
+      }
+      if (direction === 'push' && sk.remoteHash !== sk.comparedHashes.remoteHash) {
+        toast(tr('', '中止上传：比较后远端版本发生新改动，请重新比较！', 'Blocked upload: remote version changed after compare'));
+        emit(); return;
+      }
+      if (!confirmed) {
+        state.drawer = { type: 'confirm-skill-sync', skillId, direction };
+        emit(); return;
       }
       if (direction === 'pull') {
         sk.localVer = sk.remoteVer;
         sk.localContent = sk.remoteContent;
+        sk.localHash = global.TMHash(sk.localContent);
+        sk.localRev += 1;
         sk.nameConflict = false;
-        sk.localModifiedAfterCompare = false;
-        toast(`已从远端恢复「${sk.name}」至 ${sk.localVer}`);
+        sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
+        toast(tr('', `已从远端恢复「${sk.name}」至 ${sk.localVer}`, `Restored "${sk.name}" from remote (${sk.localVer})`));
       } else {
         sk.remoteVer = sk.localVer;
         sk.remoteContent = sk.localContent;
+        sk.remoteHash = global.TMHash(sk.remoteContent);
         sk.nameConflict = false;
-        toast(`已将本机「${sk.name}」备份至远端`);
+        sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
+        toast(tr('', `已将本机「${sk.name}」备份至远端`, `Backed up "${sk.name}" to remote`));
       }
+      state.drawer = null;
       emit();
     },
-    applySessionProposedSkillDiff(sessId, corId, skillId) {
+    resolveSkillConflictSaveAs(skillId) {
       const sk = state.skills.find((x) => x.id === skillId);
-      const s = state.sessions.find((x) => x.id === sessId);
-      const cor = s?.corrections.find((c) => c.id === corId);
-      if (sk && cor) {
-        sk.localVer = 'v1.2-patched';
-        sk.localContent += `\n- [来自会话 ${s.id}] ${cor.text}`;
-        cor.applied = true;
-        state.drawer = null;
-        toast(`已将来自会话的差异应用至技能「${sk.name}」`);
-        emit();
+      if (!sk) return;
+      const newId = 'skill-copy-' + Date.now();
+      state.skills.push({
+        id: newId, name: `${sk.name}-remote-copy`, dir: `${sk.dir}-remote-copy`, source: 'local',
+        localVer: sk.remoteVer, remoteVer: sk.remoteVer, localRev: 1,
+        localContent: sk.remoteContent, remoteContent: sk.remoteContent,
+        localHash: sk.remoteHash, remoteHash: sk.remoteHash, comparedHashes: null, nameConflict: false,
+        toolsState: {
+          codex: { enabled: false, writeStatus: 'none', scanStatus: 'not_enabled', path: `~/.codex/skills/${sk.name}-remote-copy` },
+          claude: { enabled: false, writeStatus: 'none', scanStatus: 'not_enabled', path: `~/.claude/skills/${sk.name}-remote-copy` },
+          gemini: { enabled: false, writeStatus: 'none', scanStatus: 'not_enabled', path: `~/.gemini/skills/${sk.name}-remote-copy` },
+        },
+      });
+      sk.nameConflict = false;
+      state.selectedSkillId = newId;
+      toast(tr('', `已将远端版本另存为「${sk.name}-remote-copy」，原本地文件完整保留`, `Saved remote copy as "${sk.name}-remote-copy"`));
+      emit();
+    },
+    setSkillScanState(scanState) {
+      state.skillScanState = scanState;
+      if (scanState === 'empty') { state.selectedSkillId = null; }
+      else if (!state.selectedSkillId && state.skills.length) state.selectedSkillId = state.skills[0].id;
+      emit();
+    },
+    seedManySkills() {
+      if (state.skills.length >= 100) { toast(tr('', '已包含 100+ 条技能', 'Already seeded 100+ skills')); return; }
+      for (let i = 1; i <= 100; i++) {
+        const txt = `# bulk-skill-${i}\n用于规模检索测试的技能示例 #${i}`;
+        const h = global.TMHash(txt);
+        state.skills.push({
+          id: `skill-bulk-${i}`, name: `team-rule-${String(i).padStart(3, '0')}`,
+          dir: `~/.tracemason/skills/team-rule-${String(i).padStart(3, '0')}`,
+          source: i % 2 === 0 ? 'both' : 'local', localVer: 'v1.0', remoteVer: 'v1.0', localRev: 1,
+          localContent: txt, remoteContent: txt, localHash: h, remoteHash: h, comparedHashes: null, nameConflict: false,
+          toolsState: {
+            codex: { enabled: i % 3 === 0, writeStatus: i % 3 === 0 ? 'ok' : 'none', scanStatus: i % 3 === 0 ? 'discovered' : 'not_enabled', path: `~/.codex/skills/team-rule-${i}` },
+            claude: { enabled: false, writeStatus: 'none', scanStatus: 'not_enabled', path: `~/.claude/skills/team-rule-${i}` },
+            gemini: { enabled: false, writeStatus: 'none', scanStatus: 'not_enabled', path: `~/.gemini/skills/team-rule-${i}` },
+          },
+        });
       }
+      toast(tr('', '已注入 100 条技能样本供规模检索验证', 'Seeded 100 skills for scale testing'));
+      emit();
     },
     toggleDebug() {
       state.debugEnabled = !state.debugEnabled;
-      logDiag(`[DEBUG] local_readonly_debug=${state.debugEnabled ? 'enabled' : 'disabled_socket_removed'}`);
-      toast(state.debugEnabled ? '已启用本机只读调试' : '已关闭并立即撤除诊断入口');
+      logDiag(`[DEBUG] readonly_debug=${state.debugEnabled ? 'enabled' : 'disabled'}`);
       emit();
     },
   };
@@ -634,8 +1130,12 @@ ${tool.customPreserveEnv}`;
   global.TM = {
     getState: () => state,
     actions,
-    buildToolFilePreview,
-    t,
+    buildToolFiles,
+    buildUnifiedDiff,
+    getManagedToolIds,
+    tr,
+    toast,
     subscribe(fn) { listeners.add(fn); },
+    subscribeDrawerPatch(fn) { drawerPatchListeners.add(fn); },
   };
 })(window);
