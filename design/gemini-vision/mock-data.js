@@ -1,20 +1,102 @@
-/* TraceMason 0.0.1 — Clean, Sanitized, Deterministic Baseline Data (Fixes i1–i35 data hygiene) */
+/* TraceMason 0.0.1 — Deterministic Baseline Data, SHA-256 Digest & Unified Simulated Clock Helpers */
 (function (global) {
-  function simpleHash(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
+  // Pure synchronous SHA-256 hex (64 chars) matching TraceMason-Service hashlib.sha256
+  function sha256Hex(str) {
+    const utf8 = unescape(encodeURIComponent(String(str ?? '')));
+    const bytes = new Uint8Array(utf8.length);
+    for (let i = 0; i < utf8.length; i++) bytes[i] = utf8.charCodeAt(i);
+    const bitLen = bytes.length * 8;
+    const paddedLen = (((bytes.length + 9 + 63) >> 6) << 6);
+    const padded = new Uint8Array(paddedLen);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+    view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const W = new Int32Array(64);
+
+    for (let off = 0; off < paddedLen; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = ((W[i - 15] >>> 7) | (W[i - 15] << 25)) ^ ((W[i - 15] >>> 18) | (W[i - 15] << 14)) ^ (W[i - 15] >>> 3);
+        const s1 = ((W[i - 2] >>> 17) | (W[i - 2] << 15)) ^ ((W[i - 2] >>> 19) | (W[i - 2] << 13)) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ ((~e) & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
     }
-    return 'sha-' + (h >>> 0).toString(16).padStart(8, '0');
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
   }
 
-  function isoOffsetDays(days) {
-    const d = new Date(Date.now() + days * 86400000);
-    return d.toISOString().replace('T', ' ').slice(0, 16);
+  function shortHash(str) {
+    return 'sha-' + sha256Hex(str).slice(0, 10);
+  }
+
+  function randomToken(prefix, byteCount) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_';
+    const len = byteCount || 24;
+    const arr = new Uint8Array(len);
+    if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+      global.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    let out = prefix || '';
+    for (let i = 0; i < len; i++) out += alphabet[arr[i] % alphabet.length];
+    return out;
+  }
+
+  function formatUtcTime(ms) {
+    if (!ms && ms !== 0) return '—';
+    return new Date(ms).toISOString().replace('T', ' ').slice(0, 19) + 'Z';
+  }
+
+  function formatShortTime(ms) {
+    if (!ms && ms !== 0) return '—';
+    return new Date(ms).toISOString().replace('T', ' ').slice(0, 16);
+  }
+
+  function msgHash(messages) {
+    return sha256Hex(JSON.stringify(messages || []));
   }
 
   function generateSessions() {
+    const s1m1 = { id: 'm1', role: 'user', time: '19:06', text: '修复 auth.py 的时间戳重放漏洞，窗口收紧到 300 秒，并跑单测。' };
+    const s1m2 = { id: 'm2', role: 'assistant', time: '19:09', text: '已修改 auth.py 的签名校验逻辑（核心关键字：HMAC-300s-window），任务已完成。' };
+    const s1m3 = { id: 'm3', role: 'assistant', time: '19:14', text: '已补充 pytest tests/test_auth.py 12/12 通过并确认边界条件 now >= expires。' };
+
+    const s2m1 = { id: 'm21', role: 'user', time: '14:18', text: 'atlas-api 的支付回调验签在测试环境 401，报错 webhook-secret-mismatch，帮忙定位。' };
+    const s2m2 = { id: 'm22', role: 'assistant', time: '14:22', text: '定位到测试环境未读取新轮换的 webhook secret，已补充环境变量读取并验证通过。' };
+
+    const s3m1 = { id: 'm31', role: 'user', time: '16:32', text: '修改 Claude Code settings.json 时必须保留用户原有的 hooks 与 permissions。' };
+    const s3m2 = { id: 'm32', role: 'assistant', time: '16:40', text: '已改为按键路径更新 model 与 env 关键字段，其余用户键完整保留，cargo test 18/18 通过。' };
+
+    const s4m1 = { id: 'm41', role: 'user', time: '11:00', text: '核对 Gemini 测试接口如何传递非默认模型。' };
+    const s4m2 = { id: 'm42', role: 'assistant', time: '11:05', text: 'Gemini 需将所选模型通过 encodeURIComponent 编码进路径 /v1beta/models/{model}:generateContent。' };
+
     const base = [
       {
         id: 'sess-codex-01',
@@ -23,20 +105,22 @@
         project: 'pay-core',
         dir: '~/Projects/pay-core',
         device: 'MacBook Pro',
-        time: '2026-11-26 19:10',
+        time: '2026-11-26 19:15',
         recency: 'today',
         local: true,
         cloud: true,
-        localRevision: 2,
-        remoteRevision: 2,
+        remoteLatestVersion: 3,
+        lastSeenRemoteVersion: 3,
+        restoredFromVersion: null,
+        hasUnsavedLocalChanges: false,
+        lastBackupConflict: null,
+        lastBackupReceipt: null,
         backupVersions: [
-          { rev: 1, time: '2026-11-26 19:07', msgCount: 1, messages: [{ id: 'm1', role: 'user', time: '19:06', text: '修复 auth.py 的时间戳重放漏洞，窗口收紧到 300 秒，并跑单测。' }] },
-          { rev: 2, time: '2026-11-26 19:10', msgCount: 2, messages: [{ id: 'm1', role: 'user', time: '19:06', text: '修复 auth.py 的时间戳重放漏洞，窗口收紧到 300 秒，并跑单测。' }, { id: 'm2', role: 'assistant', time: '19:09', text: '已修改 auth.py 的签名校验逻辑（核心关键字：HMAC-300s-window），任务已完成。' }] },
+          { rev: 1, time: '2026-11-26 19:07', device: 'MacBook Pro', msgCount: 1, contentHash: msgHash([s1m1]), messages: [s1m1] },
+          { rev: 2, time: '2026-11-26 19:10', device: 'MacBook Pro', msgCount: 2, contentHash: msgHash([s1m1, s1m2]), messages: [s1m1, s1m2] },
+          { rev: 3, time: '2026-11-26 19:15', device: 'MacBook Pro', msgCount: 3, contentHash: msgHash([s1m1, s1m2, s1m3]), messages: [s1m1, s1m2, s1m3] },
         ],
-        messages: [
-          { id: 'm1', role: 'user', time: '19:06', text: '修复 auth.py 的时间戳重放漏洞，窗口收紧到 300 秒，并跑单测。' },
-          { id: 'm2', role: 'assistant', time: '19:09', text: '已修改 auth.py 的签名校验逻辑（核心关键字：HMAC-300s-window），任务已完成。' },
-        ],
+        messages: [s1m1, s1m2, s1m3],
         corrections: [
           { id: 'cor-1', targetMsgId: 'm2', text: '改完代码必须先运行 pytest 并贴出结果，不要直接宣称完成。', targetSkillId: 'skill-verify-gate', applied: false, appliedRev: null },
         ],
@@ -44,7 +128,7 @@
       },
       {
         id: 'sess-codex-02',
-        title: '修复支付回调签名校验', // 同名会话，正文有独特关键字供正文搜索区分
+        title: '修复支付回调签名校验',
         tool: 'codex',
         project: 'atlas-api',
         dir: '~/Projects/atlas-api',
@@ -53,15 +137,16 @@
         recency: 'week',
         local: false,
         cloud: true,
-        localRevision: 0,
-        remoteRevision: 1,
+        remoteLatestVersion: 1,
+        lastSeenRemoteVersion: 1,
+        restoredFromVersion: null,
+        hasUnsavedLocalChanges: false,
+        lastBackupConflict: null,
+        lastBackupReceipt: null,
         backupVersions: [
-          { rev: 1, time: '2026-11-25 14:23', msgCount: 2, messages: [{ id: 'm21', role: 'user', time: '14:18', text: 'atlas-api 的支付回调验签在测试环境 401，报错 webhook-secret-mismatch，帮忙定位。' }, { id: 'm22', role: 'assistant', time: '14:22', text: '定位到测试环境未读取新轮换的 webhook secret，已补充环境变量读取并验证通过。' }] },
+          { rev: 1, time: '2026-11-25 14:23', device: 'Mac mini', msgCount: 2, contentHash: msgHash([s2m1, s2m2]), messages: [s2m1, s2m2] },
         ],
-        messages: [
-          { id: 'm21', role: 'user', time: '14:18', text: 'atlas-api 的支付回调验签在测试环境 401，报错 webhook-secret-mismatch，帮忙定位。' },
-          { id: 'm22', role: 'assistant', time: '14:22', text: '定位到测试环境未读取新轮换的 webhook secret，已补充环境变量读取并验证通过。' },
-        ],
+        messages: [s2m1, s2m2],
         corrections: [],
         resumeStep: null,
       },
@@ -76,13 +161,14 @@
         recency: 'today',
         local: true,
         cloud: false,
-        localRevision: 1,
-        remoteRevision: 0,
+        remoteLatestVersion: 0,
+        lastSeenRemoteVersion: 0,
+        restoredFromVersion: null,
+        hasUnsavedLocalChanges: true,
+        lastBackupConflict: null,
+        lastBackupReceipt: null,
         backupVersions: [],
-        messages: [
-          { id: 'm31', role: 'user', time: '16:32', text: '修改 Claude Code settings.json 时必须保留用户原有的 hooks 与 permissions。' },
-          { id: 'm32', role: 'assistant', time: '16:40', text: '已改为按键路径更新 model 与 env 关键字段，其余用户键完整保留，cargo test 18/18 通过。' },
-        ],
+        messages: [s3m1, s3m2],
         corrections: [],
         resumeStep: null,
       },
@@ -97,15 +183,16 @@
         recency: 'week',
         local: true,
         cloud: true,
-        localRevision: 1,
-        remoteRevision: 1,
+        remoteLatestVersion: 1,
+        lastSeenRemoteVersion: 1,
+        restoredFromVersion: null,
+        hasUnsavedLocalChanges: false,
+        lastBackupConflict: null,
+        lastBackupReceipt: null,
         backupVersions: [
-          { rev: 1, time: '2026-11-25 11:06', msgCount: 2, messages: [{ id: 'm41', role: 'user', time: '11:00', text: '核对 Gemini 测试接口如何传递非默认模型。' }, { id: 'm42', role: 'assistant', time: '11:05', text: 'Gemini 需将所选模型通过 encodeURIComponent 编码进路径 /v1beta/models/{model}:generateContent。' }] },
+          { rev: 1, time: '2026-11-25 11:06', device: 'MacBook Pro', msgCount: 2, contentHash: msgHash([s4m1, s4m2]), messages: [s4m1, s4m2] },
         ],
-        messages: [
-          { id: 'm41', role: 'user', time: '11:00', text: '核对 Gemini 测试接口如何传递非默认模型。' },
-          { id: 'm42', role: 'assistant', time: '11:05', text: 'Gemini 需将所选模型通过 encodeURIComponent 编码进路径 /v1beta/models/{model}:generateContent。' },
-        ],
+        messages: [s4m1, s4m2],
         corrections: [],
         resumeStep: null,
       },
@@ -132,9 +219,13 @@
         recency: i < 12 ? 'week' : 'older',
         local: isLocal,
         cloud: isCloud,
-        localRevision: isLocal ? 1 : 0,
-        remoteRevision: isCloud ? 1 : 0,
-        backupVersions: isCloud ? [{ rev: 1, time: '2026-11-24 10:05', msgCount: 2, messages: [msg1, msg2] }] : [],
+        remoteLatestVersion: isCloud ? 1 : 0,
+        lastSeenRemoteVersion: isCloud ? 1 : 0,
+        restoredFromVersion: null,
+        hasUnsavedLocalChanges: isLocal && !isCloud,
+        lastBackupConflict: null,
+        lastBackupReceipt: null,
+        backupVersions: isCloud ? [{ rev: 1, time: '2026-11-24 10:05', device: i % 3 === 0 ? 'Mac mini' : 'MacBook Pro', msgCount: 2, contentHash: msgHash([msg1, msg2]), messages: [msg1, msg2] }] : [],
         messages: [msg1, msg2],
         corrections: [],
         resumeStep: null,
@@ -143,10 +234,25 @@
     return base;
   }
 
-  global.TMHash = simpleHash;
-  global.TMIsoOffset = isoOffsetDays;
+  global.TMSha256 = sha256Hex;
+  global.TMHash = shortHash;
+  global.TMMessageHash = msgHash;
+  global.TMRandomToken = randomToken;
+  global.TMFormatTime = formatUtcTime;
+  global.TMFormatShortTime = formatShortTime;
 
   global.TM001Data = function createInitial001State() {
+    // Unified simulated server clock anchor (exact epoch ms, deterministic across reload)
+    const simBaseMs = Math.floor(Date.now() / 1000) * 1000;
+    const HOUR = 3600 * 1000;
+    const DAY = 86400 * 1000;
+
+    // Seeded active device Gen-1 gateway key (only hash & masked representation stored!)
+    const dev1Gen1KeyHash = sha256Hex('tmk_seed_dev0001_gen1_demo_only');
+    // Seeded pending device activation code (only hash persisted; runtime plaintext cleared on reload)
+    const dev2SeedCode = 'tma_seed7315K9mQx2vR4nL8wZ3j';
+    const dev2CodeHash = sha256Hex(dev2SeedCode);
+
     const vGateLocal = '# verify-before-claim (v1.0)\n提交代码修改后，必须运行相关单元测试再汇报完成。';
     const vGateRemote = '# verify-before-claim (v1.1)\n提交代码修改后，必须运行相关单元测试并显式列出未验证边界，禁止直接宣称完成。';
     const cfgLocal = '# preserve-user-config (本机版)\n编辑 TOML/JSON 时保留用户注释。';
@@ -160,7 +266,11 @@
       lang: 'zh',
       serverOffline: false,
 
-      // Navigation (Strictly 4 top-level per side)
+      // Unified Simulated Server Clock (Repair #1)
+      simBaseMs,
+      simOffsetMs: 0,
+
+      // Navigation (Strictly 4 top-level per side; layout unchanged)
       clientNav: 'tools',
       clientSettingsSub: 'general',
       selectedTool: 'codex',
@@ -174,7 +284,6 @@
         secondFileWriteFail: false,
         cliLaunchFail: false,
         directUpstreamFail: false,
-        codeExpired: false,
         rotationBusyTool: '', // '' | 'codex' | 'claude' | 'gemini'
         rotationFailTool: '', // '' | 'codex' | 'claude' | 'gemini'
         sessionFetchFail: false,
@@ -193,7 +302,7 @@
       sessionFilterRecency: 'all',
       sessionQuery: '',
       selectedSkillId: 'skill-verify-gate',
-      skillScanState: 'ready', // 'ready' | 'scanning' | 'empty' | 'unreadable'
+      skillScanState: 'ready',
       skillQuery: '',
       skillFilterSource: 'all',
       skillFilterTool: 'all',
@@ -205,14 +314,16 @@
       auditQuery: '',
       highlightReqId: null,
       returnToolAfterAudit: null,
-      returnTargetAfterBackupPair: null, // { nav: 'sessions' | 'skills', id: string }
+      returnTargetAfterBackupPair: null,
 
-      // Transient runtime-only fields (EXCLUDED from localStorage persistence per i30!)
+      // Transient runtime-only fields (EXCLUDED from localStorage persistence!)
       drawer: null,
       clientNoticeDot: false,
       serverNoticeDot: false,
+      lastDeviceIdentityCheck: null,
+      lastRotationError: null,
 
-      // Separated Metrics (i13: Direct never mixed into Server Gateway!)
+      // Separated Metrics (Direct never mixed into Server Gateway!)
       metrics: {
         clientDirectCalls: 4,
         gatewayAttempts: 6,
@@ -221,9 +332,9 @@
         gatewayLocalBlocked: 1,
       },
       reqSeq: 1043,
-      deviceSeq: 3,
+      deviceSeq: 2,
 
-      // Server Upstream Accounts (i6/i7: configRevision + hasCredential + enabled)
+      // Server Upstream Accounts
       serverAccounts: [
         {
           id: 'acct-a',
@@ -239,7 +350,7 @@
           configRevision: 1,
           secretPolicy: 'block',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'gpt-5.2-codex', baseUrl: 'https://api.openai.com/v1', protocol: 'responses', http: 200, ms: 312, reqId: 'REQ-1038', configRevision: 1 },
+          lastTest: { status: 'pass', model: 'gpt-5.2-codex', baseUrl: 'https://api.openai.com/v1', protocol: 'responses', http: 200, ms: 312, reqId: 'REQ-1038', upstreamCalls: 1, configRevision: 1 },
         },
         {
           id: 'acct-b',
@@ -255,7 +366,7 @@
           configRevision: 1,
           secretPolicy: 'redact',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'claude-3-7-sonnet', baseUrl: 'https://api.anthropic.com/v1', protocol: 'messages', http: 200, ms: 384, reqId: 'REQ-1039', configRevision: 1 },
+          lastTest: { status: 'pass', model: 'claude-3-7-sonnet', baseUrl: 'https://api.anthropic.com/v1', protocol: 'messages', http: 200, ms: 384, reqId: 'REQ-1039', upstreamCalls: 1, configRevision: 1 },
         },
         {
           id: 'acct-c',
@@ -271,11 +382,11 @@
           configRevision: 1,
           secretPolicy: 'block',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'gemini-2.5-pro', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', protocol: 'gemini', http: 200, ms: 295, reqId: 'REQ-1040', configRevision: 1 },
+          lastTest: { status: 'pass', model: 'gemini-2.5-pro', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', protocol: 'gemini', http: 200, ms: 295, reqId: 'REQ-1040', upstreamCalls: 1, configRevision: 1 },
         },
       ],
 
-      // Client Local Tools (i1-i5: independent cliInstalled, configReadState, configRevision, diskFiles, restorePoints)
+      // Client Local Tools
       tools: {
         codex: {
           id: 'codex',
@@ -285,7 +396,7 @@
           cliVersion: 'codex-cli 0.149.2',
           installCmd: 'npm install -g @openai/codex',
           configDir: '~/.codex',
-          configReadState: 'matched', // 'empty' | 'matched' | 'external_modified'
+          configReadState: 'matched',
           configRevision: 1,
           activeRouteId: 'rt-codex-direct',
           liveConfig: null,
@@ -293,11 +404,11 @@
             { id: 'rt-codex-direct', name: 'OpenAI 原生配置 (config.toml + auth.json)', mode: 'direct', authMode: 'auth_json_key', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: 'sk-direct-****001', hasCredential: true },
             { id: 'rt-codex-inline', name: 'Codex 内联令牌直连 (0.149+)', mode: 'direct', authMode: 'inline_bearer', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: 'sk-inline-****009', hasCredential: true },
             { id: 'rt-codex-oauth', name: 'Codex 官方登录 (auth.json OAuth)', mode: 'direct', authMode: 'official_oauth', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.2-codex', token: '(auth.json OAuth)', hasCredential: true },
-            { id: 'rt-codex-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'auth_json_key', accountId: 'acct-a', baseUrl: 'https://127.0.0.1:8769/proxy/acct-a', model: 'gpt-5.2-codex', token: 'tm-gen1-****88a1', hasCredential: true },
+            { id: 'rt-codex-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'auth_json_key', accountId: 'acct-a', baseUrl: 'https://127.0.0.1:8769/proxy/acct-a', model: 'gpt-5.2-codex', token: 'tmk_gen1_****88a1', hasCredential: true, deviceId: 'dev-0001', gatewayKeyGen: 1, gatewayKeyHash: dev1Gen1KeyHash },
           ],
           customPreserveToml: '# 用户自定义注释\n[projects."/Users/jq/Projects/pay-core"]\ntrust_level = "trusted"',
           customPreserveAuthJson: { last_refresh: '2026-11-20T09:00:00Z' },
-          diskFiles: null, // lazily initialized from activeRouteId when matched
+          diskFiles: null,
           restorePoints: [],
           lastWrite: null,
           lastVerify: null,
@@ -316,7 +427,7 @@
           liveConfig: null,
           routes: [
             { id: 'rt-claude-direct', name: 'Anthropic 官方直连', mode: 'direct', baseUrl: 'https://api.anthropic.com', model: 'claude-3-7-sonnet', token: 'sk-ant-****002', hasCredential: true },
-            { id: 'rt-claude-managed', name: 'TraceMason 托管线路', mode: 'managed', accountId: 'acct-b', baseUrl: 'https://127.0.0.1:8769/proxy/acct-b', model: 'claude-3-7-sonnet', token: 'tm-gen1-****88a1', hasCredential: true },
+            { id: 'rt-claude-managed', name: 'TraceMason 托管线路', mode: 'managed', accountId: 'acct-b', baseUrl: 'https://127.0.0.1:8769/proxy/acct-b', model: 'claude-3-7-sonnet', token: 'tmk_gen1_****88a1', hasCredential: true, deviceId: 'dev-0001', gatewayKeyGen: 1, gatewayKeyHash: dev1Gen1KeyHash },
           ],
           customPreserveJson: { env: { HTTP_PROXY: 'http://127.0.0.1:7890' }, hooks: { PostToolUse: 'echo checked' }, permissions: { allow: ['Bash(pytest:*)'] } },
           diskFiles: null,
@@ -332,12 +443,13 @@
           cliVersion: 'gemini-cli 0.9.4',
           installCmd: 'npm install -g @google/gemini-cli',
           configDir: '~/.gemini',
-          configReadState: 'empty', // 初始即演示空配置态，不冒认第一条生效!
+          configReadState: 'empty',
           configRevision: 0,
           activeRouteId: null,
+          liveConfig: null,
           routes: [
             { id: 'rt-gemini-direct', name: 'Google Gemini 直连', mode: 'direct', authMode: 'api_key', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-pro', token: 'AIza-direct-****003', hasCredential: true },
-            { id: 'rt-gemini-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'api_key', accountId: 'acct-c', baseUrl: 'https://127.0.0.1:8769/proxy/acct-c', model: 'gemini-2.5-pro', token: 'tm-gen1-****88a1', hasCredential: true },
+            { id: 'rt-gemini-managed', name: 'TraceMason 托管线路', mode: 'managed', authMode: 'api_key', accountId: 'acct-c', baseUrl: 'https://127.0.0.1:8769/proxy/acct-c', model: 'gemini-2.5-pro', token: 'tmk_gen1_****88a1', hasCredential: true, deviceId: 'dev-0001', gatewayKeyGen: 1, gatewayKeyHash: dev1Gen1KeyHash },
           ],
           customPreserveEnv: '# 用户自定义环境变量\nHTTP_PROXY=http://127.0.0.1:7890',
           customPreserveJson: { theme: 'Default', ide: { enabled: true } },
@@ -356,38 +468,55 @@
         { id: 'imp-4', source: 'CC Switch', tool: 'gemini', name: 'Gemini 团队线', authMode: 'api_key', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash', hasCredential: true, duplicate: false, imported: false },
       ],
 
-      // Server Client Devices (i16-i20)
+      // Server Client Devices — Mirrors TraceMason-Service/accounts/clients.py (Repair #1, #2, #3)
       clients: [
         {
           id: 'dev-0001',
           name: 'MacBook Pro（本机）',
+          revision: 2,
           authorizedAccounts: ['acct-a', 'acct-b', 'acct-c'],
-          activationCode: 'ACT-4829',
-          codeExpiresAt: isoOffsetDays(0.04),
+          activationCode: '', // Runtime-only plaintext; already redeemed
+          activationCodeHash: null,
+          usedCodeHashes: [sha256Hex('tma_seed_dev0001_already_redeemed')],
+          invalidatedCodeHashes: [],
+          codeExpiresAtMs: null,
           codeUsed: true,
           codeInvalidated: false,
           status: 'active',
-          sessionExpiresAt: isoOffsetDays(30),
-          keyIssuedAt: isoOffsetDays(-6),
-          keyExpiresAt: isoOffsetDays(1),
+          sessionExpiresAtMs: simBaseMs + 30 * DAY,
           currentGen: 1,
           pendingGen: null,
-          toolRotations: {}, // per-tool state machine!
+          rotationExpectedRevision: null,
+          generations: [
+            {
+              gen: 1,
+              keyHash: dev1Gen1KeyHash,
+              tokenMasked: 'tmk_gen1_****88a1',
+              issuedAtMs: simBaseMs - 6 * DAY - 2 * HOUR,
+              expiresAtMs: simBaseMs + 22 * HOUR, // Within 24h renewal window (<86400s), still valid!
+              status: 'active',
+            },
+          ],
+          toolRotations: {},
         },
         {
           id: 'dev-0002',
           name: 'Mac mini（仅授权 Claude）',
+          revision: 1,
           authorizedAccounts: ['acct-b'],
-          activationCode: 'ACT-7315',
-          codeExpiresAt: isoOffsetDays(0.04),
+          activationCode: dev2SeedCode, // Shown in runtime memory only before reload; NEVER persisted!
+          activationCodeHash: dev2CodeHash, // SHA-256 persisted on simulated Server!
+          usedCodeHashes: [],
+          invalidatedCodeHashes: [],
+          codeExpiresAtMs: simBaseMs + HOUR,
           codeUsed: false,
           codeInvalidated: false,
           status: 'pending',
-          sessionExpiresAt: '',
-          keyIssuedAt: '',
-          keyExpiresAt: '',
+          sessionExpiresAtMs: null,
           currentGen: 0,
           pendingGen: null,
+          rotationExpectedRevision: null,
+          generations: [],
           toolRotations: {},
         },
       ],
@@ -401,7 +530,7 @@
         lastSync: '',
       },
 
-      // Gateway Audits (i12: ZERO raw secret/email values stored!)
+      // Gateway Audits (ZERO raw secret/email values stored!)
       gatewayAudits: [
         {
           reqId: 'REQ-1041',
@@ -409,6 +538,7 @@
           deviceId: 'dev-0001',
           tool: 'codex',
           accountId: 'acct-a',
+          keyGen: 1,
           disposition: 'blocked',
           rule: 'secret.api_key',
           riskCategory: '认证秘密',
@@ -422,6 +552,7 @@
           deviceId: 'dev-0001',
           tool: 'claude',
           accountId: 'acct-b',
+          keyGen: 1,
           disposition: 'redacted',
           rule: 'identity.email',
           riskCategory: '个人身份',
@@ -433,7 +564,6 @@
 
       sessions: generateSessions(),
 
-      // Skills (i25-i28: real content hashes, per-tool intent/write/scan separation)
       skills: [
         {
           id: 'skill-verify-gate',
@@ -445,8 +575,8 @@
           localRev: 1,
           localContent: vGateLocal,
           remoteContent: vGateRemote,
-          localHash: simpleHash(vGateLocal),
-          remoteHash: simpleHash(vGateRemote),
+          localHash: shortHash(vGateLocal),
+          remoteHash: shortHash(vGateRemote),
           comparedHashes: null,
           nameConflict: false,
           toolsState: {
@@ -465,8 +595,8 @@
           localRev: 1,
           localContent: cfgLocal,
           remoteContent: cfgRemote,
-          localHash: simpleHash(cfgLocal),
-          remoteHash: simpleHash(cfgRemote),
+          localHash: shortHash(cfgLocal),
+          remoteHash: shortHash(cfgRemote),
           comparedHashes: null,
           nameConflict: true,
           toolsState: {

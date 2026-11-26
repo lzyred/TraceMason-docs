@@ -1,4 +1,4 @@
-/* TraceMason 0.0.1 — Server Console Views (Full i18n, Separated Metrics, Account Enable Toggle, Deep-Link Filters) */
+/* TraceMason 0.0.1 — Server Console Views (Digest-Only Activation Persistence, Honest Local-Error Display, Generation Status) */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -8,8 +8,20 @@
     providers: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>',
     gateway: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
     clients: '<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
-    settings: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
+    settings: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
   };
+
+  function formatLastTestSummary(tr, sep, a, isHistorical) {
+    if (!a.lastTest) return tr('', '尚未测试', 'Untested');
+    const t = a.lastTest;
+    if (t.http === null || t.http === undefined) {
+      return `<span style="color:var(--red)">${tr('', '本地校验失败（未发往上游 · HTTP — · — ms）', 'Local validation error (not sent · HTTP — · — ms)')}</span>`;
+    }
+    if (isHistorical) {
+      return `<span style="color:var(--amber)">${tr('', '历史测试（配置已变更）', 'Historical test (config changed)')} · HTTP ${t.http} (${esc(t.model)})</span>`;
+    }
+    return `${tr('', '最近测试', 'Last test')}${sep}HTTP ${t.http} · ${t.ms}ms · ${esc(t.model)}`;
+  }
 
   function renderProviders(state) {
     const tr = global.TM.tr;
@@ -38,9 +50,7 @@
               </div>
               <div class="row-sub">
                 <code>${esc(a.baseUrl)}</code> · ${tr('', '引用设备', 'Devices')}${sep}${refCount} ·
-                ${a.lastTest ? (isHistorical
-                  ? `<span style="color:var(--amber)">${tr('', '历史测试（配置已变更）', 'Historical test (config changed)')} · HTTP ${a.lastTest.http} (${esc(a.lastTest.model)})</span>`
-                  : `${tr('', '最近测试', 'Last test')}${sep}HTTP ${a.lastTest.http} · ${a.lastTest.ms}ms · ${esc(a.lastTest.model)}`) : tr('', '尚未测试', 'Untested')}
+                ${formatLastTestSummary(tr, sep, a, isHistorical)}
               </div>
             </div>
             <div class="row">
@@ -59,7 +69,6 @@
     const sep = global.TMI18n.sep(state.lang);
     const m = state.metrics;
     const blockedEntries = state.gatewayAudits.filter((a) => a.disposition === 'blocked');
-    // i13: Empty blocked set MUST display "暂无拦截样本", NEVER "已核验"!
     const blockVerifyLabel = blockedEntries.length === 0
       ? tr('', '暂无拦截样本', 'No block samples')
       : (blockedEntries.every((a) => a.upstreamCalls === 0) ? tr('', '已核验零外发', '0 upstream calls verified') : tr('', '存在异常', 'Mismatch'));
@@ -127,6 +136,7 @@
             <div class="row-body">
               <div class="row-title">
                 <code>${esc(g.reqId)}</code>
+                ${g.keyGen !== undefined ? `<span class="pill purple">Gen-${esc(g.keyGen)}</span>` : ''}
                 <span class="pill ${g.disposition === 'blocked' ? 'danger' : g.disposition === 'redacted' ? 'warn' : 'ok'}">${tr(g.disposition, g.disposition, g.disposition)}</span>
                 <span>${esc(g.riskCategory)}</span>
                 <span class="pill"><code>${esc(g.rule)}</code></span>
@@ -145,12 +155,13 @@
   function renderClients(state) {
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
+    const now = global.TM.getSimNowMs();
 
     return `
       <div class="heading">
         <div>
           <h1>${tr('navClients')}</h1>
-          <p>${tr('', '服务端分配唯一设备 ID、精确管理授权账号（允许零授权）、签发/重发激活码与撤销设备', 'Assign unique device IDs, configure authorized accounts, issue/reissue activation codes, and revoke')}</p>
+          <p>${tr('', '服务端仅持久化激活码 SHA-256 摘要、有效期与核销状态；设备会话与 7 天网关 Key 独立校验', 'Server persists only activation code SHA-256 digest, expiry & redemption status; separate session vs 7-day key expiry')}</p>
         </div>
         <button type="button" class="btn btn-primary" data-act="open-create-client">＋ ${tr('', '创建设备并签发激活码', 'Create Device')}</button>
       </div>
@@ -158,16 +169,35 @@
       <div class="panel">
         ${state.clients.map((c) => {
           const pendingToolList = Object.entries(c.toolRotations || {}).filter(([, v]) => !(v.cliVerified && v.auditConfirmed)).map(([k, v]) => `${k}(${v.stage})`);
+          const codeExpired = c.codeExpiresAtMs && now >= c.codeExpiresAtMs;
+          const activeKey = global.TM.findActiveGeneration(c);
+          const sessionExpired = c.status === 'active' && (!c.sessionExpiresAtMs || now >= c.sessionExpiresAtMs);
+          const keyExpired = activeKey && now >= activeKey.expiresAtMs;
+
+          let codeBadge = '';
+          if (c.status === 'revoked' || c.codeInvalidated) {
+            codeBadge = `<span class="pill danger">${tr('', '激活码已作废', 'Code Invalidated')}</span>`;
+          } else if (c.codeUsed) {
+            codeBadge = `<span class="pill ok">${tr('', '激活码已核销', 'Code Redeemed')}</span>`;
+          } else if (c.activationCode) {
+            codeBadge = `<span class="pill ${codeExpired ? 'danger' : 'purple'}">${tr('', '一次性激活码（仅当次显示）', 'One-Time Code (shown once)')}${sep}<code>${esc(c.activationCode)}</code>${codeExpired ? ` (${tr('', '已到期', 'Expired')})` : ''}</span>
+              <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(c.activationCode)}">${tr('copy')}</button>`;
+          } else if (c.activationCodeHash) {
+            codeBadge = `<span class="pill ${codeExpired ? 'danger' : 'warn'}">${tr('', '摘要已保存', 'Digest Saved')}${sep}<code>${esc(c.activationCodeHash.slice(0, 12))}…</code> · ${codeExpired ? tr('', '已到期', 'Expired') : tr('', '待核销（原码刷新后有效）', 'Pending')}</span>`;
+          }
+
           return `<div class="list-row">
             <div class="row-body">
               <div class="row-title">
-                ${esc(c.name)} <code>${esc(c.id)}</code>
+                ${esc(c.name)} <code>${esc(c.id)}</code> <span class="pill">rev ${c.revision || 1}</span>
                 <span class="pill ${c.status === 'active' ? 'ok' : c.status === 'revoked' ? 'danger' : 'warn'}">${tr(c.status, c.status, c.status)}</span>
-                <span class="pill">${tr('', '激活码', 'Code')}${sep}<code>${esc(c.activationCode)}</code> (${c.codeInvalidated ? tr('', '已作废', 'Invalidated') : c.codeUsed ? tr('', '已使用', 'Used') : tr('', '待激活', 'Unused')})</span>
+                ${codeBadge}
               </div>
               <div class="row-sub">
                 ${tr('', '授权账号', 'Accounts')}${sep}${c.authorizedAccounts.length ? c.authorizedAccounts.map((id) => `<code>${esc(id)}</code>`).join(', ') : tr('', '无授权（0 个账号）', 'None (0 accounts)')} ·
                 Gen-${c.currentGen}${c.pendingGen ? ` → Gen-${c.pendingGen}` : ''}
+                ${c.codeExpiresAtMs && !c.codeUsed && !c.codeInvalidated ? ` · ${tr('', '码到期', 'Code exp')}${sep}<code>${esc(global.TMFormatTime(c.codeExpiresAtMs))}</code>` : ''}
+                ${c.status === 'active' ? ` · ${tr('', '会话', 'Session')}${sep}<span style="color:${sessionExpired ? 'var(--red)' : 'var(--green)'}">${sessionExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')}</span> · Key${sep}<span style="color:${keyExpired ? 'var(--red)' : 'var(--green)'}">${activeKey ? (keyExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')) : '—'}</span>` : ''}
                 ${pendingToolList.length ? ` · <span style="color:var(--amber)">${tr('', '轮换待办', 'Rotation pending')}${sep}${esc(pendingToolList.join(', '))}</span>` : ''}
               </div>
             </div>

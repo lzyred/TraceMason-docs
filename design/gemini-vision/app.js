@@ -1,4 +1,4 @@
-/* TraceMason 0.0.1 — Accessible Controller, Scroll Preservation, Partial Drawer Patching & Clipboard Fallback */
+/* TraceMason 0.0.1 — Accessible Controller, Unified Clock Review Bar, Partial Drawer Patching & Conflict Resolution */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -7,7 +7,6 @@
   let lastFocusedEl = null;
   let drawerMountedKey = null;
 
-  // Preserve & Restore Scroll Positions across re-renders (Fixes Bug #8 / i31!)
   function saveScrollPositions() {
     const map = {};
     document.querySelectorAll('[data-scroll-key]').forEach((el) => {
@@ -38,7 +37,7 @@
     if (sDot) sDot.style.display = state.serverNoticeDot ? 'inline-block' : 'none';
   }
 
-  // Review Bar: Holds ALL simulation controls + 2 product-decision TBD items (Cleanly isolated from product UI!)
+  // Review Bar: Holds ALL simulation controls (Clock, Expiry, Faults, Concurrency) + 2 product-decision TBD items!
   function renderReviewBar(state) {
     const bar = document.getElementById('review-bar');
     if (!bar) return;
@@ -46,8 +45,22 @@
     const sc = state.scenarios;
     const tool = state.tools[state.selectedTool];
     const preset = !tool.cliInstalled ? 'uninstalled' : tool.configReadState;
+    const nowStr = global.TMFormatTime(global.TM.getSimNowMs());
 
     bar.innerHTML = `
+      <div class="review-row">
+        <span class="review-tag">模拟服务端时钟</span>
+        <code>${esc(nowStr)}</code>
+        <button type="button" class="btn btn-sm" data-act="clock-reset">重置时钟</button>
+        <button type="button" class="btn btn-sm" data-act="clock-1h">+1h</button>
+        <button type="button" class="btn btn-sm" data-act="clock-1d">+1d</button>
+        <button type="button" class="btn btn-sm" data-act="clock-code-boundary">跳至激活码刚好到期</button>
+        <span class="review-sep"></span>
+        <button type="button" class="btn btn-sm" data-act="sim-session-expired">仅会话到期</button>
+        <button type="button" class="btn btn-sm" data-act="sim-key-expired">仅 Key 到期</button>
+        <button type="button" class="btn btn-sm" data-act="sim-retired-key">写入未到期已退役旧 Key</button>
+        <button type="button" class="btn btn-sm" data-act="sim-other-dev-backup">另一设备抢先提交会话备份</button>
+      </div>
       <div class="review-row">
         <span class="review-tag">评审模拟栏</span>
         <label>工具起点(${esc(tool.name)}):
@@ -89,7 +102,6 @@
       <div class="review-row">
         <label><input id="rb-2nd-fail" type="checkbox" ${sc.secondFileWriteFail?'checked':''}/> 第2文件写入失败</label>
         <label><input id="rb-cli-fail" type="checkbox" ${sc.cliLaunchFail?'checked':''}/> CLI 启动失败</label>
-        <label><input id="rb-code-exp" type="checkbox" ${sc.codeExpired?'checked':''}/> 激活码过期</label>
         <label><input id="rb-sess-fail" type="checkbox" ${sc.sessionFetchFail?'checked':''}/> 会话下载失败</label>
         <label><input id="rb-sk-unw" type="checkbox" ${sc.skillDirUnwritable?'checked':''}/> 技能目录不可写</label>
         <label><input id="rb-sk-lmod" type="checkbox" ${sc.skillLocalModAfterCompare?'checked':''}/> 比较后改本地</label>
@@ -99,11 +111,11 @@
         <button type="button" class="btn btn-sm" data-act="seed-skills">注入100技能</button>
         <button type="button" class="btn btn-sm" data-surface="${state.surface === 'split' ? 'client' : 'split'}">${state.surface === 'split' ? '退出并排' : '并排核对'}</button>
       </div>
-      <div class="review-tbd">待产品定案（评审项）：① 零个受管 CLI 时七天轮换如何确认；② 模型测试回复正文是否允许持久保存（当前仅当次结果窗查看，不写入 localStorage）。</div>
+      <div class="review-tbd">待产品定案（评审项）：① 零个受管 CLI 时七天轮换如何确认（原型显式拒绝自动退役旧代）；② 模型测试回复正文是否允许持久保存（当前仅当次结果窗查看，不写入 localStorage）。</div>
     `;
   }
 
-  // Targeted In-Place Drawer Patching (i31: Async catalog arrival NEVER resets user prompt/model input or focus!)
+  // Repair #5: Distinct Catalog Status vs Model Generation Result; Pre-Send Local Error Shows Empty HTTP/Latency & 0 Upstream Calls!
   function patchAccountTestDrawer(state) {
     const d = state.drawer;
     if (!d || d.type !== 'server-account-test') return;
@@ -118,23 +130,58 @@
     if (catReg) {
       if (d.catalogLoading) {
         catReg.innerHTML = `<div style="font-size:12px;color:var(--text-3)">${tr('', '正在拉取上游目录...', 'Fetching upstream catalog...')}</div>`;
-      } else if (d.catalogError) {
-        catReg.innerHTML = `<div class="callout warn" style="margin:0">${esc(d.catalogError)}</div>`;
       } else {
-        catReg.innerHTML = `<div class="row" style="gap:6px">${d.catalog.map((m) => `<button type="button" class="btn btn-sm ${m === d.modelInput ? 'btn-primary' : ''}" data-act="pick-test-model" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+        const statusTone = d.catalogStatus === 'ok' ? 'ok' : d.catalogStatus === 'empty' ? 'warn' : 'danger';
+        const statusBadge = d.catalogStatus === 'ok'
+          ? tr('', '1. 目录拉取：成功', '1. Catalog: OK')
+          : d.catalogStatus === 'empty'
+            ? tr('', '1. 目录拉取：空目录', '1. Catalog: Empty')
+            : d.catalogStatus === 'local_error'
+              ? tr('', '1. 目录拉取：本地错误（未发送）', '1. Catalog: Local Error (Not Sent)')
+              : tr('', '1. 目录拉取：上游失败', '1. Catalog: Upstream Error');
+        const httpStr = d.catalogHttp !== null && d.catalogHttp !== undefined ? `HTTP ${d.catalogHttp}` : 'HTTP —';
+        const msStr = d.catalogMs !== null && d.catalogMs !== undefined ? `${d.catalogMs} ms` : '— ms';
+        catReg.innerHTML = `
+          <div class="callout ${statusTone === 'ok' ? 'ok' : statusTone === 'warn' ? 'warn' : 'danger'}" style="margin-bottom:8px">
+            <div class="row-between" style="margin-bottom:4px">
+              <div class="row">
+                <span class="pill ${statusTone}">${esc(statusBadge)}</span>
+                <span class="pill num">${esc(httpStr)}</span>
+                <span class="pill num">${esc(msStr)}</span>
+                <span class="pill num">${tr('', '上游调用', 'Upstream')}: ${d.catalogUpstreamCalls ?? 0}</span>
+              </div>
+            </div>
+            <div style="font-size:12px">${esc(d.catalogMessage)}</div>
+          </div>
+          ${d.catalog.length
+            ? `<div class="row" style="gap:6px">${d.catalog.map((m) => `<button type="button" class="btn btn-sm ${m === d.modelInput ? 'btn-primary' : ''}" data-act="pick-test-model" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`
+            : `<div style="font-size:12px;color:var(--text-3)">${tr('', '目录列表为空（未虚构默认模型项）；请直接在下方输入框填写模型 ID。', 'Catalog list is empty (default model not fabricated); enter model ID below.')}</div>`}`;
       }
     }
     if (resReg) {
-      resReg.innerHTML = d.result ? `
-        <div class="panel panel-pad" style="margin-top:12px;border-color:${d.result.ok ? 'var(--green)' : 'var(--red)'}">
-          <div class="row-between" style="margin-bottom:8px">
-            <div class="row"><span class="pill ${d.result.ok ? 'ok' : 'danger'}">HTTP ${d.result.http}</span><strong>${esc(d.result.accountName)} · ${esc(d.result.model)}</strong></div>
-            <span class="num" style="font-size:12px;color:var(--text-3)">${d.result.ms} ms · <code>${esc(d.result.reqId)}</code></span>
-          </div>
-          <div style="font-size:12px;color:var(--text-3);margin-bottom:6px">${tr('', '实际路径', 'Path')}: <code>${esc(d.result.reqPath)}</code></div>
-          <div class="code-box" style="margin-bottom:8px">${esc(d.result.reqPayload)}</div>
-          <div style="font-size:13px;line-height:1.6"><strong>${tr('', '当次结果（不落盘）', 'Reply (transient)')}: </strong>${esc(d.result.text)}</div>
-        </div>` : '';
+      if (!d.result) {
+        resReg.innerHTML = '';
+      } else {
+        const r = d.result;
+        const httpText = r.http !== null && r.http !== undefined ? `HTTP ${r.http}` : tr('', 'HTTP —（未发送）', 'HTTP — (Not Sent)');
+        const msText = r.ms !== null && r.ms !== undefined ? `${r.ms} ms` : '— ms';
+        resReg.innerHTML = `
+          <div class="panel panel-pad" style="margin-top:12px;border-color:${r.ok ? 'var(--green)' : 'var(--red)'}">
+            <div class="row-between" style="margin-bottom:8px">
+              <div class="row">
+                <span class="pill ${r.ok ? 'ok' : 'danger'}">${r.localError ? tr('', '2. 生成测试：本地错误', '2. Generate: Local Error') : tr('', `2. 生成测试：${httpText}`, `2. Generate: ${httpText}`)}</span>
+                <strong>${esc(r.accountName)}${r.model ? ` · ${esc(r.model)}` : ''}</strong>
+              </div>
+              <div class="row">
+                <span class="pill num">${tr('', '上游发送', 'Upstream Sends')}: ${r.upstreamCalls ?? 0}</span>
+                <span class="num" style="font-size:12px;color:var(--text-3)">${esc(msText)}${r.reqId ? ` · <code>${esc(r.reqId)}</code>` : ''}</span>
+              </div>
+            </div>
+            ${r.reqPath ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:6px">${tr('', '实际路径', 'Path')}: <code>${esc(r.reqPath)}</code></div>` : ''}
+            ${r.reqPayload ? `<div class="code-box" style="margin-bottom:8px">${esc(r.reqPayload)}</div>` : ''}
+            <div style="font-size:13px;line-height:1.6"><strong>${tr('', '当次结果（不落盘）', 'Result (transient)')}: </strong>${esc(r.text)}</div>
+          </div>`;
+      }
     }
   }
 
@@ -156,7 +203,6 @@
     }
 
     const mountKey = `${d.type}:${d.accountId || d.toolId || d.skillId || d.sessId || d.devId || 'new'}:${d.routeId || d.direction || ''}`;
-    // If same Account Test drawer is already mounted, ONLY patch dynamic regions so input draft & focus survive!
     if (d.type === 'server-account-test' && drawerMountedKey === mountKey) {
       patchAccountTestDrawer(state);
       return;
@@ -184,7 +230,8 @@
     else if (d.type === 'file-preview') {
       const tool = state.tools[d.toolId];
       const route = tool.routes.find((r) => r.id === d.routeId);
-      const afterFiles = global.TM.buildToolFiles(tool, route);
+      const previewRoute = global.TM.resolveRouteForPreview(route);
+      const afterFiles = global.TM.buildToolFiles(tool, previewRoute);
       const diffs = global.TM.buildUnifiedDiff(tool.diskFiles || [], afterFiles);
       head = `${esc(tool.name)} · ${esc(route.name)}`;
       body = diffs.map((df) => `
@@ -234,12 +281,12 @@
 
     else if (d.type === 'privacy-test') {
       const tool = state.tools[d.toolId];
-      const r = tool.routes.find((x) => x.id === tool.activeRouteId);
-      const acct = state.serverAccounts.find((a) => a.id === r?.accountId);
+      const live = tool.liveConfig;
+      const acct = state.serverAccounts.find((a) => a.id === live?.accountId);
       head = `${tr('privacyTest')} · ${esc(tool.name)}`;
       body = `
         <p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '选择虚构输入样本发送至托管网关，实际处置结果严格由服务端目标账号策略计算：', 'Send fictional payload through the gateway; disposition is computed from target account policy:')}</p>
-        ${acct ? `<div class="callout">${tr('', '目标账号', 'Target')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
+        ${acct ? `<div class="callout">${tr('', '磁盘生效目标账号', 'Live Target Account')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
         <div class="grid" style="gap:10px">
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 1：普通无敏感文本', 'Sample 1: Normal Text')}</strong><div class="row-sub">${tr('', '不含邮箱或密钥', 'No sensitive tokens')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="normal">${tr('', '发送样本', 'Send')}</button></div></div>
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 2：含虚构邮箱输入', 'Sample 2: Fictional Email')}</strong><div class="row-sub">${tr('', '触发账号身份策略', 'Evaluated against identity policy')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="email">${tr('', '发送样本', 'Send')}</button></div></div>
@@ -255,7 +302,7 @@
         <div class="field"><label for="sa-name">${tr('', '账号名称', 'Account Name')}</label><input id="sa-name" data-autofocus class="input" value="${esc(a ? a.name : '')}" placeholder="${tr('', '例如：OpenAI 备用账号', 'e.g. OpenAI Backup')}" /></div>
         <div class="field"><label for="sa-proto">${tr('', '协议', 'Protocol')}</label><select id="sa-proto" class="select"><option value="responses" ${a?.protocol==='responses'?'selected':''}>OpenAI Responses</option><option value="messages" ${a?.protocol==='messages'?'selected':''}>Anthropic Messages</option><option value="gemini" ${a?.protocol==='gemini'?'selected':''}>Google Gemini</option></select></div>
         <div class="field"><label for="sa-url">${tr('', '上游根地址', 'Base URL')}</label><input id="sa-url" class="input" value="${esc(a ? a.baseUrl : 'https://api.openai.com/v1')}" /></div>
-        <div class="field"><label for="sa-model">${tr('', '默认模型', 'Default Model')}</label><input id="sa-model" class="input" value="${esc(a ? a.defaultModel : 'gpt-5.2-codex')}" /></div>
+        <div class="field"><label for="sa-model">${tr('', '默认模型（仅用于预填，不虚构为上游目录项）', 'Default Model (prefill only)')}</label><input id="sa-model" class="input" value="${esc(a ? a.defaultModel : 'gpt-5.2-codex')}" /></div>
         <div class="field"><label for="sa-key">${tr('', '上游密钥（留空则新账号不具备凭据；修改地址/协议/密钥将使旧测试标为历史）', 'Upstream Secret (empty = unconfigured)')}</label><input id="sa-key" type="password" autocomplete="off" class="input" placeholder="${a && a.hasCredential ? esc(a.apiKeyMasked) : tr('', '留空将显示未配置凭据', 'Leave empty for unconfigured')}" /></div>
         <div class="grid grid-2">
           <div class="field"><label for="sa-sec">${tr('', '秘密策略', 'Secret Policy')}</label><select id="sa-sec" class="select"><option value="block" ${!a||a.secretPolicy==='block'?'selected':''}>block</option><option value="redact" ${a?.secretPolicy==='redact'?'selected':''}>redact</option><option value="allow" ${a?.secretPolicy==='allow'?'selected':''}>allow</option></select></div>
@@ -273,8 +320,8 @@
           <button type="button" class="btn btn-sm" data-act="refresh-catalog" data-id="${a.id}">${tr('', '刷新目录', 'Refresh Catalog')}</button>
         </div>
         <div id="sat-stale-region"></div>
-        <div class="field"><label>${tr('', '上游目录快速选择（点击直接替换下方模型值）', 'Upstream Catalog (click to set model)')}</label><div id="sat-catalog-region"></div></div>
-        <div class="field"><label for="sat-model-input">${tr('', '本次提交模型 ID（唯一模型输入，手输与点选互相替换）', 'Target Model ID (single input)')}</label><input id="sat-model-input" data-autofocus class="input" value="${esc(d.modelInput)}" /></div>
+        <div class="field"><label>${tr('', '上游模型目录（点击可替换下方输入框；空目录不虚构默认项）', 'Upstream Catalog (empty stays empty)')}</label><div id="sat-catalog-region"></div></div>
+        <div class="field"><label for="sat-model-input">${tr('', '本次提交模型 ID（默认模型仅作初始预填，支持手输任意模型）', 'Target Model ID (prefilled from default; manual allowed)')}</label><input id="sat-model-input" data-autofocus class="input" value="${esc(d.modelInput)}" /></div>
         <div class="field"><label for="sat-prompt">${tr('', '测试提示词（支持换行与引号）', 'Test Prompt')}</label><textarea id="sat-prompt" class="input" rows="3">${esc(d.prompt)}</textarea></div>
         <div id="sat-result-region"></div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button><button type="button" class="btn btn-primary" data-act="run-server-account-test" data-id="${a.id}">${tr('', '发送测试', 'Send Test')}</button>`;
@@ -284,7 +331,7 @@
       const dev = d.devId ? state.clients.find((c) => c.id === d.devId) : null;
       head = dev ? `${tr('', '编辑设备授权', 'Edit Device Access')} · ${esc(dev.name)}` : tr('', '创建客户端设备', 'Create Client Device');
       body = `
-        ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID）', 'Device Name (unique ID assigned by Server)')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
+        ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID 并生成高熵一次性激活码）', 'Device Name (unique ID & high-entropy one-time code)')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
         <div class="field"><label>${tr('', '授权账号（可留空为零授权）', 'Authorized Accounts (0 allowed)')}</label>
           ${state.serverAccounts.map((a) => `<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" class="cc-acct" value="${a.id}" ${dev ? (dev.authorizedAccounts.includes(a.id) ? 'checked' : '') : ''} /> ${esc(a.name)}</label>`).join('')}
         </div>`;
@@ -319,16 +366,37 @@
       head = tr('', `确认恢复会话历史备份 (v${d.targetRev})`, `Confirm Session Restore (v${d.targetRev})`);
       body = `
         <div class="panel panel-pad" style="margin-bottom:12px">
-          <div><strong>${tr('', '当前本机状态', 'Current local')}：</strong>v${d.currentLocalRev}（${d.currentMsgCount} ${tr('', '条消息', 'messages')}，已备份至 v${d.currentRemoteRev}）</div>
+          <div><strong>${tr('', '当前本机状态', 'Current local')}：</strong>${d.currentMsgCount} ${tr('', '条消息', 'messages')} · ${tr('', '远端最新', 'Remote latest')} v${d.remoteLatestVersion}（${tr('', '上次所见基准', 'base')} v${d.lastSeenRemoteVersion}）</div>
           <div style="margin-top:6px"><strong>${tr('', '目标恢复版本', 'Target backup')}：</strong>v${d.targetRev}（${d.targetMsgCount} ${tr('', '条消息', 'messages')} · ${esc(d.targetTime)}）</div>
+          <div style="margin-top:6px;font-size:12px;color:var(--text-3)">${tr('', `恢复后仅替换本机内容并记录恢复来源 v${d.targetRev}；服务端历史 v1..v${d.remoteLatestVersion} 完整保留，后续备份将基于 v${d.lastSeenRemoteVersion} 分配新版本 v${d.remoteLatestVersion + 1}。`, `Server history v1..v${d.remoteLatestVersion} remains intact; subsequent backup will allocate v${d.remoteLatestVersion + 1}.`)}</div>
         </div>
         ${d.hasUnsavedLocal || d.unsavedMsgs > 0
-          ? `<div class="callout danger">⚠️ <strong>${tr('', '影响范围警告', 'Overwrite Impact')}：</strong>${tr('', `当前本机存在尚未备份的新改动（将替换 ${d.unsavedMsgs} 条较新消息）。建议选择「保留本地副本并恢复」以免丢失。`, `Local session has unsaved newer messages (${d.unsavedMsgs} will be replaced). Consider keeping a local copy.`)}</div>`
+          ? `<div class="callout danger">⚠️ <strong>${tr('', '影响范围警告', 'Overwrite Impact')}：</strong>${tr('', `当前本机存在尚未备份的新改动或较新消息（将替换 ${d.unsavedMsgs} 条消息）。建议选择「保留本地副本并恢复」。`, `Local session has newer/unsaved messages (${d.unsavedMsgs} will be replaced). Consider keeping a local copy.`)}</div>`
           : `<div class="callout warn">${tr('', '将把本机会话消息替换为所选历史备份版本。', 'This will replace local messages with the selected backup.')}</div>`}`;
       foot = `
         <button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>
         <button type="button" class="btn" data-act="do-restore-sess-overwrite" data-id="${d.sessId}" data-rev="${d.targetRev}">${tr('', `直接覆盖为 v${d.targetRev}`, `Overwrite to v${d.targetRev}`)}</button>
         <button type="button" class="btn btn-primary" data-act="do-restore-sess-keep" data-id="${d.sessId}" data-rev="${d.targetRev}">${tr('', '保留本地副本并恢复', 'Keep Local Copy & Restore')}</button>`;
+    }
+
+    else if (d.type === 'session-conflict-compare') {
+      head = tr('', `会话备份冲突比较 (基准 v${d.expectedBase} vs 远端 v${d.remoteLatestRev})`, `Session Backup Conflict (Base v${d.expectedBase} vs Remote v${d.remoteLatestRev})`);
+      body = `
+        <div class="callout warn">${tr('', `「${d.remoteDevice}」已于 ${d.remoteTime} 提交了远端最新 v${d.remoteLatestRev}。请比较两侧消息后选择处理方式：`, `${d.remoteDevice} committed remote v${d.remoteLatestRev}. Compare both sides before proceeding:`)}</div>
+        <div class="grid grid-2">
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', `本机待提交内容 (${d.localMessages.length} 条)`, `Local (${d.localMessages.length} msgs)`)}</div>
+            <div class="code-box">${d.localMessages.map((m) => `[${esc(m.role)} ${esc(m.id)}] ${esc(m.text)}`).join('\n\n')}</div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', `远端最新 v${d.remoteLatestRev} (${d.remoteMessages.length} 条)`, `Remote v${d.remoteLatestRev} (${d.remoteMessages.length} msgs)`)}</div>
+            <div class="code-box">${d.remoteMessages.map((m) => `[${esc(m.role)} ${esc(m.id)}] ${esc(m.text)}`).join('\n\n')}</div>
+          </div>
+        </div>`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>
+        <button type="button" class="btn" data-act="resolve-sess-conflict" data-id="${d.sessId}" data-choice="adopt-remote">${tr('', `采用远端最新 v${d.remoteLatestRev}`, `Adopt Remote v${d.remoteLatestRev}`)}</button>
+        <button type="button" class="btn btn-primary" data-act="resolve-sess-conflict" data-id="${d.sessId}" data-choice="rebase-local">${tr('', `确认差异并更新基准至 v${d.remoteLatestRev}`, `Rebase to v${d.remoteLatestRev}`)}</button>`;
     }
 
     else if (d.type === 'confirm-skill-sync') {
@@ -349,7 +417,6 @@
 
     if (d.type === 'server-account-test') patchAccountTestDrawer(state);
 
-    // Move keyboard focus into drawer (i32)
     const focusTarget = backdrop.querySelector('[data-autofocus]') || backdrop.querySelector('button');
     if (focusTarget) {
       focusTarget.focus();
@@ -385,7 +452,6 @@
     global.TM.actions.closeDrawer();
   }
 
-  // Real Async Clipboard with Success Feedback & Denied Fallback (i34)
   async function handleCopy(btn, text) {
     const state = global.TM.getState();
     try {
@@ -415,6 +481,14 @@
       case 'reset': actions.reset(); break;
       case 'toggle-offline': actions.toggleOffline(); break;
       case 'seed-skills': actions.seedManySkills(); break;
+      case 'clock-reset': actions.resetSimClock(); break;
+      case 'clock-1h': actions.advanceSimClockMs(3600 * 1000); break;
+      case 'clock-1d': actions.advanceSimClockMs(86400 * 1000); break;
+      case 'clock-code-boundary': actions.jumpClockToActivationBoundary(); break;
+      case 'sim-session-expired': actions.triggerSessionOnlyExpired(); break;
+      case 'sim-key-expired': actions.triggerGatewayKeyOnlyExpired(); break;
+      case 'sim-retired-key': actions.injectRetiredUnexpiredKeyToSelectedTool(); break;
+      case 'sim-other-dev-backup': actions.simulateOtherDeviceSessionBackup(); break;
       case 'client-nav': actions.setClientNav(el.dataset.nav, el.dataset.sub); break;
       case 'server-nav': actions.setServerNav(el.dataset.nav, el.dataset.sub); break;
       case 'select-tool': actions.selectTool(el.dataset.tool); break;
@@ -450,6 +524,8 @@
       case 'launch-session': actions.launchSessionCli(el.dataset.id); break;
       case 'append-msg': actions.appendSessionMessage(el.dataset.id); break;
       case 'backup-session': actions.backupSession(el.dataset.id); break;
+      case 'open-sess-conflict': actions.openSessionConflictCompare(el.dataset.id); break;
+      case 'resolve-sess-conflict': actions.resolveSessionConflict(el.dataset.id, el.dataset.choice); break;
       case 'open-restore-sess': actions.openRestoreSessionDrawer(el.dataset.id, el.dataset.rev); break;
       case 'do-restore-sess-keep': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev, true); break;
       case 'do-restore-sess-overwrite': actions.restoreSessionBackupVersion(el.dataset.id, el.dataset.rev, false); break;
@@ -467,6 +543,7 @@
       case 'toggle-skill-tool': actions.toggleSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'rescan-skill-tool': actions.rescanSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'save-srv-url': actions.updateMiniServerUrl(document.getElementById('mini-srv-url')?.value); break;
+      case 'query-device-identity': actions.queryDeviceIdentity(); break;
       case 'unbind-mini': actions.unbindMiniDevice(); break;
       case 'mini-activate': actions.activateMiniDevice(document.getElementById('mini-act-code')?.value); break;
       case 'mini-pair-backup': actions.completeBackupPairing(document.getElementById('mini-bkp-token')?.value); break;
@@ -493,7 +570,6 @@
       case 'open-server-account-test': actions.openAccountTestDrawer(el.dataset.id); break;
       case 'refresh-catalog': actions.fetchAccountCatalog(el.dataset.id); break;
       case 'pick-test-model': {
-        // i8: Selecting catalog chip directly replaces unified model input!
         if (state.drawer && state.drawer.type === 'server-account-test') {
           state.drawer.modelInput = el.dataset.model;
           const inp = document.getElementById('sat-model-input');
@@ -544,7 +620,6 @@
     else if (id === 'rb-skill-scan') actions.setSkillScanState(e.target.value);
     else if (id === 'rb-2nd-fail') actions.setScenario('secondFileWriteFail', e.target.checked);
     else if (id === 'rb-cli-fail') actions.setScenario('cliLaunchFail', e.target.checked);
-    else if (id === 'rb-code-exp') actions.setScenario('codeExpired', e.target.checked);
     else if (id === 'rb-sess-fail') actions.setScenario('sessionFetchFail', e.target.checked);
     else if (id === 'rb-sk-unw') actions.setScenario('skillDirUnwritable', e.target.checked);
     else if (id === 'rb-sk-lmod') actions.setScenario('skillLocalModAfterCompare', e.target.checked);
@@ -572,7 +647,6 @@
     }
   });
 
-  // Keyboard Focus Trap inside Drawer + Esc to close (i32)
   document.addEventListener('keydown', (e) => {
     const state = global.TM.getState();
     if (!state.drawer) return;

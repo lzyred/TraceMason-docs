@@ -1,26 +1,57 @@
-/* TraceMason 0.0.1 — Deterministic State Engine (All 35 Audit Items Addressed) */
+/* TraceMason 0.0.1 — Deterministic State Engine (Aligned to Service clients.py & backup/routes.py) */
 (function (global) {
-  const STORAGE_KEY = 'tracemason_v001_clean_state_v2';
-  function nowHMS() { return new Date().toTimeString().slice(0, 8); }
-  function nowYMDHM() { return new Date().toISOString().replace('T', ' ').slice(0, 16); }
+  const STORAGE_KEY = 'tracemason_v001_clean_state_v3';
+  const HOUR_MS = 3600 * 1000;
+  const DAY_MS = 86400 * 1000;
 
-  // Strict Field-Level Whitelist Persistence (NEVER persist secrets, pairing tokens, unused activation codes, drawer, or test replies!)
+  // Strict Field-Level Whitelist Persistence (NEVER persist raw secrets, pairing tokens, plaintext activation codes, drawer, or test replies!)
   const PERSIST_KEYS = [
-    'surface', 'dark', 'lang', 'serverOffline', 'clientNav', 'clientSettingsSub',
-    'selectedTool', 'serverNav', 'serverSettingsSub', 'scenarios',
-    'selectedSessionId', 'selectedSkillId', 'skillScanState',
+    'surface', 'dark', 'lang', 'serverOffline', 'simBaseMs', 'simOffsetMs',
+    'clientNav', 'clientSettingsSub', 'selectedTool', 'serverNav', 'serverSettingsSub',
+    'scenarios', 'selectedSessionId', 'selectedSkillId', 'skillScanState',
     'metrics', 'reqSeq', 'deviceSeq', 'serverAccounts', 'tools', 'importCandidates',
     'miniClientId', 'miniServerUrl',
     'gatewayAudits', 'sessions', 'skills', 'debugEnabled', 'debugLogs',
   ];
 
-  function snapshotLiveConfig(route) {
+  function getSimNowMs(st) {
+    const s = st || state;
+    return (s.simBaseMs || Date.now()) + (s.simOffsetMs || 0);
+  }
+  function simHMS(st) {
+    return new Date(getSimNowMs(st)).toISOString().slice(11, 19);
+  }
+  function simYMDHM(st) {
+    return global.TMFormatShortTime(getSimNowMs(st));
+  }
+
+  function snapshotLiveConfig(route, keyMeta) {
     if (!route) return null;
+    const isManaged = route.mode === 'managed';
     return {
-      routeId: route.id, name: route.name, mode: route.mode, authMode: route.authMode || 'api_key',
-      accountId: route.accountId, baseUrl: route.baseUrl, model: route.model,
-      token: route.token, hasCredential: route.hasCredential,
+      routeId: route.id,
+      name: route.name,
+      mode: route.mode,
+      authMode: route.authMode || 'api_key',
+      accountId: isManaged ? route.accountId : undefined,
+      baseUrl: route.baseUrl,
+      model: route.model,
+      token: isManaged && keyMeta ? keyMeta.tokenMasked : route.token,
+      hasCredential: isManaged && keyMeta ? true : route.hasCredential,
+      deviceId: isManaged ? (keyMeta ? keyMeta.deviceId : (route.deviceId || null)) : null,
+      gatewayKeyGen: isManaged ? (keyMeta ? keyMeta.gen : (route.gatewayKeyGen || 0)) : 0,
+      gatewayKeyHash: isManaged ? (keyMeta ? keyMeta.keyHash : (route.gatewayKeyHash || null)) : null,
     };
+  }
+
+  function findActiveGeneration(dev) {
+    if (!dev || !Array.isArray(dev.generations)) return null;
+    return dev.generations.find((g) => g.status === 'active') || null;
+  }
+
+  function findPendingGeneration(dev) {
+    if (!dev || !Array.isArray(dev.generations)) return null;
+    return dev.generations.find((g) => g.status === 'pending' && g.gen === dev.pendingGen) || null;
   }
 
   function loadState() {
@@ -37,27 +68,39 @@
           base.backupPairing.miniPaired = !!saved.backupPairingMeta.miniPaired;
           base.backupPairing.lastSync = saved.backupPairingMeta.lastSync || '';
         }
-        // Field-level hydration for clients (activationCode is NEVER persisted to localStorage!)
+        // Field-level hydration for clients: restores Server digest, expiry & redemption status WITHOUT raw activationCode!
         if (Array.isArray(saved.clientsMeta)) {
-          const baseCodeById = new Map(base.clients.map((c) => [c.id, { code: c.activationCode, exp: c.codeExpiresAt }]));
-          base.clients = saved.clientsMeta.map((cm) => {
-            const orig = baseCodeById.get(cm.id);
-            return {
-              ...cm,
-              activationCode: (!cm.codeUsed && !cm.codeInvalidated && orig) ? orig.code : '',
-              codeExpiresAt: orig ? orig.exp : '',
-            };
-          });
+          base.clients = saved.clientsMeta.map((cm) => ({
+            id: cm.id,
+            name: cm.name,
+            revision: cm.revision || 1,
+            authorizedAccounts: Array.isArray(cm.authorizedAccounts) ? [...cm.authorizedAccounts] : [],
+            activationCode: '', // Plaintext code is NEVER persisted across reload!
+            activationCodeHash: cm.activationCodeHash || null,
+            usedCodeHashes: Array.isArray(cm.usedCodeHashes) ? [...cm.usedCodeHashes] : [],
+            invalidatedCodeHashes: Array.isArray(cm.invalidatedCodeHashes) ? [...cm.invalidatedCodeHashes] : [],
+            codeExpiresAtMs: cm.codeExpiresAtMs ?? null,
+            codeUsed: !!cm.codeUsed,
+            codeInvalidated: !!cm.codeInvalidated,
+            status: cm.status || 'pending',
+            sessionExpiresAtMs: cm.sessionExpiresAtMs ?? null,
+            currentGen: cm.currentGen || 0,
+            pendingGen: cm.pendingGen ?? null,
+            rotationExpectedRevision: cm.rotationExpectedRevision ?? null,
+            generations: Array.isArray(cm.generations) ? cm.generations.map((g) => ({ ...g })) : [],
+            toolRotations: cm.toolRotations ? JSON.parse(JSON.stringify(cm.toolRotations)) : {},
+          }));
         }
       }
     } catch (_) {}
+
     // Ensure initial diskFiles & liveConfig are populated from disk readback for matched tools
     Object.values(base.tools).forEach((tool) => {
       if (tool.configReadState === 'matched' && tool.activeRouteId) {
         const r = tool.routes.find((x) => x.id === tool.activeRouteId);
         if (r) {
-          if (!tool.diskFiles) tool.diskFiles = buildToolFiles(tool, r);
           if (!tool.liveConfig) tool.liveConfig = snapshotLiveConfig(r);
+          if (!tool.diskFiles) tool.diskFiles = buildToolFiles(tool, tool.liveConfig);
         }
       }
     });
@@ -81,7 +124,6 @@
         ];
       }
       if (mode === 'auth_json_key') {
-        // Real Codex config.toml + auth.json (OPENAI_API_KEY) structure!
         const authObj = {
           ...(tool.customPreserveAuthJson || {}),
           OPENAI_API_KEY: route.hasCredential ? route.token : '',
@@ -97,7 +139,6 @@
           },
         ];
       }
-      // inline_bearer (Codex 0.149+ inline experimental_bearer_token in config.toml)
       return [
         {
           path: `${tool.configDir}/config.toml`,
@@ -138,9 +179,16 @@
     if (!tool || tool.configReadState !== 'matched' || !tool.activeRouteId || !tool.liveConfig) return false;
     const draftRoute = tool.routes.find((r) => r.id === tool.activeRouteId);
     if (!draftRoute) return false;
-    const diskText = JSON.stringify((tool.diskFiles || []).map((f) => [f.path, f.content]));
-    const draftText = JSON.stringify(buildToolFiles(tool, draftRoute).map((f) => [f.path, f.content]));
-    return diskText !== draftText;
+    const live = tool.liveConfig;
+    // Compare semantic fields directly (ignoring live rotation token updates if draft is untouched)
+    if (draftRoute.name !== live.name || draftRoute.mode !== live.mode || (draftRoute.authMode || 'api_key') !== (live.authMode || 'api_key')
+      || draftRoute.baseUrl !== live.baseUrl || draftRoute.model !== live.model || draftRoute.accountId !== live.accountId) {
+      return true;
+    }
+    if (draftRoute.mode === 'direct' && (draftRoute.token !== live.token || draftRoute.hasCredential !== live.hasCredential)) {
+      return true;
+    }
+    return false;
   }
 
   function buildUnifiedDiff(beforeFiles, afterFiles) {
@@ -177,7 +225,7 @@
     try {
       const safe = {};
       for (const k of PERSIST_KEYS) safe[k] = state[k];
-      // Field-level sanitization: NEVER write serverToken or activationCode to localStorage!
+      // Field-level sanitization: NEVER write serverToken or raw activationCode or raw gatewayKey to localStorage!
       safe.backupPairingMeta = {
         miniPaired: !!state.backupPairing.miniPaired,
         lastSync: state.backupPairing.lastSync || '',
@@ -185,15 +233,27 @@
       safe.clientsMeta = state.clients.map((c) => ({
         id: c.id,
         name: c.name,
+        revision: c.revision || 1,
         authorizedAccounts: [...c.authorizedAccounts],
+        activationCodeHash: c.activationCodeHash || null,
+        usedCodeHashes: [...(c.usedCodeHashes || [])].slice(-20),
+        invalidatedCodeHashes: [...(c.invalidatedCodeHashes || [])].slice(-20),
+        codeExpiresAtMs: c.codeExpiresAtMs ?? null,
         codeUsed: !!c.codeUsed,
         codeInvalidated: !!c.codeInvalidated,
         status: c.status,
-        sessionExpiresAt: c.sessionExpiresAt,
-        keyIssuedAt: c.keyIssuedAt,
-        keyExpiresAt: c.keyExpiresAt,
-        currentGen: c.currentGen,
-        pendingGen: c.pendingGen,
+        sessionExpiresAtMs: c.sessionExpiresAtMs ?? null,
+        currentGen: c.currentGen || 0,
+        pendingGen: c.pendingGen ?? null,
+        rotationExpectedRevision: c.rotationExpectedRevision ?? null,
+        generations: (c.generations || []).map((g) => ({
+          gen: g.gen,
+          keyHash: g.keyHash,
+          tokenMasked: g.tokenMasked,
+          issuedAtMs: g.issuedAtMs,
+          expiresAtMs: g.expiresAtMs,
+          status: g.status,
+        })),
         toolRotations: c.toolRotations || {},
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
@@ -209,7 +269,6 @@
     drawerPatchListeners.forEach((fn) => fn(state));
   }
 
-  // Safe Text-Node Toast Rendering (i29: ZERO HTML interpolation for user strings!)
   function toast(text) {
     const id = Math.random().toString(36).slice(2);
     toasts.push({ id, text: String(text) });
@@ -218,7 +277,7 @@
       const i = toasts.findIndex((t) => t.id === id);
       if (i >= 0) toasts.splice(i, 1);
       renderToasts();
-    }, 3400);
+    }, 3600);
   }
 
   function renderToasts() {
@@ -228,7 +287,7 @@
     for (const item of toasts) {
       const div = document.createElement('div');
       div.className = 'toast';
-      div.textContent = item.text; // Strictly textContent!
+      div.textContent = item.text;
       wrap.appendChild(div);
     }
   }
@@ -236,18 +295,99 @@
   function tr(key, zh, en) { return global.TMI18n.tr(state.lang, key, zh, en); }
   function nextReqId() { state.reqSeq += 1; return 'REQ-' + state.reqSeq; }
   function logDiag(msg) {
-    state.debugLogs.unshift(`${nowHMS()} ${msg}`);
+    state.debugLogs.unshift(`${simHMS()} ${msg}`);
     if (state.debugLogs.length > 40) state.debugLogs.pop();
   }
 
-  function getManagedToolIds() {
+  // Repair #3: Strictly enumerate managed CLI routes from ON-DISK liveConfig & binding (NEVER unapplied drafts!)
+  function getManagedLiveTargets(devId) {
+    const targetDevId = devId || state.miniClientId;
+    if (!targetDevId) return [];
     return Object.values(state.tools)
-      .filter((t) => {
-        if (!t.cliInstalled || t.configReadState !== 'matched' || !t.activeRouteId) return false;
-        const r = t.routes.find((x) => x.id === t.activeRouteId);
-        return r && r.mode === 'managed';
-      })
-      .map((t) => t.id);
+      .filter((t) => (
+        t.cliInstalled
+        && t.configReadState === 'matched'
+        && t.liveConfig
+        && t.liveConfig.mode === 'managed'
+        && (t.liveConfig.deviceId || state.miniClientId) === targetDevId
+      ))
+      .map((t) => ({
+        toolId: t.id,
+        toolName: t.name,
+        routeId: t.liveConfig.routeId,
+        routeName: t.liveConfig.name,
+        accountId: t.liveConfig.accountId,
+        configRevision: t.configRevision,
+        deviceId: t.liveConfig.deviceId || targetDevId,
+        gatewayKeyGen: t.liveConfig.gatewayKeyGen || 0,
+      }));
+  }
+
+  function getManagedToolIds(devId) {
+    return getManagedLiveTargets(devId).map((x) => x.toolId);
+  }
+
+  // Repair #1: Check device session strictly against unified simulated clock (now >= expires => expired!)
+  function validateDeviceSession(dev) {
+    const now = getSimNowMs();
+    if (state.serverOffline) return { ok: false, code: 'OFFLINE', reason: tr('', 'Server 当前离线，无法校验设备会话', 'Server offline — cannot verify device session') };
+    if (!dev || dev.status === 'pending') return { ok: false, code: '401', reason: tr('', '设备尚未完成激活，请先在下方输入一次性激活码绑定', 'Device not activated — bind using a one-time activation code') };
+    if (dev.status === 'revoked') return { ok: false, code: '403', reason: tr('', '设备已被管理员撤销，设备会话已作废', 'Device revoked by admin; session invalidated') };
+    if (!dev.sessionExpiresAtMs || now >= dev.sessionExpiresAtMs) {
+      return {
+        ok: false,
+        code: '401',
+        reason: tr('', `设备会话已到期（now ≥ ${global.TMFormatTime(dev.sessionExpiresAtMs)}），拒绝身份查询/续领/确认。请管理员重发激活码后重新激活绑定。`, `Device session expired (now >= ${global.TMFormatTime(dev.sessionExpiresAtMs)}). Ask admin to reissue an activation code and re-activate.`),
+      };
+    }
+    return { ok: true, now };
+  }
+
+  function issueGenerationOnServer(dev, isPending) {
+    const now = getSimNowMs();
+    const maxGen = (dev.generations || []).reduce((acc, g) => Math.max(acc, g.gen), dev.currentGen || 0);
+    const nextGen = maxGen + 1;
+    const rawKey = global.TMRandomToken(`tmk_gen${nextGen}_`, 24);
+    const rec = {
+      gen: nextGen,
+      keyHash: global.TMSha256(rawKey),
+      tokenMasked: `tmk_gen${nextGen}_****${rawKey.slice(-4)}`,
+      issuedAtMs: now,
+      expiresAtMs: now + 7 * DAY_MS,
+      status: isPending ? 'pending' : 'active',
+    };
+    if (!Array.isArray(dev.generations)) dev.generations = [];
+    dev.generations.push(rec);
+    return rec;
+  }
+
+  function applyKeyToToolLiveConfig(tool, dev, keyRec) {
+    if (!tool || !tool.liveConfig || tool.liveConfig.mode !== 'managed') return;
+    tool.liveConfig = {
+      ...tool.liveConfig,
+      deviceId: dev.id,
+      gatewayKeyGen: keyRec.gen,
+      gatewayKeyHash: keyRec.keyHash,
+      token: keyRec.tokenMasked,
+      hasCredential: true,
+    };
+    tool.diskFiles = buildToolFiles(tool, tool.liveConfig);
+    tool.configRevision += 1;
+    // Update the underlying managed route template only if it is still managed (NEVER clobber a user's saved direct draft!)
+    const r = tool.routes.find((x) => x.id === tool.liveConfig.routeId);
+    if (r && r.mode === 'managed') {
+      r.deviceId = dev.id;
+      r.gatewayKeyGen = keyRec.gen;
+      r.gatewayKeyHash = keyRec.keyHash;
+      r.token = keyRec.tokenMasked;
+      r.hasCredential = true;
+    }
+    tool.lastWrite = {
+      ok: true,
+      time: simHMS(),
+      files: tool.diskFiles.map((f) => f.path),
+      readbackHash: global.TMHash(tool.diskFiles.map((f) => f.content).join('\n')),
+    };
   }
 
   const actions = {
@@ -282,6 +422,75 @@
       toast(state.serverOffline ? tr('', '已断开 Server 连接（离线模式）', 'Disconnected from Server (Offline)') : tr('', '已恢复 Server 连接', 'Reconnected to Server'));
       emit();
     },
+
+    // --- Repair #1: Unified Simulated Clock & Targeted Expiry Scenarios ---
+    advanceSimClockMs(deltaMs) {
+      state.simOffsetMs = (state.simOffsetMs || 0) + Number(deltaMs || 0);
+      toast(tr('', `模拟服务端时钟已推进至 ${global.TMFormatTime(getSimNowMs())}`, `Simulated clock advanced to ${global.TMFormatTime(getSimNowMs())}`));
+      emit();
+    },
+    resetSimClock() {
+      state.simOffsetMs = 0;
+      toast(tr('', `模拟服务端时钟已归零：${global.TMFormatTime(getSimNowMs())}`, `Simulated clock reset: ${global.TMFormatTime(getSimNowMs())}`));
+      emit();
+    },
+    jumpClockToActivationBoundary() {
+      const pending = state.clients.find((c) => c.activationCodeHash && !c.codeUsed && !c.codeInvalidated && c.codeExpiresAtMs);
+      if (!pending) {
+        toast(tr('', '当前没有待核销的激活码，请先在服务端创建设备或重发码', 'No pending activation code — create device or reissue first'));
+        return;
+      }
+      state.simOffsetMs = pending.codeExpiresAtMs - state.simBaseMs; // Exact boundary: now === expires!
+      toast(tr('', `已将模拟时钟设至 ${pending.id} 激活码刚好到期边界 (now === expires)`, `Clock set to exact expiry boundary for ${pending.id} (now === expires)`));
+      emit();
+    },
+    triggerSessionOnlyExpired() {
+      const dev = state.clients.find((c) => c.id === state.miniClientId);
+      if (!dev || dev.status !== 'active') { toast(tr('', '当前无已激活绑定设备', 'No active bound device')); return; }
+      const now = getSimNowMs();
+      dev.sessionExpiresAtMs = now; // Exact boundary now >= sessionExpiresAtMs!
+      const activeKey = findActiveGeneration(dev);
+      if (activeKey && activeKey.expiresAtMs <= now) activeKey.expiresAtMs = now + 3 * DAY_MS; // Ensure gateway key stays valid!
+      toast(tr('', `已构造「仅设备会话到期」：会话 now ≥ 到期，7 天网关 Key 仍有效`, `Simulated session-only expiry (gateway key remains valid)`));
+      emit();
+    },
+    triggerGatewayKeyOnlyExpired() {
+      const dev = state.clients.find((c) => c.id === state.miniClientId);
+      if (!dev || dev.status !== 'active') { toast(tr('', '当前无已激活绑定设备', 'No active bound device')); return; }
+      const now = getSimNowMs();
+      if (!dev.sessionExpiresAtMs || dev.sessionExpiresAtMs <= now) dev.sessionExpiresAtMs = now + 20 * DAY_MS; // Keep session valid!
+      const activeKey = findActiveGeneration(dev);
+      if (activeKey) activeKey.expiresAtMs = now; // Exact boundary now >= expires!
+      toast(tr('', `已构造「仅 7 天网关 Key 到期」：Gen-${dev.currentGen} now ≥ 到期，设备会话仍有效`, `Simulated gateway-key-only expiry (device session remains valid)`));
+      emit();
+    },
+    injectRetiredUnexpiredKeyToSelectedTool() {
+      const dev = state.clients.find((c) => c.id === state.miniClientId);
+      const t = state.tools[state.selectedTool];
+      if (!dev || dev.status !== 'active') { toast(tr('', '当前无已激活绑定设备', 'No active bound device')); return; }
+      if (!t || t.configReadState !== 'matched' || !t.liveConfig || t.liveConfig.mode !== 'managed') {
+        toast(tr('', `请先将 ${t ? t.name : '当前工具'} 切换至「托管线路」再测试已退役旧 Key`, `Switch ${t ? t.name : 'tool'} to a managed route first`));
+        return;
+      }
+      const now = getSimNowMs();
+      let retired = (dev.generations || []).find((g) => g.status === 'retired' && g.expiresAtMs > now);
+      if (!retired) {
+        const rawOld = global.TMRandomToken('tmk_gen0_retired_', 20);
+        retired = {
+          gen: 0,
+          keyHash: global.TMSha256(rawOld),
+          tokenMasked: `tmk_gen0_****${rawOld.slice(-4)}`,
+          issuedAtMs: now - 2 * DAY_MS,
+          expiresAtMs: now + 5 * DAY_MS, // NOT expired yet, but RETIRED!
+          status: 'retired',
+        };
+        dev.generations.unshift(retired);
+      }
+      applyKeyToToolLiveConfig(t, dev, retired);
+      toast(tr('', `已将未到期但已退役的旧代 Key (Gen-${retired.gen}) 写入 ${t.name} 磁盘，可立即点击「验证 CLI」复验`, `Wrote unexpired retired Gen-${retired.gen} key to ${t.name}; click Verify CLI`));
+      emit();
+    },
+
     setScenario(key, val) {
       state.scenarios[key] = val;
       if (key === 'skillLocalModAfterCompare' && val) {
@@ -320,7 +529,7 @@
       emit();
     },
 
-    // --- 1. Tools: Honest States, Install, Import, CRUD, Write+Rollback (i1-i5) ---
+    // --- 1. Tools: Honest States, Install, Import, CRUD, Write+Rollback ---
     setToolStateScenario(toolId, preset) {
       const t = state.tools[toolId];
       if (preset === 'uninstalled') {
@@ -334,15 +543,15 @@
         t.cliInstalled = true; t.configReadState = 'matched';
         if (!t.activeRouteId && t.routes.length) t.activeRouteId = t.routes[0].id;
         const r = t.routes.find((x) => x.id === t.activeRouteId);
-        t.diskFiles = r ? buildToolFiles(t, r) : [];
         t.liveConfig = r ? snapshotLiveConfig(r) : null;
+        t.diskFiles = t.liveConfig ? buildToolFiles(t, t.liveConfig) : [];
       }
       emit();
     },
     installAndRedetect(toolId) {
       const t = state.tools[toolId];
       if (state.scenarios.installFail) {
-        t.lastInstallError = tr('', `安装命令退出码 1（检测目录 ${t.binaryPath} 未发现可执行文件），请检查网络或 PATH 后重试`, `Install exited with code 1 (binary not found at ${t.binaryPath}). Retry after checking PATH.`);
+        t.lastInstallError = tr('', `安装命令退出码 1（检测目录 ${t.binaryPath} 未发现可执行文件），请检查网络或 PATH 后重试`, `Install exited with code 1 (binary not found at ${t.binaryPath}).`);
         toast(tr('', `${t.name} 安装失败，可查看原因并重试`, `${t.name} install failed`));
         emit();
         return;
@@ -406,7 +615,7 @@
           baseUrl,
           model,
           token: tokenInput ? tokenInput.slice(0, 6) + '****' + tokenInput.slice(-3) : '',
-          hasCredential: draft.authMode === 'official_oauth' ? true : tokenInput.length > 0,
+          hasCredential: draft.authMode === 'official_oauth' ? true : (draft.mode === 'managed' ? true : tokenInput.length > 0),
         });
         toast(tr('', `已新增线路草稿「${name}」`, `Route draft "${name}" created`));
       }
@@ -426,6 +635,9 @@
       r.model = t.liveConfig.model;
       r.token = t.liveConfig.token;
       r.hasCredential = t.liveConfig.hasCredential;
+      r.deviceId = t.liveConfig.deviceId;
+      r.gatewayKeyGen = t.liveConfig.gatewayKeyGen;
+      r.gatewayKeyHash = t.liveConfig.gatewayKeyHash;
       toast(tr('', `已放弃 ${t.name} 未应用的草稿改动`, `Discarded unapplied draft changes for ${t.name}`));
       emit();
     },
@@ -433,27 +645,46 @@
       const t = state.tools[toolId];
       const route = t.routes.find((r) => r.id === routeId);
       if (!route) return;
-      if (!route.hasCredential && route.authMode !== 'official_oauth') {
+      if (route.mode !== 'managed' && !route.hasCredential && route.authMode !== 'official_oauth') {
         toast(tr('', '该线路缺少凭据，请先点击「编辑」补填凭据', 'Missing credential — click Edit to fill it in first'));
         return;
       }
+
+      // Bind managed route strictly to current device's active gateway key generation!
+      let keyMeta = null;
+      if (route.mode === 'managed') {
+        const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) : null;
+        const activeKey = dev && dev.status === 'active' ? findActiveGeneration(dev) : null;
+        if (dev && activeKey) {
+          keyMeta = { deviceId: dev.id, gen: activeKey.gen, keyHash: activeKey.keyHash, tokenMasked: activeKey.tokenMasked };
+          route.deviceId = dev.id;
+          route.gatewayKeyGen = activeKey.gen;
+          route.gatewayKeyHash = activeKey.keyHash;
+          route.token = activeKey.tokenMasked;
+          route.hasCredential = true;
+        } else {
+          keyMeta = { deviceId: state.miniClientId || null, gen: 0, keyHash: null, tokenMasked: '(unbound)' };
+        }
+      }
+
+      const nextLive = snapshotLiveConfig(route, keyMeta);
       const prevSnapshot = {
         id: 'rp-' + Date.now(),
-        time: nowYMDHM(),
+        time: simYMDHM(),
         routeId: t.activeRouteId,
         liveConfig: t.liveConfig ? JSON.parse(JSON.stringify(t.liveConfig)) : null,
         configReadState: t.configReadState,
         files: JSON.parse(JSON.stringify(t.diskFiles || [])),
         label: t.liveConfig ? `${t.liveConfig.name} (${t.liveConfig.model})` : '空配置快照',
       };
-      const targetFiles = buildToolFiles(t, route);
+      const targetFiles = buildToolFiles(t, nextLive);
 
       if (state.scenarios.secondFileWriteFail && targetFiles.length >= 2) {
         t.restorePoints.unshift(prevSnapshot);
         t.lastWrite = {
           ok: false,
-          time: nowHMS(),
-          error: tr('', `写入第 2 个文件 ${targetFiles[1].path} 失败（EACCES），已自动回滚第 1 个文件 ${targetFiles[0].path} 至原快照`, `Write failed on 2nd file ${targetFiles[1].path} (EACCES); rolled back ${targetFiles[0].path} to previous snapshot`),
+          time: simHMS(),
+          error: tr('', `写入第 2 个文件 ${targetFiles[1].path} 失败（EACCES），已自动回滚第 1 个文件 ${targetFiles[0].path} 至原快照`, `Write failed on 2nd file ${targetFiles[1].path} (EACCES); rolled back ${targetFiles[0].path}`),
         };
         state.drawer = null;
         logDiag(`[ERROR] tool=${toolId} op=write_failed file=${targetFiles[1].path} rollback=ok`);
@@ -465,17 +696,17 @@
       t.restorePoints.unshift(prevSnapshot);
       t.diskFiles = targetFiles;
       t.activeRouteId = route.id;
-      t.liveConfig = snapshotLiveConfig(route);
+      t.liveConfig = nextLive;
       t.configReadState = 'matched';
       t.configRevision += 1;
       t.lastWrite = {
         ok: true,
-        time: nowHMS(),
+        time: simHMS(),
         files: targetFiles.map((f) => f.path),
         readbackHash: global.TMHash(targetFiles.map((f) => f.content).join('\n')),
       };
       state.drawer = null;
-      logDiag(`[INFO] tool=${toolId} op=apply_switch rev=${t.configRevision} model=${route.model} readback=${t.lastWrite.readbackHash}`);
+      logDiag(`[INFO] tool=${toolId} op=apply_switch rev=${t.configRevision} model=${nextLive.model} readback=${t.lastWrite.readbackHash}`);
       toast(tr('', `${t.name} 已写入并完成磁盘回读校验 (${t.lastWrite.readbackHash})`, `${t.name} applied & verified readback (${t.lastWrite.readbackHash})`));
       emit();
     },
@@ -488,48 +719,47 @@
       t.liveConfig = rp.liveConfig ? JSON.parse(JSON.stringify(rp.liveConfig)) : null;
       if (t.liveConfig && rp.routeId) {
         const r = t.routes.find((x) => x.id === rp.routeId);
-        if (r) { Object.assign(r, t.liveConfig, { id: r.id }); }
+        if (r) Object.assign(r, t.liveConfig, { id: r.id });
       }
       t.configReadState = rp.configReadState;
       t.configRevision += 1;
-      t.lastWrite = { ok: true, time: nowHMS(), files: rp.files.map((f) => f.path), readbackHash: global.TMHash(rp.files.map((f) => f.content).join('\n')), restoredFrom: rp.time };
+      t.lastWrite = { ok: true, time: simHMS(), files: rp.files.map((f) => f.path), readbackHash: global.TMHash(rp.files.map((f) => f.content).join('\n')), restoredFrom: rp.time };
       logDiag(`[INFO] tool=${toolId} op=restore_snapshot from=${rp.time} rev=${t.configRevision}`);
       toast(tr('', `${t.name} 已恢复至快照（${rp.label}）并回读一致`, `${t.name} restored to snapshot (${rp.label})`));
       emit();
     },
 
-    // --- 2. CLI Verify & Policy-Driven Privacy Evaluation (Uses liveConfig on disk, NEVER unapplied draft!) ---
+    // --- 2. CLI Verify & Gateway Key Auth (Repair #1: Validates EXACT live gateway key, gen, expiry & retired status — INDEPENDENT of device session expiry!) ---
     runCliVerify(toolId, payloadKind) {
       const t = state.tools[toolId];
       if (!t.cliInstalled) { toast(tr('', 'CLI 未安装，无法验证', 'CLI not installed')); return; }
       if (t.configReadState !== 'matched' || !t.liveConfig) { toast(tr('', '当前未匹配生效配置，请先应用线路', 'No active configuration — apply a route first')); return; }
-      const route = { ...t.liveConfig, id: t.liveConfig.routeId };
-      if (!route) return;
+      const live = t.liveConfig;
 
       if (state.scenarios.cliLaunchFail) {
         t.lastVerify = {
-          ok: false, kind: 'cli_launch_failed', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
-          mode: route.mode, reqId: null, disposition: 'error', upstreamDelta: 0,
-          message: tr('', `本机启动 ${t.binaryPath} 失败（进程退出码 127），请检查可执行文件权限或重新安装`, `Failed to launch ${t.binaryPath} (exit 127). Check binary permissions or reinstall.`),
+          ok: false, kind: 'cli_launch_failed', routeId: live.routeId, routeName: live.name, configRevision: t.configRevision,
+          mode: live.mode, reqId: null, disposition: 'error', upstreamDelta: 0, recoveryAction: null,
+          message: tr('', `本机启动 ${t.binaryPath} 失败（进程退出码 127），请检查可执行文件权限或重新安装`, `Failed to launch ${t.binaryPath} (exit 127).`),
         };
         emit();
         return;
       }
 
       const reqId = nextReqId();
-      if (route.mode === 'direct') {
-        state.metrics.clientDirectCalls += 1; // i13: NEVER added to Server Gateway metrics!
+      if (live.mode === 'direct') {
+        state.metrics.clientDirectCalls += 1;
         if (state.scenarios.directUpstreamFail) {
           t.lastVerify = {
-            ok: false, kind: 'upstream_error', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
-            mode: 'direct', reqId, disposition: 'error', upstreamDelta: 1,
-            message: tr('', `直连上游 ${route.baseUrl} 返回 HTTP 502（不经过 TraceMason 网关），请检查直连地址与网络`, `Direct upstream ${route.baseUrl} returned HTTP 502 (bypassed gateway). Check endpoint & network.`),
+            ok: false, kind: 'upstream_error', routeId: live.routeId, routeName: live.name, configRevision: t.configRevision,
+            mode: 'direct', reqId, disposition: 'error', upstreamDelta: 1, recoveryAction: null,
+            message: tr('', `直连上游 ${live.baseUrl} 返回 HTTP 502（不经过 TraceMason 网关）`, `Direct upstream ${live.baseUrl} returned HTTP 502 (bypassed gateway).`),
           };
         } else {
           t.lastVerify = {
-            ok: true, kind: 'ok', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
-            mode: 'direct', reqId, disposition: 'direct', upstreamDelta: 1,
-            message: tr('', `本地直连上游 ${route.baseUrl} 返回 OK（未经过网关，不计入服务端调用）`, `Direct upstream ${route.baseUrl} returned OK (not counted in Server metrics)`),
+            ok: true, kind: 'ok', routeId: live.routeId, routeName: live.name, configRevision: t.configRevision,
+            mode: 'direct', reqId, disposition: 'direct', upstreamDelta: 1, recoveryAction: null,
+            message: tr('', `本地直连上游 ${live.baseUrl} 返回 OK（未经过网关，不计入服务端调用）`, `Direct upstream ${live.baseUrl} returned OK (not counted in Server metrics)`),
           };
         }
         logDiag(`[VERIFY] tool=${toolId} mode=direct ok=${t.lastVerify.ok}`);
@@ -537,26 +767,59 @@
         return;
       }
 
-      // Managed Route — Strict Admission Chain (i18)
-      const failManaged = (code, msgZh, msgEn) => {
+      // Managed Route — Mirrors TraceMason-Service/accounts/clients.py:authorize(token, account)
+      const now = getSimNowMs();
+      const failManaged = (code, recoveryAction, msgZh, msgEn) => {
         t.lastVerify = {
-          ok: false, kind: 'admission_rejected', routeId: route.id, routeName: route.name, configRevision: t.configRevision,
-          mode: 'managed', reqId, disposition: 'blocked', upstreamDelta: 0,
+          ok: false, kind: 'admission_rejected', routeId: live.routeId, routeName: live.name, configRevision: t.configRevision,
+          mode: 'managed', reqId, disposition: 'blocked', upstreamDelta: 0, recoveryAction: recoveryAction || null,
+          keyGen: live.gatewayKeyGen,
           message: `${code} · ${tr('', msgZh, msgEn)}`,
         };
+        logDiag(`[AUTH_DENY] req_id=${reqId} tool=${toolId} code=${code} gen=${live.gatewayKeyGen} upstream_calls=0`);
         emit();
       };
-      if (state.serverOffline) return failManaged('OFFLINE', '无法连接 Server（当前离线），请恢复网络后重试', 'Server offline — reconnect and retry');
-      const dev = state.clients.find((c) => c.id === state.miniClientId);
-      if (!dev || dev.status === 'pending') return failManaged('401', '设备尚未完成激活，请前往「设置 → 设备与服务器」绑定', 'Device not activated — bind in Settings');
-      if (dev.status === 'revoked') return failManaged('403', '当前设备已被管理员撤销，网关已拒绝所有托管请求', 'Device revoked by admin — gateway rejected request');
-      if (dev.currentGen <= 0) return failManaged('401', '当前无有效设备代次凭据，请重新激活', 'No valid device credential generation');
-      if (!dev.authorizedAccounts.includes(route.accountId)) return failManaged('403', `设备未被授权访问账号 ${route.accountId}`, `Device not authorized for account ${route.accountId}`);
-      const acct = state.serverAccounts.find((a) => a.id === route.accountId);
-      if (!acct || !acct.enabled) return failManaged('503', '目标上游账号已在服务端停用，请联系管理员启用', 'Target upstream account is disabled on Server');
-      if (!acct.hasCredential) return failManaged('503', '目标上游账号缺少凭据，无法转发', 'Target upstream account has no credential');
 
-      // i11 & i12: Policy-Driven Privacy Evaluation (NEVER determined by button!) & ZERO raw values in audit/logs!
+      if (state.serverOffline) return failManaged('OFFLINE', null, '无法连接 Server（当前离线），请恢复网络后重试', 'Server offline — reconnect and retry');
+      if (!live.gatewayKeyHash) return failManaged('401', 'open-device-settings', '当前磁盘配置未携带有效网关 Key，请先在「设置 → 设备与服务器」绑定并重新应用托管线路', 'No gateway key in live config — bind device and re-apply route');
+
+      // Locate device and exact generation record matching the live config's gateway key digest
+      let matchedDev = null;
+      let matchedGen = null;
+      for (const c of state.clients) {
+        const g = (c.generations || []).find((item) => item.keyHash === live.gatewayKeyHash);
+        if (g) { matchedDev = c; matchedGen = g; break; }
+      }
+      if (!matchedDev || !matchedGen) {
+        return failManaged('401', 'open-device-settings', '本次请求携带的网关 Key 无效（服务端未找到匹配凭据），上游调用为 0', 'Invalid gateway key (not found on Server); 0 upstream calls');
+      }
+      if (matchedDev.status === 'pending') {
+        return failManaged('401', 'open-device-settings', '设备尚未完成激活，请前往「设置 → 设备与服务器」绑定', 'Device not activated — bind in Settings');
+      }
+      if (matchedDev.status === 'revoked') {
+        return failManaged('403', 'open-device-settings', '当前设备已被管理员撤销，网关已拒绝所有托管请求（上游调用为 0）', 'Device revoked by admin — rejected (0 upstream calls)');
+      }
+      // Retired old key MUST be rejected even if its original expiresAtMs is still in the future!
+      if (matchedGen.status === 'retired') {
+        return failManaged('401', 'open-device-settings', `网关 Key（Gen-${matchedGen.gen}）已退役，即使原到期时间（${global.TMFormatTime(matchedGen.expiresAtMs)}）未到也已被拒绝，上游调用为 0。请应用最新代次配置。`, `Gateway key Gen-${matchedGen.gen} is retired (even though expires ${global.TMFormatTime(matchedGen.expiresAtMs)} is in the future); 0 upstream calls.`);
+      }
+      // Expiry boundary strictly now >= expires (matching clients.py `expires > now`)
+      if (now >= matchedGen.expiresAtMs) {
+        return failManaged('401', 'open-device-settings', `7 天网关 Key（Gen-${matchedGen.gen}）已到期（now ≥ ${global.TMFormatTime(matchedGen.expiresAtMs)}），拒绝转发且上游调用为 0。请前往「设置 → 设备与服务器」续领新代凭据。`, `7-day gateway key Gen-${matchedGen.gen} expired (now >= ${global.TMFormatTime(matchedGen.expiresAtMs)}); 0 upstream calls. Renew in Settings.`);
+      }
+      // Note: Device session expiry does NOT reject model forwarding when the gateway key itself is valid (per clients.py:authorize)!
+      if (!matchedDev.authorizedAccounts.includes(live.accountId)) {
+        return failManaged('403', null, `设备「${matchedDev.name}」未被授权访问账号 ${live.accountId}（上游调用为 0）`, `Device not authorized for account ${live.accountId} (0 upstream calls)`);
+      }
+      const acct = state.serverAccounts.find((a) => a.id === live.accountId);
+      if (!acct || !acct.enabled) {
+        return failManaged('503', null, '目标上游账号已在服务端停用，请联系管理员启用（上游调用为 0）', 'Target upstream account disabled on Server (0 upstream calls)');
+      }
+      if (!acct.hasCredential) {
+        return failManaged('503', null, '目标上游账号缺少凭据，无法转发（上游调用为 0）', 'Target upstream account missing credential (0 upstream calls)');
+      }
+
+      // Policy-Driven Privacy Evaluation & ZERO raw secret/email storage
       state.metrics.gatewayAttempts += 1;
       const kind = payloadKind || 'normal';
       let disposition = 'allowed', rule = 'none', riskCategory = tr('', '无敏感命中', 'None'), actionSummary = tr('', '未命中敏感规则，原样转发上游', 'No risk rules triggered; forwarded as-is');
@@ -600,8 +863,12 @@
         state.metrics.gatewayUpstreamResponses += 1;
       }
 
+      const sessionExpiredNote = (!matchedDev.sessionExpiresAtMs || now >= matchedDev.sessionExpiresAtMs)
+        ? tr('', '（注：设备会话已到期，不影响本次有效网关 Key 转发，但续领前需重新激活）', ' (Note: device session expired — forwarding still allowed with valid gateway key, but renewal requires re-activation)')
+        : '';
+
       const auditEntry = {
-        reqId, time: nowHMS(), deviceId: dev.id, tool: toolId, accountId: acct.id,
+        reqId, time: simHMS(), deviceId: matchedDev.id, tool: toolId, accountId: acct.id, keyGen: matchedGen.gen,
         disposition, rule, riskCategory, actionSummary, upstreamCalls: upstreamDelta, rawStored: false,
       };
       state.gatewayAudits.unshift(auditEntry);
@@ -610,12 +877,11 @@
       t.lastVerify = {
         ok: disposition !== 'blocked',
         kind: disposition === 'blocked' ? 'privacy_blocked' : 'ok',
-        routeId: route.id, routeName: route.name, accountName: acct.name, configRevision: t.configRevision,
-        mode: 'managed', reqId, disposition, rule, upstreamDelta, forwardedPreview,
-        message: `${reqId} · ${actionSummary}`,
+        routeId: live.routeId, routeName: live.name, accountName: acct.name, configRevision: t.configRevision,
+        mode: 'managed', reqId, keyGen: matchedGen.gen, disposition, rule, upstreamDelta, forwardedPreview, recoveryAction: null,
+        message: `${reqId} · Gen-${matchedGen.gen} · ${actionSummary}${sessionExpiredNote}`,
       };
-      // Log uses the exact same sanitized rule/action, NEVER raw values!
-      logDiag(`[AUDIT] req_id=${reqId} tool=${toolId} rule=${rule} disposition=${disposition} upstream_calls=${upstreamDelta}`);
+      logDiag(`[AUDIT] req_id=${reqId} tool=${toolId} gen=${matchedGen.gen} rule=${rule} disposition=${disposition} upstream_calls=${upstreamDelta}`);
       emit();
     },
 
@@ -634,7 +900,7 @@
       emit();
     },
 
-    // --- 3. Server Accounts & Real Concurrent Async Catalog Test (i6-i10) ---
+    // --- 3. Server Accounts & Honest Catalog/Test (Repair #5) ---
     saveServerAccount(draft) {
       const name = (draft.name || '').trim();
       const baseUrl = (draft.baseUrl || '').trim();
@@ -657,10 +923,9 @@
           existing.hasCredential = true;
           existing.apiKeyMasked = newKey.slice(0, 6) + '****' + newKey.slice(-4);
         }
-        if (changed) existing.configRevision += 1; // i7: bumps revision on address/protocol/model/key change!
+        if (changed) existing.configRevision += 1;
         toast(changed ? tr('', '配置已保存，原测试结果已标为历史记录', 'Saved; prior test marked as historical') : tr('', '账号信息已保存', 'Account saved'));
       } else {
-        // i6: Empty key => hasCredential: false, catalog: [] (NEVER fabricate fake mask/catalog!)
         const hasCred = newKey.length > 0;
         state.serverAccounts.push({
           id: 'acct-' + Math.random().toString(36).slice(2, 6),
@@ -694,7 +959,6 @@
       emit();
     },
 
-    // Real Async Catalog Fetch with Sequence Guard (i8, i9, i31)
     openAccountTestDrawer(accountId) {
       const acct = state.serverAccounts.find((a) => a.id === accountId);
       if (!acct) return;
@@ -703,10 +967,14 @@
         type: 'server-account-test',
         accountId: acct.id,
         catalogLoading: true,
-        catalogError: '',
+        catalogStatus: 'loading', // 'loading' | 'ok' | 'empty' | 'local_error' | 'upstream_error'
+        catalogHttp: null,
+        catalogMs: null,
+        catalogUpstreamCalls: 0,
+        catalogMessage: '',
         catalog: [],
         staleLog: '',
-        modelInput: acct.defaultModel, // i8: starts at defaultModel, single unified model state!
+        modelInput: acct.defaultModel, // Default model ONLY prefills input; NEVER fabricated into empty catalog!
         prompt: preservePrompt,
         result: null,
         dirty: false,
@@ -719,30 +987,59 @@
       if (!acct || !state.drawer || state.drawer.type !== 'server-account-test') return;
       const reqSeq = ++catalogSeqCounter;
       state.drawer.activeCatalogSeq = reqSeq;
+
+      // Repair #5: Missing credential stops BEFORE sending upstream (HTTP null, ms null, 0 upstream calls)!
+      if (!acct.hasCredential) {
+        state.drawer.catalogLoading = false;
+        state.drawer.catalog = [];
+        state.drawer.catalogStatus = 'local_error';
+        state.drawer.catalogHttp = null;
+        state.drawer.catalogMs = null;
+        state.drawer.catalogUpstreamCalls = 0;
+        state.drawer.catalogMessage = tr('', '本地校验错误：该账号未配置上游凭据，已阻止目录拉取（HTTP 与耗时为空，上游调用 0 次；下方仍可手输模型 ID）', 'Local validation error: missing credential. Catalog request not sent (HTTP/ms empty, 0 upstream calls).');
+        emitDrawerPatch();
+        return;
+      }
+
       state.drawer.catalogLoading = true;
-      state.drawer.catalogError = '';
+      state.drawer.catalogStatus = 'loading';
+      state.drawer.catalogHttp = null;
+      state.drawer.catalogMs = null;
+      state.drawer.catalogMessage = '';
       emitDrawerPatch();
 
       const mode = state.scenarios.providerTestMode;
-      // i9: Real race! In stale-a-on-b, acct-a takes 1800ms while acct-b takes 200ms!
-      const delayMs = mode === 'stale-a-on-b' ? (acct.id === 'acct-a' ? 1800 : 220) : 180;
+      const delayMs = mode === 'stale-a-on-b' ? (acct.id === 'acct-a' ? 1800 : 220) : 160;
       const tid = setTimeout(() => {
         if (!state.drawer || state.drawer.type !== 'server-account-test') return;
         if (state.drawer.accountId !== acct.id || state.drawer.activeCatalogSeq !== reqSeq) {
-          // Stale response arrived after switching account! Discard without polluting current account or user draft!
           state.drawer.staleLog = tr('', `已丢弃账号「${acct.name}」的迟到目录响应（序号 #${reqSeq}），当前目录与输入草稿未受影响`, `Discarded stale catalog from "${acct.name}" (seq #${reqSeq}); current view untouched`);
           emitDrawerPatch();
           return;
         }
         state.drawer.catalogLoading = false;
-        if (!acct.hasCredential || mode === 'auth-401') {
+        if (mode === 'auth-401') {
           state.drawer.catalog = [];
-          state.drawer.catalogError = tr('', 'HTTP 401 鉴权失败或凭据缺失，无法拉取目录（仍可手输模型 ID 测试）', 'HTTP 401 auth failed or missing credential (manual model ID still allowed)');
-        } else if (mode === 'empty-catalog') {
+          state.drawer.catalogStatus = 'upstream_error';
+          state.drawer.catalogHttp = 401;
+          state.drawer.catalogMs = 118;
+          state.drawer.catalogUpstreamCalls = 1;
+          state.drawer.catalogMessage = tr('', '目录拉取失败：上游拒绝凭据（HTTP 401，耗时 118 ms，仍可手输模型 ID 测试）', 'Catalog fetch failed: HTTP 401 Unauthorized (118 ms). Manual model ID still allowed.');
+        } else if (mode === 'empty-catalog' || !acct.catalog || acct.catalog.length === 0) {
+          // Repair #5: NEVER fabricate defaultModel into catalog when upstream returns empty!
           state.drawer.catalog = [];
-          state.drawer.catalogError = tr('', '上游返回空目录，请直接手输模型 ID', 'Upstream returned empty catalog; enter model ID manually');
+          state.drawer.catalogStatus = 'empty';
+          state.drawer.catalogHttp = 200;
+          state.drawer.catalogMs = 142;
+          state.drawer.catalogUpstreamCalls = 1;
+          state.drawer.catalogMessage = tr('', '目录拉取成功（HTTP 200 · 142 ms），但上游返回空目录（0 个模型）。默认模型仅预填在下方输入框，可直接手输模型 ID（如 M2）发送。', 'Catalog succeeded (HTTP 200, 142 ms) with 0 models. Default model only prefills the input; type any model ID (e.g. M2).');
         } else {
-          state.drawer.catalog = acct.catalog.length ? [...acct.catalog] : [acct.defaultModel];
+          state.drawer.catalog = [...acct.catalog];
+          state.drawer.catalogStatus = 'ok';
+          state.drawer.catalogHttp = 200;
+          state.drawer.catalogMs = 156;
+          state.drawer.catalogUpstreamCalls = 1;
+          state.drawer.catalogMessage = tr('', `目录拉取成功（HTTP 200 · 156 ms · 返回 ${acct.catalog.length} 个模型）`, `Catalog fetched (HTTP 200 · 156 ms · ${acct.catalog.length} models)`);
         }
         emitDrawerPatch();
       }, delayMs);
@@ -751,11 +1048,23 @@
     runServerAccountTest(accountId, modelInput, prompt) {
       const acct = state.serverAccounts.find((a) => a.id === accountId);
       if (!acct || !state.drawer) return;
-      const model = (modelInput || '').trim() || acct.defaultModel;
-      const reqId = nextReqId();
+      const model = (modelInput || '').trim();
       const mode = state.scenarios.providerTestMode;
 
-      // i10: Structured JSON.stringify + encodeURIComponent for Gemini path!
+      // Repair #5: Pre-send local validation (missing model OR missing credential => NO upstream call, HTTP null, ms null!)
+      if (!model) {
+        const localRes = {
+          ok: false, localError: true, http: null, ms: null, reqId: null, upstreamCalls: 0,
+          accountName: acct.name, model: '', reqPath: '', reqPayload: '',
+          text: tr('', '本地校验错误：请输入要测试的模型 ID，未向上游发送请求。', 'Local validation error: model ID is required. Request not sent.'),
+        };
+        state.drawer.modelInput = '';
+        state.drawer.prompt = prompt;
+        state.drawer.result = localRes;
+        emitDrawerPatch();
+        return;
+      }
+
       let reqPath, reqBodyObj;
       if (acct.protocol === 'messages') {
         reqPath = '/v1/messages';
@@ -769,23 +1078,52 @@
       }
       const reqPayload = JSON.stringify(reqBodyObj, null, 2);
 
-      let result;
-      if (!acct.hasCredential || mode === 'auth-401') {
-        state.metrics.gatewayUpstreamResponses += 1;
-        result = { ok: false, http: 401, ms: 128, reqId, accountName: acct.name, model, reqPath, reqPayload, text: 'HTTP 401 Unauthorized' };
-      } else if (mode === 'm2-404') {
-        state.metrics.gatewayUpstreamResponses += 1;
-        // i10: Report actual HTTP 404 & path without fabricating unproven causes!
-        result = { ok: false, http: 404, ms: 214, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `HTTP 404 Not Found (${reqPath}) · 上游未返回可用正文` };
-      } else {
-        state.metrics.gatewayUpstreamResponses += 1;
-        result = { ok: true, http: 200, ms: acct.protocol === 'gemini' ? 295 : 312, reqId, accountName: acct.name, model, reqPath, reqPayload, text: `OK — ${acct.name} (${model}) 返回文本响应。` };
+      if (!acct.hasCredential) {
+        const localRes = {
+          ok: false, localError: true, http: null, ms: null, reqId: null, upstreamCalls: 0,
+          accountName: acct.name, model, reqPath, reqPayload,
+          text: tr('', '本地校验错误：该账号未配置上游凭据，发送前已停止（HTTP 留空、耗时留空、上游调用 0 次）。请先编辑账号补填凭据。', 'Local validation error: account has no credential. Stopped before send (HTTP empty, latency empty, 0 upstream calls).'),
+        };
+        acct.lastTest = {
+          status: 'local_error', model, baseUrl: acct.baseUrl, protocol: acct.protocol,
+          http: null, ms: null, reqId: null, upstreamCalls: 0, configRevision: acct.configRevision,
+        };
+        state.drawer.modelInput = model;
+        state.drawer.prompt = prompt;
+        state.drawer.result = localRes;
+        emitDrawerPatch();
+        persist();
+        return;
       }
 
-      // Persist ONLY minimal metadata in lastTest (ZERO reply text persisted per i30!)
+      // Credential exists => actually dispatch 1 request to upstream and record real HTTP status & latency!
+      const reqId = nextReqId();
+      state.metrics.gatewayUpstreamResponses += 1;
+      let result;
+      if (mode === 'auth-401') {
+        result = {
+          ok: false, localError: false, http: 401, ms: 128, reqId, upstreamCalls: 1,
+          accountName: acct.name, model, reqPath, reqPayload,
+          text: tr('', 'HTTP 401 Unauthorized · 已向上游发送 1 次请求，上游拒绝当前凭据。', 'HTTP 401 Unauthorized — sent 1 upstream request; credential rejected by upstream.'),
+        };
+      } else if (mode === 'm2-404') {
+        result = {
+          ok: false, localError: false, http: 404, ms: 214, reqId, upstreamCalls: 1,
+          accountName: acct.name, model, reqPath, reqPayload,
+          text: tr('', `HTTP 404 Not Found (${reqPath}) · 已向上游发送 1 次生成请求，上游返回 404（与上方目录拉取结果独立）`, `HTTP 404 Not Found (${reqPath}) — 1 upstream generate call returned 404 (distinct from catalog fetch above).`),
+        };
+      } else {
+        result = {
+          ok: true, localError: false, http: 200, ms: acct.protocol === 'gemini' ? 295 : 312, reqId, upstreamCalls: 1,
+          accountName: acct.name, model, reqPath, reqPayload,
+          text: `OK — ${acct.name} (${model}) 返回文本响应。`,
+        };
+      }
+
+      // Persist ONLY minimal metadata in lastTest (ZERO reply text persisted!)
       acct.lastTest = {
         status: result.ok ? 'pass' : 'fail', model, baseUrl: acct.baseUrl, protocol: acct.protocol,
-        http: result.http, ms: result.ms, reqId, configRevision: acct.configRevision,
+        http: result.http, ms: result.ms, reqId, upstreamCalls: 1, configRevision: acct.configRevision,
       };
       state.drawer.modelInput = model;
       state.drawer.prompt = prompt;
@@ -794,56 +1132,86 @@
       persist();
     },
 
-    // --- 4. Client Devices, Authorization & Per-Tool 7-Day Rotation (i15-i20) ---
+    // --- 4. Client Devices, One-Time Activation Digest & Per-Tool 7-Day Rotation (Repairs #1, #2, #3) ---
     createClientDevice(name, accountIds) {
       const cleanName = (name || '').trim();
       if (!cleanName) { toast(tr('', '设备名称不能为空', 'Device name is required')); return; }
+      const now = getSimNowMs();
       state.deviceSeq += 1;
-      const devId = 'dev-' + String(state.deviceSeq).padStart(4, '0'); // i16: Server assigns guaranteed unique ID!
-      const code = 'ACT-' + Math.floor(1000 + Math.random() * 9000);
+      const devId = 'dev-' + String(state.deviceSeq).padStart(4, '0');
+      const code = global.TMRandomToken('tma_', 24);
+      const codeHash = global.TMSha256(code);
       state.clients.unshift({
         id: devId, name: cleanName,
-        authorizedAccounts: [...accountIds], // i16: 0 selected stays [] (NEVER silently defaults to acct-a!)
-        activationCode: code,
-        codeExpiresAt: global.TMIsoOffset(0.04),
+        revision: 1,
+        authorizedAccounts: [...accountIds],
+        activationCode: code, // Runtime-only plaintext display; NEVER persisted!
+        activationCodeHash: codeHash, // Persisted digest on simulated Server!
+        usedCodeHashes: [],
+        invalidatedCodeHashes: [],
+        codeExpiresAtMs: now + HOUR_MS,
         codeUsed: false,
         codeInvalidated: false,
         status: 'pending',
-        sessionExpiresAt: '',
-        keyIssuedAt: '',
-        keyExpiresAt: '',
+        sessionExpiresAtMs: null,
         currentGen: 0,
         pendingGen: null,
+        rotationExpectedRevision: null,
+        generations: [],
         toolRotations: {},
       });
       state.drawer = null;
-      toast(tr('', `已创建设备 ${devId}，激活码 ${code}（授权 ${accountIds.length} 个账号）`, `Created ${devId}, code ${code} (${accountIds.length} accounts)`));
+      toast(tr('', `已创建设备 ${devId}，一次性激活码已生成（仅保存摘要，刷新后不再显示明文）`, `Created ${devId}; one-time code issued (digest persisted, plaintext shown once)`));
       emit();
     },
     updateClientAccounts(devId, accountIds) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev) return;
       dev.authorizedAccounts = [...accountIds];
+      dev.revision = (dev.revision || 1) + 1;
       state.drawer = null;
-      toast(tr('', `已更新设备「${dev.name}」授权账号（共 ${accountIds.length} 个）`, `Updated authorized accounts for "${dev.name}"`));
+      toast(tr('', `已更新设备「${dev.name}」授权账号（共 ${accountIds.length} 个，rev ${dev.revision}）`, `Updated authorized accounts for "${dev.name}" (rev ${dev.revision})`));
       emit();
     },
     reissueActivationCode(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev || dev.status === 'revoked') return;
-      dev.activationCode = 'ACT-' + Math.floor(1000 + Math.random() * 9000);
-      dev.codeExpiresAt = global.TMIsoOffset(0.04);
+      const now = getSimNowMs();
+      // Mirrors clients.py:84-89: invalidates old code, clears session & active gateway keys!
+      if (dev.activationCodeHash) {
+        dev.invalidatedCodeHashes = [...(dev.invalidatedCodeHashes || []), dev.activationCodeHash];
+      }
+      const newCode = global.TMRandomToken('tma_', 24);
+      dev.activationCode = newCode;
+      dev.activationCodeHash = global.TMSha256(newCode);
+      dev.codeExpiresAtMs = now + HOUR_MS;
       dev.codeUsed = false;
       dev.codeInvalidated = false;
-      toast(tr('', `已重发激活码 ${dev.activationCode}（旧激活码已失效）`, `Reissued code ${dev.activationCode} (previous invalidated)`));
+      dev.status = 'pending';
+      dev.sessionExpiresAtMs = null;
+      dev.pendingGen = null;
+      dev.toolRotations = {};
+      (dev.generations || []).forEach((g) => { g.status = 'retired'; });
+      dev.revision = (dev.revision || 1) + 1;
+      toast(tr('', `已重发一次性激活码（旧码、旧会话与旧代 Key 均已立即失效）`, `Reissued activation code (prior code, session & keys invalidated)`));
       emit();
     },
     revokeClientDevice(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev) return;
+      if (dev.activationCodeHash) {
+        dev.invalidatedCodeHashes = [...(dev.invalidatedCodeHashes || []), dev.activationCodeHash];
+      }
+      dev.activationCode = '';
+      dev.activationCodeHash = null;
+      dev.codeInvalidated = true;
       dev.status = 'revoked';
-      dev.codeInvalidated = true; // i17: Revoking pending device immediately invalidates unused code!
-      toast(tr('', `已撤销设备「${dev.name}」并作废其激活码`, `Revoked "${dev.name}" and invalidated activation code`));
+      dev.sessionExpiresAtMs = null;
+      dev.pendingGen = null;
+      dev.toolRotations = {};
+      (dev.generations || []).forEach((g) => { g.status = 'retired'; });
+      dev.revision = (dev.revision || 1) + 1;
+      toast(tr('', `已撤销设备「${dev.name}」，激活码、设备会话与全部网关 Key 立即失效`, `Revoked "${dev.name}" — code, session & all gateway keys invalidated`));
       emit();
     },
     updateMiniServerUrl(url) {
@@ -855,40 +1223,129 @@
     },
     unbindMiniDevice() {
       state.miniClientId = null;
+      state.lastDeviceIdentityCheck = null;
+      state.lastRotationError = null;
       toast(tr('', '已解除本机绑定，可输入新激活码重新连接', 'Device unbound'));
       emit();
     },
-    activateMiniDevice(codeInput) {
-      if (state.serverOffline) { toast(tr('', '当前离线，无法连接 Server 激活', 'Offline — cannot activate')); return; }
-      const code = (codeInput || '').trim().toUpperCase();
-      const dev = state.clients.find((c) => c.activationCode === code);
-      // i15 & i17: Never leak valid codes; strictly check revoked, invalidated, expired, used!
-      if (!dev) { toast(tr('', '激活码无效，请向管理员核对最新一次性激活码', 'Invalid activation code — verify with Server admin')); return; }
-      if (dev.status === 'revoked' || dev.codeInvalidated) { toast(tr('', '该激活码已随设备撤销或重发而失效', 'Activation code invalidated (revoked or reissued)')); return; }
-      if (dev.codeUsed) { toast(tr('', '该激活码已核销，拒绝重复激活', 'Activation code already used')); return; }
-      if (state.scenarios.codeExpired) { toast(tr('', '该激活码已超过 1 小时有效期，请管理员重发', 'Activation code expired (>1h); ask admin to reissue')); return; }
 
-      dev.codeUsed = true;
-      dev.status = 'active';
-      dev.currentGen = 1;
-      dev.sessionExpiresAt = global.TMIsoOffset(30);
-      dev.keyIssuedAt = nowYMDHM();
-      dev.keyExpiresAt = global.TMIsoOffset(7);
-      state.miniClientId = dev.id;
-      toast(tr('', `设备「${dev.name}」激活成功，已签发第 1 代 7 天凭据`, `Device "${dev.name}" activated (Gen-1 issued)`));
+    // Repair #1: Device Identity Query (/device/me) — checks device session strictly!
+    queryDeviceIdentity() {
+      const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) : null;
+      const check = validateDeviceSession(dev);
+      if (!check.ok) {
+        state.lastDeviceIdentityCheck = { ok: false, code: check.code, time: simHMS(), message: check.reason };
+        toast(`${check.code} · ${check.reason}`);
+        emit();
+        return;
+      }
+      const activeKey = findActiveGeneration(dev);
+      state.lastDeviceIdentityCheck = {
+        ok: true,
+        code: '200',
+        time: simHMS(),
+        message: tr('', `身份校验通过（${dev.id} · rev ${dev.revision} · 会话有效至 ${global.TMFormatTime(dev.sessionExpiresAtMs)} · 活动 Key Gen-${activeKey ? activeKey.gen : 0}）`, `Session valid (${dev.id} · rev ${dev.revision} · expires ${global.TMFormatTime(dev.sessionExpiresAtMs)})`),
+      };
+      toast(tr('', '设备会话有效，身份与授权列表已刷新', 'Device session valid; identity refreshed'));
       emit();
     },
 
-    // i19: Per-Tool 7-Day Rotation State Machine!
+    // Repair #2: Atomic Activation Verified Strictly By SHA-256 Digest + Unified Clock (now >= expires => rejected!)
+    activateMiniDevice(codeInput) {
+      if (state.serverOffline) { toast(tr('', '当前离线，无法连接 Server 激活', 'Offline — cannot activate')); return; }
+      const raw = (codeInput || '').trim();
+      if (!raw) { toast(tr('', '请输入管理员交付的一次性激活码', 'Enter the one-time activation code from admin')); return; }
+      const digest = global.TMSha256(raw);
+      const now = getSimNowMs();
+
+      // 1. Check active unredeemed digest first
+      const activeMatch = state.clients.find((c) => c.activationCodeHash && c.activationCodeHash === digest);
+      if (activeMatch) {
+        if (activeMatch.status === 'revoked' || activeMatch.codeInvalidated) {
+          toast(tr('', '401 · 该激活码已随设备撤销或重发而失效', '401 · Activation code invalidated'));
+          return;
+        }
+        if (activeMatch.codeUsed) {
+          toast(tr('', '401 · 该激活码已核销，拒绝重复激活', '401 · Activation code already redeemed'));
+          return;
+        }
+        // Exact expiry boundary: now >= expires => REJECTED (matches clients.py `activate_until > now`)!
+        if (!activeMatch.codeExpiresAtMs || now >= activeMatch.codeExpiresAtMs) {
+          toast(tr('', `401 · 该激活码已到期（now ≥ ${global.TMFormatTime(activeMatch.codeExpiresAtMs)}），请管理员重发`, `401 · Activation code expired (now >= ${global.TMFormatTime(activeMatch.codeExpiresAtMs)})`));
+          return;
+        }
+
+        // Atomic bind + redeem!
+        activeMatch.usedCodeHashes = [...(activeMatch.usedCodeHashes || []), activeMatch.activationCodeHash];
+        activeMatch.activationCodeHash = null;
+        activeMatch.activationCode = '';
+        activeMatch.codeUsed = true;
+        activeMatch.status = 'active';
+        activeMatch.revision = (activeMatch.revision || 1) + 1;
+        activeMatch.sessionExpiresAtMs = now + 30 * DAY_MS;
+        (activeMatch.generations || []).forEach((g) => { if (g.status !== 'retired') g.status = 'retired'; });
+        const firstKey = issueGenerationOnServer(activeMatch, false);
+        activeMatch.currentGen = firstKey.gen;
+        activeMatch.pendingGen = null;
+        activeMatch.toolRotations = {};
+
+        state.miniClientId = activeMatch.id;
+        state.lastDeviceIdentityCheck = null;
+        state.lastRotationError = null;
+        toast(tr('', `设备「${activeMatch.name}」激活并核销成功，已签发 Gen-${firstKey.gen}（7 天有效）与 30 天设备会话`, `Device "${activeMatch.name}" activated atomically (Gen-${firstKey.gen} issued)`));
+        emit();
+        return;
+      }
+
+      // 2. Give precise rejection for already-used or invalidated codes (without leaking valid codes!)
+      const usedMatch = state.clients.find((c) => (c.usedCodeHashes || []).includes(digest));
+      if (usedMatch) {
+        toast(tr('', '401 · 该激活码已核销，拒绝重复激活', '401 · Activation code already redeemed; duplicate rejected'));
+        return;
+      }
+      const invMatch = state.clients.find((c) => (c.invalidatedCodeHashes || []).includes(digest));
+      if (invMatch) {
+        toast(tr('', '401 · 该激活码已因重发或设备撤销而作废', '401 · Activation code invalidated by reissue or revoke'));
+        return;
+      }
+
+      toast(tr('', '401 · 激活码无效或不存在，请向管理员核对最新一次性激活码', '401 · Invalid activation code'));
+    },
+
+    // Repair #1 & #3: 7-Day Rotation Strictly From liveConfig + Device Session Check!
     startRotation(devId) {
       const dev = state.clients.find((c) => c.id === devId);
-      if (!dev || dev.status !== 'active') return;
-      const managedTools = getManagedToolIds();
-      dev.pendingGen = dev.currentGen + 1;
+      const sessCheck = validateDeviceSession(dev);
+      if (!sessCheck.ok) {
+        state.lastRotationError = { code: sessCheck.code, time: simHMS(), message: sessCheck.reason, needsReactivate: true };
+        toast(`${sessCheck.code} · ${sessCheck.reason}`);
+        emit();
+        return;
+      }
+      if (dev.pendingGen) {
+        toast(tr('', `已有待确认轮换 Gen-${dev.pendingGen}，请先完成各工具验证`, `Rotation Gen-${dev.pendingGen} already pending`));
+        return;
+      }
+
+      state.lastRotationError = null;
+      const pendingKey = issueGenerationOnServer(dev, true);
+      dev.pendingGen = pendingKey.gen;
+      dev.rotationExpectedRevision = dev.revision;
       dev.toolRotations = {};
-      for (const tid of managedTools) {
-        const isBusy = state.scenarios.rotationBusyTool === tid;
-        dev.toolRotations[tid] = {
+
+      // Enumerate strictly from ON-DISK liveConfig bound to dev.id (NEVER from unapplied direct drafts!)
+      const targets = getManagedLiveTargets(dev.id);
+      for (const tgt of targets) {
+        const isBusy = state.scenarios.rotationBusyTool === tgt.toolId;
+        const tool = state.tools[tgt.toolId];
+        if (!isBusy) {
+          applyKeyToToolLiveConfig(tool, dev, pendingKey);
+        }
+        dev.toolRotations[tgt.toolId] = {
+          toolId: tgt.toolId,
+          accountId: tgt.accountId,
+          configRevision: tool.configRevision,
+          targetGen: pendingKey.gen,
           stage: isBusy ? 'deferred_busy' : 'written',
           cliVerified: false,
           auditConfirmed: false,
@@ -896,79 +1353,177 @@
           lastError: isBusy ? tr('', '检测到活动 CLI 会话，暂缓写入新凭据', 'Active CLI session detected; write deferred') : '',
         };
       }
-      toast(managedTools.length
-        ? tr('', `已续领 Gen-${dev.pendingGen}，涉及受管工具：${managedTools.join('、')}`, `Renewed Gen-${dev.pendingGen} for tools: ${managedTools.join(', ')}`)
-        : tr('', `已续领 Gen-${dev.pendingGen}（当前零个受管 CLI，确认策略待产品决策）`, `Renewed Gen-${dev.pendingGen} (0 managed CLIs — policy TBD)`));
+
+      toast(targets.length
+        ? tr('', `已续领 Gen-${dev.pendingGen}，从 liveConfig 识别受管工具：${targets.map((x) => x.toolId).join('、')}`, `Renewed Gen-${dev.pendingGen} for live managed tools: ${targets.map((x) => x.toolId).join(', ')}`)
+        : tr('', `已续领 Gen-${dev.pendingGen}（当前零个受管 CLI，确认策略待产品决策，暂不退役旧代）`, `Renewed Gen-${dev.pendingGen} (0 live managed CLIs — policy TBD)`));
       emit();
     },
     rotationApplyToolAfterIdle(devId, toolId) {
       const dev = state.clients.find((c) => c.id === devId);
       const trState = dev?.toolRotations?.[toolId];
-      if (!trState) return;
+      const pendingKey = findPendingGeneration(dev);
+      const tool = state.tools[toolId];
+      if (!trState || !pendingKey || !tool) return;
+      applyKeyToToolLiveConfig(tool, dev, pendingKey);
+      trState.configRevision = tool.configRevision;
       trState.stage = 'written';
       trState.lastError = '';
-      toast(tr('', `${toolId} 已空闲，已写入 Gen-${dev.pendingGen} 凭据`, `${toolId} idle; Gen-${dev.pendingGen} written`));
+      toast(tr('', `${toolId} 已空闲，已将 Gen-${dev.pendingGen} 写入磁盘 (rev ${tool.configRevision})`, `${toolId} idle; Gen-${dev.pendingGen} written (rev ${tool.configRevision})`));
       emit();
     },
     rotationVerifyToolCli(devId, toolId) {
       const dev = state.clients.find((c) => c.id === devId);
       const trState = dev?.toolRotations?.[toolId];
-      if (!trState) return;
+      const tool = state.tools[toolId];
+      const pendingKey = findPendingGeneration(dev);
+      if (!trState || !tool || !pendingKey) return;
+      if (state.serverOffline) { toast(tr('', 'Server 离线，无法执行轮换验证', 'Server offline')); return; }
+
+      const now = getSimNowMs();
+      if (now >= pendingKey.expiresAtMs) {
+        trState.stage = 'verify_failed';
+        trState.cliVerified = false;
+        trState.lastError = tr('', `待确认的 Gen-${pendingKey.gen} 凭据已到期，无法完成验证`, `Pending Gen-${pendingKey.gen} expired`);
+        emit();
+        return;
+      }
+      if (!tool.liveConfig || tool.liveConfig.mode !== 'managed' || tool.liveConfig.gatewayKeyHash !== pendingKey.keyHash) {
+        trState.stage = 'verify_failed';
+        trState.cliVerified = false;
+        trState.lastError = tr('', `${toolId} 当前磁盘 liveConfig 未携带目标代次 Gen-${pendingKey.gen} 凭据`, `${toolId} liveConfig does not carry target Gen-${pendingKey.gen} key`);
+        emit();
+        return;
+      }
+
       const reqId = nextReqId();
       if (state.scenarios.rotationFailTool === toolId) {
         trState.stage = 'verify_failed';
         trState.cliVerified = false;
+        trState.auditConfirmed = false;
         trState.verifyReqId = reqId;
-        trState.lastError = tr('', `CLI 回复校验失败 (${reqId})，已保留旧代 Gen-${dev.currentGen}，可单独重试 ${toolId}`, `CLI verification failed (${reqId}); keeping Gen-${dev.currentGen}. Retry ${toolId}.`);
-        toast(tr('', `${toolId} 新代验证失败，旧代保持生效`, `${toolId} verification failed; old gen kept active`));
+        trState.lastError = tr('', `CLI 回复校验失败 (${reqId})，旧代 Gen-${dev.currentGen} 保持有效，可单独重试 ${toolId}`, `CLI verification failed (${reqId}); keeping Gen-${dev.currentGen}. Retry ${toolId}.`);
+        toast(tr('', `${toolId} Gen-${trState.targetGen} 验证失败，旧代保持生效`, `${toolId} verification failed; old gen kept active`));
         emit();
         return;
       }
+
       trState.stage = 'cli_verified';
       trState.cliVerified = true;
       trState.verifyReqId = reqId;
       trState.lastError = '';
+      state.metrics.gatewayAttempts += 1;
+      state.metrics.gatewayForwarded += 1;
+      state.metrics.gatewayUpstreamResponses += 1;
       state.gatewayAudits.unshift({
-        reqId, time: nowHMS(), deviceId: dev.id, tool: toolId,
-        accountId: state.tools[toolId].routes.find((r) => r.id === state.tools[toolId].activeRouteId)?.accountId || 'acct-a',
+        reqId, time: simHMS(), deviceId: dev.id, tool: toolId,
+        accountId: trState.accountId, keyGen: trState.targetGen,
         disposition: 'allowed', rule: 'rotation.verify', riskCategory: tr('', '轮换验证', 'Rotation Verify'),
-        actionSummary: `Gen-${dev.pendingGen} ${toolId} CLI 回复验证通过`, upstreamCalls: 1, rawStored: false,
+        actionSummary: `Gen-${trState.targetGen} ${toolId} CLI 回复验证通过（configRev=${trState.configRevision}）`, upstreamCalls: 1, rawStored: false,
       });
-      toast(tr('', `${toolId} CLI 回复验证通过 (${reqId})，待服务端审计确认`, `${toolId} CLI reply verified (${reqId}); awaiting audit confirmation`));
+      state.serverNoticeDot = true;
+      toast(tr('', `${toolId} CLI 回复验证通过 (${reqId} · Gen-${trState.targetGen})，待服务端审计确认`, `${toolId} CLI reply verified (${reqId}); awaiting audit confirm`));
       emit();
     },
     rotationConfirmToolAudit(devId, toolId) {
       const dev = state.clients.find((c) => c.id === devId);
       const trState = dev?.toolRotations?.[toolId];
-      if (!trState || !trState.cliVerified) return;
+      if (!trState || !trState.cliVerified || !trState.verifyReqId) return;
+      // Strictly match the audit record for THIS device, tool, reqId, and targetGen!
+      const auditMatch = state.gatewayAudits.find((g) => (
+        g.reqId === trState.verifyReqId
+        && g.deviceId === dev.id
+        && g.tool === toolId
+        && g.keyGen === trState.targetGen
+        && g.disposition !== 'blocked'
+      ));
+      if (!auditMatch) {
+        toast(tr('', `未在服务端审计中匹配到 ${toolId} 的 Gen-${trState.targetGen} 请求 (${trState.verifyReqId})`, `No matching Gen-${trState.targetGen} audit found for ${toolId}`));
+        return;
+      }
       trState.stage = 'audit_confirmed';
       trState.auditConfirmed = true;
-      toast(tr('', `${toolId} 审计已确认成功转发`, `${toolId} audit confirmed`));
+      toast(tr('', `${toolId} 服务端审计已关联确认 (${auditMatch.reqId} · Gen-${trState.targetGen})`, `${toolId} audit confirmed (${auditMatch.reqId})`));
       emit();
     },
     rotationRetireOldGen(devId) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev || !dev.pendingGen) return;
+      // Repair #1: Confirmation checks device session!
+      const sessCheck = validateDeviceSession(dev);
+      if (!sessCheck.ok) {
+        state.lastRotationError = { code: sessCheck.code, time: simHMS(), message: sessCheck.reason, needsReactivate: true };
+        toast(`${sessCheck.code} · ${sessCheck.reason}`);
+        emit();
+        return;
+      }
+      if (dev.rotationExpectedRevision !== null && dev.revision !== dev.rotationExpectedRevision) {
+        toast(tr('', '409 · 设备授权在轮换期间已变更，请重新检查状态', '409 · Device revision changed during rotation'));
+        return;
+      }
+      const pendingKey = findPendingGeneration(dev);
+      const now = getSimNowMs();
+      if (!pendingKey || now >= pendingKey.expiresAtMs) {
+        toast(tr('', '409 · 待确认新代凭据已失效或到期，无法退役旧代', '409 · Pending generation expired or missing'));
+        return;
+      }
+
+      // Repair #3: Re-verify liveConfig on disk BEFORE retiring old generation!
+      const liveTargets = getManagedLiveTargets(dev.id);
+      if (liveTargets.length === 0 && Object.keys(dev.toolRotations).length === 0) {
+        toast(tr('', '零受管 CLI 的轮换确认规则仍为待定产品决策，暂不自动退役旧代', '0-CLI rotation confirmation rule is TBD; old gen not retired'));
+        return;
+      }
+
+      let driftFound = false;
+      for (const tgt of liveTargets) {
+        const rec = dev.toolRotations[tgt.toolId];
+        if (!rec) {
+          // A new tool became managed on disk after startRotation! Add it and block retirement.
+          const tool = state.tools[tgt.toolId];
+          applyKeyToToolLiveConfig(tool, dev, pendingKey);
+          dev.toolRotations[tgt.toolId] = {
+            toolId: tgt.toolId, accountId: tgt.accountId, configRevision: tool.configRevision, targetGen: pendingKey.gen,
+            stage: 'written', cliVerified: false, auditConfirmed: false, verifyReqId: null,
+            lastError: tr('', '确认前重新核对发现该工具新切入托管线路，已写入新代，请补充 CLI 验证与审计确认', 'Newly live managed tool detected during pre-confirm check; verify before retiring'),
+          };
+          driftFound = true;
+        } else if (tgt.configRevision !== rec.configRevision || tgt.gatewayKeyGen !== rec.targetGen) {
+          rec.cliVerified = false;
+          rec.auditConfirmed = false;
+          rec.stage = 'verify_failed';
+          rec.lastError = tr('', `确认前重新核对发现 ${tgt.toolId} 磁盘配置已变化（rev ${rec.configRevision} → ${tgt.configRevision}），请重新写入并验证`, `${tgt.toolId} liveConfig changed before confirm; re-verify`);
+          driftFound = true;
+        }
+      }
+      if (driftFound) {
+        toast(tr('', '确认前重新核对 liveConfig 发现变化，已阻止退役旧代，请补齐受影响工具验证', 'liveConfig changed before confirm — retirement blocked'));
+        emit();
+        return;
+      }
+
       const entries = Object.values(dev.toolRotations);
-      if (entries.length === 0) {
-        toast(tr('', '零受管 CLI 的轮换确认规则尚未定案，暂不自动退役旧代', '0-CLI rotation confirmation rule is TBD; old gen not retired'));
-        return;
-      }
       if (!entries.every((e) => e.cliVerified && e.auditConfirmed)) {
-        toast(tr('', '仍有工具未完成 CLI 验证与审计确认，拒绝退役旧代', 'Some tools have not completed CLI verify & audit confirm'));
+        toast(tr('', '仍有受管工具未完成 CLI 回复验证与服务端审计确认，旧代保持有效', 'Some managed tools not verified & audit-confirmed; old gen kept active'));
         return;
       }
+
       const oldGen = dev.currentGen;
-      dev.currentGen = dev.pendingGen;
+      // Mark previous active generation as RETIRED (preserving original expiresAtMs so unexpired-retired test works!)
+      (dev.generations || []).forEach((g) => {
+        if (g.status === 'active') g.status = 'retired';
+      });
+      pendingKey.status = 'active';
+      dev.currentGen = pendingKey.gen;
       dev.pendingGen = null;
+      dev.rotationExpectedRevision = null;
       dev.toolRotations = {};
-      dev.keyIssuedAt = nowYMDHM();
-      dev.keyExpiresAt = global.TMIsoOffset(7);
-      toast(tr('', `全部受管工具已验收，正式启用 Gen-${dev.currentGen} 并退役 Gen-${oldGen}`, `All managed tools verified; Gen-${dev.currentGen} active, Gen-${oldGen} retired`));
+      state.lastRotationError = null;
+      toast(tr('', `全部受管工具已核验，正式启用 Gen-${dev.currentGen} 并退役 Gen-${oldGen}`, `All managed tools verified; Gen-${dev.currentGen} active, Gen-${oldGen} retired`));
       emit();
     },
 
-    // --- 5. Backup Pairing (i15: Never leak token; returns to original session/skill!) ---
+    // --- 5. Backup Pairing ---
     redirectBackupPairing(nav, id) {
       state.returnTargetAfterBackupPair = { nav, id };
       state.clientNav = 'settings';
@@ -979,13 +1534,12 @@
     completeBackupPairing(tokenInput) {
       if (state.serverOffline) { toast(tr('', 'Server 离线，无法完成备份配对', 'Server offline — cannot pair')); return; }
       const tok = (tokenInput || '').trim();
-      // i15: NEVER print correct server token in error message!
       if (!tok || tok !== state.backupPairing.serverToken) {
         toast(tr('', '备份配对凭据无效，请到 Server「设置 → 备份服务配对」重新复制', 'Invalid pairing token. Copy the current token from Server Settings → Backup Pairing.'));
         return;
       }
       state.backupPairing.miniPaired = true;
-      state.backupPairing.lastSync = nowHMS();
+      state.backupPairing.lastSync = simHMS();
       if (state.returnTargetAfterBackupPair) {
         const ret = state.returnTargetAfterBackupPair;
         state.returnTargetAfterBackupPair = null;
@@ -999,7 +1553,7 @@
       emit();
     },
 
-    // --- 6. Sessions (i21-i24: Step-by-step restore, multi-version backup, targeted correction) ---
+    // --- 6. Sessions (Repair #4: Monotonic Server Version, Idempotency & HTTP 409 Optimistic Concurrency) ---
     fetchRemoteSession(sessId) {
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s) return;
@@ -1012,10 +1566,18 @@
         s.resumeStep = { stage: 'fetch_failed', error: tr('', '远端拉取失败（网络超时），会话仍保持仅远端状态，可重试下载', 'Remote download timed out; remains remote-only. Retry download.') };
         emit(); return;
       }
+      const latest = s.backupVersions[s.backupVersions.length - 1];
+      if (latest) {
+        s.messages = JSON.parse(JSON.stringify(latest.messages));
+        s.remoteLatestVersion = latest.rev;
+        s.lastSeenRemoteVersion = latest.rev;
+      }
       s.local = true;
-      s.localRevision = Math.max(s.localRevision, s.remoteRevision);
+      s.restoredFromVersion = null;
+      s.hasUnsavedLocalChanges = false;
+      s.lastBackupConflict = null;
       s.resumeStep = { stage: 'fetched', error: '' };
-      toast(tr('', `已取回并落盘至 ${s.dir}，可启动 ${s.tool} 继续`, `Downloaded to ${s.dir}; ready to launch ${s.tool}`));
+      toast(tr('', `已取回远端最新 v${s.remoteLatestVersion} 并落盘至 ${s.dir}，可启动 ${s.tool} 继续`, `Downloaded remote latest v${s.remoteLatestVersion} to ${s.dir}`));
       emit();
     },
     launchSessionCli(sessId) {
@@ -1024,7 +1586,7 @@
       if (!s.local) { actions.fetchRemoteSession(sessId); return; }
       const tool = state.tools[s.tool];
       if (!tool.cliInstalled || state.scenarios.cliLaunchFail) {
-        s.resumeStep = { stage: 'cli_failed', error: tr('', `本机未检测到 ${tool.name} 可执行文件或启动失败（会话文件已保留在本机），请安装后单独重试启动`, `${tool.name} CLI missing or failed to launch (local session kept intact). Install CLI and retry launch.`) };
+        s.resumeStep = { stage: 'cli_failed', error: tr('', `本机未检测到 ${tool.name} 可执行文件或启动失败（会话文件已保留在本机），请安装后单独重试启动`, `${tool.name} CLI missing or failed to launch (local session kept intact).`) };
         emit(); return;
       }
       s.resumeStep = { stage: 'launched', error: '' };
@@ -1036,20 +1598,129 @@
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s || !s.local) return;
       const n = s.messages.length + 1;
-      s.messages.push({ id: `m-new-${n}`, role: 'user', time: nowHMS().slice(0, 5), text: `补充第 ${n} 轮排查记录（待再次备份版本）。` });
-      s.localRevision += 1; // i23: bumps localRevision > remoteRevision!
-      toast(tr('', `已新增本机消息（本机修订 v${s.localRevision}，可再次备份）`, `Added message (local rev v${s.localRevision}; ready to back up)`));
+      s.messages.push({ id: `m-new-${n}`, role: 'user', time: simHMS().slice(0, 5), text: `补充第 ${n} 轮排查记录（基于恢复/编辑后的本地改动）。` });
+      s.hasUnsavedLocalChanges = true;
+      s.lastBackupReceipt = null;
+      toast(tr('', `已新增本机消息（本地有待备份修改；上次所见远端基准 v${s.lastSeenRemoteVersion}）`, `Added local message (unsaved local changes; base v${s.lastSeenRemoteVersion})`));
       emit();
     },
+    // Mirrors TraceMason-Service/backup/routes.py:92-101!
     backupSession(sessId) {
       if (state.serverOffline) { toast(tr('', 'Server 离线，无法上传备份', 'Server offline — cannot back up')); return; }
       if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('sessions', sessId); return; }
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s) return;
+
+      const payloadHash = global.TMMessageHash(s.messages);
+      const expectedBase = s.lastSeenRemoteVersion || 0;
+      const latest = s.backupVersions.length ? s.backupVersions[s.backupVersions.length - 1] : null;
+      const serverVersion = latest ? latest.rev : 0;
+
+      // 1. Idempotency: same content as latest server revision returns same revision (backup/routes.py:94-95)!
+      if (latest && latest.contentHash === payloadHash) {
+        s.cloud = true;
+        s.remoteLatestVersion = serverVersion;
+        s.lastSeenRemoteVersion = serverVersion;
+        s.hasUnsavedLocalChanges = false;
+        s.lastBackupConflict = null;
+        s.lastBackupReceipt = { rev: serverVersion, idempotent: true, base: expectedBase, time: simHMS() };
+        toast(tr('', `同内容幂等命中：服务端返回同一版本 v${serverVersion}（未重复递增）`, `Idempotent retry: Server returned same version v${serverVersion}`));
+        emit();
+        return;
+      }
+
+      // 2. Optimistic Concurrency Conflict: base != serverVersion => HTTP 409 Conflict (backup/routes.py:96-97)!
+      if (expectedBase !== serverVersion) {
+        s.lastBackupConflict = {
+          expectedBase,
+          actualRemoteLatest: serverVersion,
+          remoteDevice: latest ? latest.device : '另一台设备',
+          remoteTime: latest ? latest.time : '',
+          remoteMsgCount: latest ? latest.msgCount : 0,
+        };
+        toast(tr('', `HTTP 409 冲突：另一设备已将远端推进至 v${serverVersion}（本机基准 v${expectedBase}），请先重新比较！`, `HTTP 409 Conflict: remote is at v${serverVersion} (your base v${expectedBase}). Re-compare first!`));
+        emit();
+        return;
+      }
+
+      // 3. Monotonic Server Allocation: serverVersion + 1 (keeps all historical versions intact!)
+      const nextRev = serverVersion + 1;
+      const devName = state.clients.find((c) => c.id === state.miniClientId)?.name || 'MacBook Pro';
+      s.backupVersions.push({
+        rev: nextRev,
+        time: simYMDHM(),
+        device: devName,
+        msgCount: s.messages.length,
+        contentHash: payloadHash,
+        messages: JSON.parse(JSON.stringify(s.messages)),
+      });
       s.cloud = true;
-      s.remoteRevision = s.localRevision;
-      s.backupVersions.push({ rev: s.remoteRevision, time: nowYMDHM(), msgCount: s.messages.length, messages: JSON.parse(JSON.stringify(s.messages)) });
-      toast(tr('', `已备份会话修订 v${s.remoteRevision}`, `Backed up session rev v${s.remoteRevision}`));
+      s.remoteLatestVersion = nextRev;
+      s.lastSeenRemoteVersion = nextRev;
+      s.hasUnsavedLocalChanges = false;
+      s.lastBackupConflict = null;
+      s.lastBackupReceipt = { rev: nextRev, idempotent: false, base: expectedBase, time: simHMS() };
+      toast(tr('', `备份成功：服务端分配新版本 v${nextRev}（携带基准 v${expectedBase}，历史版本全部保留）`, `Backed up: Server allocated v${nextRev} (base v${expectedBase}; all history preserved)`));
+      emit();
+    },
+    // Review Bar helper: Simulate another device committing a newer version behind local client's back
+    simulateOtherDeviceSessionBackup(sessId) {
+      const targetId = sessId || state.selectedSessionId;
+      const s = state.sessions.find((x) => x.id === targetId);
+      if (!s) return;
+      const latest = s.backupVersions.length ? s.backupVersions[s.backupVersions.length - 1] : null;
+      const serverVersion = latest ? latest.rev : 0;
+      const nextRev = serverVersion + 1;
+      const remoteMsgs = JSON.parse(JSON.stringify(latest ? latest.messages : s.messages));
+      remoteMsgs.push({ id: `m-peer-${nextRev}`, role: 'user', time: simHMS().slice(0, 5), text: `[Mac mini 抢先提交] 远端设备已写入版本 v${nextRev} 的新对话内容。` });
+      s.backupVersions.push({
+        rev: nextRev,
+        time: simYMDHM(),
+        device: 'Mac mini（其他设备）',
+        msgCount: remoteMsgs.length,
+        contentHash: global.TMMessageHash(remoteMsgs),
+        messages: remoteMsgs,
+      });
+      s.cloud = true;
+      s.remoteLatestVersion = nextRev;
+      // Intentionally DO NOT advance s.lastSeenRemoteVersion so Client's next backup triggers HTTP 409!
+      toast(tr('', `已模拟「Mac mini」抢先提交会话 ${s.id} 至远端 v${nextRev}（本机所见基准仍为 v${s.lastSeenRemoteVersion}）`, `Simulated concurrent commit by Mac mini to v${nextRev} (local base still v${s.lastSeenRemoteVersion})`));
+      emit();
+    },
+    openSessionConflictCompare(sessId) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      if (!s) return;
+      const latest = s.backupVersions[s.backupVersions.length - 1];
+      state.drawer = {
+        type: 'session-conflict-compare',
+        sessId: s.id,
+        expectedBase: s.lastSeenRemoteVersion,
+        remoteLatestRev: s.remoteLatestVersion,
+        remoteDevice: latest ? latest.device : '其他设备',
+        remoteTime: latest ? latest.time : '',
+        localMessages: JSON.parse(JSON.stringify(s.messages)),
+        remoteMessages: latest ? JSON.parse(JSON.stringify(latest.messages)) : [],
+      };
+      emit();
+    },
+    resolveSessionConflict(sessId, choice) {
+      const s = state.sessions.find((x) => x.id === sessId);
+      if (!s) return;
+      const latest = s.backupVersions[s.backupVersions.length - 1];
+      if (choice === 'adopt-remote' && latest) {
+        s.messages = JSON.parse(JSON.stringify(latest.messages));
+        s.lastSeenRemoteVersion = latest.rev;
+        s.restoredFromVersion = latest.rev;
+        s.hasUnsavedLocalChanges = false;
+        s.lastBackupConflict = null;
+        toast(tr('', `已采用远端最新版本 v${latest.rev}`, `Adopted remote latest v${latest.rev}`));
+      } else if (choice === 'rebase-local') {
+        s.lastSeenRemoteVersion = s.remoteLatestVersion;
+        s.lastBackupConflict = null;
+        s.hasUnsavedLocalChanges = true;
+        toast(tr('', `已确认差异并将基准更新为 v${s.lastSeenRemoteVersion}，现在可提交本地改动为 v${s.remoteLatestVersion + 1}`, `Rebased to v${s.lastSeenRemoteVersion}; ready to submit as v${s.remoteLatestVersion + 1}`));
+      }
+      state.drawer = null;
       emit();
     },
     openRestoreSessionDrawer(sessId, rev) {
@@ -1063,10 +1734,10 @@
         targetRev: bv.rev,
         targetTime: bv.time,
         targetMsgCount: bv.msgCount,
-        currentLocalRev: s.localRevision,
-        currentRemoteRev: s.remoteRevision,
+        remoteLatestVersion: s.remoteLatestVersion,
+        lastSeenRemoteVersion: s.lastSeenRemoteVersion,
         currentMsgCount: s.messages.length,
-        hasUnsavedLocal: s.localRevision > s.remoteRevision,
+        hasUnsavedLocal: !!s.hasUnsavedLocalChanges,
         unsavedMsgs,
       };
       emit();
@@ -1082,28 +1753,36 @@
           id: copyId,
           title: `${s.title} (${tr('', '本地保留副本', 'Local Copy')})`,
           cloud: false,
-          remoteRevision: 0,
+          remoteLatestVersion: 0,
+          lastSeenRemoteVersion: 0,
+          restoredFromVersion: null,
+          hasUnsavedLocalChanges: true,
+          lastBackupConflict: null,
+          lastBackupReceipt: null,
           backupVersions: [],
-          restoredFromRev: null,
         });
       }
+      // Repair #4: Restore replaces local messages & sets restoredFromVersion, KEEPING remoteLatestVersion, lastSeenRemoteVersion, and all historical backupVersions intact!
       s.messages = JSON.parse(JSON.stringify(bv.messages));
-      s.localRevision = bv.rev;
-      s.restoredFromRev = bv.rev;
+      s.restoredFromVersion = bv.rev;
+      const latest = s.backupVersions[s.backupVersions.length - 1];
+      s.hasUnsavedLocalChanges = latest ? (global.TMMessageHash(s.messages) !== latest.contentHash) : true;
+      s.lastBackupConflict = null;
+      s.lastBackupReceipt = null;
       state.drawer = null;
       toast(keepLocalCopy
-        ? tr('', `已保留本地副本，并将原会话还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Kept local copy and restored session to backup v${bv.rev}`)
-        : tr('', `已还原至备份版本 v${bv.rev}（${bv.msgCount} 条消息）`, `Restored backup v${bv.rev} (${bv.msgCount} messages)`));
+        ? tr('', `已保留本地副本，并将本机内容还原自历史版本 v${bv.rev}（远端最新仍为 v${s.remoteLatestVersion}）`, `Kept local copy and restored v${bv.rev} (remote latest remains v${s.remoteLatestVersion})`)
+        : tr('', `已将本机内容还原自历史版本 v${bv.rev}（远端最新仍为 v${s.remoteLatestVersion}，v1..v${s.remoteLatestVersion} 仍可取回）`, `Restored from v${bv.rev} (remote latest remains v${s.remoteLatestVersion})`));
       emit();
     },
     addSessionCorrection(sessId, msgId, text, targetSkillId) {
       const clean = (text || '').trim();
-      if (!clean) { toast(tr('', '请输入具体的纠正意见，不能提交空白', 'Correction text cannot be empty')); return; } // i24
+      if (!clean) { toast(tr('', '请输入具体的纠正意见，不能提交空白', 'Correction text cannot be empty')); return; }
       const s = state.sessions.find((x) => x.id === sessId);
       if (!s) return;
       s.corrections.push({
         id: 'cor-' + Date.now(), targetMsgId: msgId, text: clean,
-        targetSkillId: targetSkillId || null, // null = 仅保留记录
+        targetSkillId: targetSkillId || null,
         applied: false, appliedRev: null,
       });
       state.drawer = null;
@@ -1129,7 +1808,7 @@
       emit();
     },
 
-    // --- 7. Skills (i25-i28: Offline/Pairing Guard, Dual-Side Hash Concurrency, Tool Write vs Scan) ---
+    // --- 7. Skills ---
     toggleSkillTool(skillId, toolId) {
       const sk = state.skills.find((x) => x.id === skillId);
       const ts = sk?.toolsState?.[toolId];
@@ -1169,12 +1848,9 @@
     syncSkillDirection(skillId, direction, confirmed, expectedHashes) {
       const sk = state.skills.find((x) => x.id === skillId);
       if (!sk) return;
-      // Strictly enforce online + backup paired for BOTH push & pull!
       if (state.serverOffline) { toast(tr('', 'Server 已断开，两侧内容均未修改', 'Server offline; neither side modified')); return; }
       if (!state.backupPairing.miniPaired) { actions.redirectBackupPairing('skills', skillId); return; }
-      // Require compare before overwriting!
       if (!sk.comparedHashes) { toast(tr('', '请先点击「比较版本」核对差异后再同步', 'Compare local vs remote versions first')); return; }
-      // Check BOTH source AND destination digests against compared snapshot (and drawer-bound expectedHashes on confirm)!
       const baseline = expectedHashes || sk.comparedHashes;
       const localChanged = sk.localHash !== baseline.localHash || sk.localHash !== sk.comparedHashes.localHash;
       const remoteChanged = sk.remoteHash !== baseline.remoteHash || sk.remoteHash !== sk.comparedHashes.remoteHash;
@@ -1237,7 +1913,7 @@
     },
     setSkillScanState(scanState) {
       state.skillScanState = scanState;
-      if (scanState === 'empty') { state.selectedSkillId = null; }
+      if (scanState === 'empty') state.selectedSkillId = null;
       else if (!state.selectedSkillId && state.skills.length) state.selectedSkillId = state.skills[0].id;
       emit();
     },
@@ -1268,13 +1944,28 @@
     },
   };
 
+  function resolveRouteForPreview(route) {
+    if (!route || route.mode !== 'managed') return route;
+    const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) : null;
+    const activeKey = dev && dev.status === 'active' ? findActiveGeneration(dev) : null;
+    if (dev && activeKey) {
+      return { ...route, deviceId: dev.id, gatewayKeyGen: activeKey.gen, gatewayKeyHash: activeKey.keyHash, token: activeKey.tokenMasked, hasCredential: true };
+    }
+    return { ...route, token: '(unbound)', hasCredential: false };
+  }
+
   global.TM = {
     getState: () => state,
     actions,
+    getSimNowMs,
     buildToolFiles,
+    resolveRouteForPreview,
     buildUnifiedDiff,
     hasPendingDraft,
+    getManagedLiveTargets,
     getManagedToolIds,
+    findActiveGeneration,
+    findPendingGeneration,
     tr,
     toast,
     subscribe(fn) { listeners.add(fn); },

@@ -1,4 +1,4 @@
-/* TraceMason 0.0.1 — Client Mini Views (Full i18n, Accessible Controls, Honest Empty/Unconfigured States) */
+/* TraceMason 0.0.1 — Client Mini Views (Aligned to Unified Clock, LiveConfig Rotation & Monotonic Session Versioning) */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -14,7 +14,7 @@
     tools: '<svg class="ico" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
     chat: '<svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     spark: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>',
-    settings: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
+    settings: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
   };
 
   function toolStatusLabel(state, t) {
@@ -87,8 +87,8 @@
             <div>
               <strong>${tr('', '当前线路有未应用草稿（待应用）', 'Pending unapplied draft on active route')}</strong>
               <div style="font-size:12px;margin-top:3px">
-                ${tr('', '磁盘实际生效', 'Live on disk')}${sep}<code>${esc(live.model)}</code> (${esc(authModeBadge(live.authMode) || live.mode)}) →
-                ${tr('', '草稿待写入', 'Draft')}${sep}<code>${esc(draftRoute.model)}</code> (${esc(authModeBadge(draftRoute.authMode) || draftRoute.mode)})
+                ${tr('', '磁盘实际生效', 'Live on disk')}${sep}<code>${esc(live.model)}</code> (${esc(live.mode)}) →
+                ${tr('', '草稿待写入', 'Draft')}${sep}<code>${esc(draftRoute.model)}</code> (${esc(draftRoute.mode)})
               </div>
             </div>
             <div class="row">
@@ -103,15 +103,17 @@
           <div class="hero-top">
             <div class="row">
               <span class="pill ${live.mode === 'managed' ? 'ok' : 'blue'}">${live.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+              ${live.mode === 'managed' ? `<span class="pill purple">Gen-${esc(live.gatewayKeyGen)}</span>` : ''}
               ${authModeBadge(live.authMode) ? `<span class="pill">${esc(authModeBadge(live.authMode))}</span>` : ''}
               ${pendingDraft ? `<span class="pill warn">${tr('', '有草稿待应用', 'Draft Pending')}</span>` : ''}
             </div>
-            <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · ${tool.lastWrite && tool.lastWrite.ok ? tr('', `磁盘回读 (${tool.lastWrite.readbackHash})`, `Disk readback (${tool.lastWrite.readbackHash})`) : tr('', '磁盘回读一致', 'Disk matched')}</span>
+            <span style="font-size:12px;color:#a1a1aa">${esc(tool.cliVersion)} · rev ${tool.configRevision} · ${tool.lastWrite && tool.lastWrite.ok ? tr('', `磁盘回读 (${tool.lastWrite.readbackHash})`, `Disk readback (${tool.lastWrite.readbackHash})`) : tr('', '磁盘回读一致', 'Disk matched')}</span>
           </div>
           <h2>${esc(live.name)}</h2>
           <div class="hero-meta">
             <span>${tr('', '磁盘生效模型', 'Live Model')}${sep}<strong>${esc(live.model)}</strong></span>
             <span>${tr('', '地址', 'Endpoint')}${sep}<code>${esc(live.baseUrl)}</code></span>
+            ${live.mode === 'managed' ? `<span>${tr('', '绑定设备 / 代次', 'Device / Gen')}${sep}<code>${esc(live.deviceId || '—')}</code> · <strong>Gen-${esc(live.gatewayKeyGen)}</strong></span>` : ''}
           </div>
           <div class="route-bar">
             <span class="route-node">${esc(tool.name)} CLI</span>
@@ -141,11 +143,13 @@
             <div class="row">
               <span class="pill ${verifyIsStale ? 'warn' : tool.lastVerify.ok ? 'ok' : 'danger'}">${verifyIsStale ? tr('', '历史验证（线路已变更）', 'Historical (Route Changed)') : esc(tr(tool.lastVerify.disposition, tool.lastVerify.disposition, tool.lastVerify.disposition))}</span>
               <strong>${esc(tool.lastVerify.routeName)}</strong>
+              ${tool.lastVerify.keyGen !== undefined && tool.lastVerify.mode === 'managed' ? `<span class="pill">Gen-${esc(tool.lastVerify.keyGen)}</span>` : ''}
               ${tool.lastVerify.reqId ? `<code>${esc(tool.lastVerify.reqId)}</code>` : ''}
             </div>
             <div class="row">
               <span class="pill num">${tr('', '上游调用', 'Upstream')}${sep}+${tool.lastVerify.upstreamDelta}</span>
-              ${tool.lastVerify.mode === 'managed' && tool.lastVerify.reqId ? `<button type="button" class="btn btn-sm" data-act="inspect-audit" data-req="${esc(tool.lastVerify.reqId)}" data-tool="${tool.id}">${tr('viewAuditLink')}</button>` : ''}
+              ${tool.lastVerify.recoveryAction === 'open-device-settings' ? `<button type="button" class="btn btn-sm btn-primary" data-act="client-nav" data-nav="settings" data-sub="device">${tr('', '前往续领 / 重新绑定', 'Renew / Re-bind')}</button>` : ''}
+              ${tool.lastVerify.mode === 'managed' && tool.lastVerify.reqId && tool.lastVerify.kind !== 'admission_rejected' ? `<button type="button" class="btn btn-sm" data-act="inspect-audit" data-req="${esc(tool.lastVerify.reqId)}" data-tool="${tool.id}">${tr('viewAuditLink')}</button>` : ''}
             </div>
           </div>
           <div style="font-size:13px;color:var(--text-2)">${esc(tool.lastVerify.message)}</div>
@@ -167,12 +171,12 @@
                   ${curHasDraft ? `<span class="pill warn">${tr('', '待应用', 'Pending Apply')}</span>` : ''}
                   <span class="pill ${r.mode === 'managed' ? 'purple' : 'blue'}">${r.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
                   ${authModeBadge(r.authMode) ? `<span class="pill">${esc(authModeBadge(r.authMode))}</span>` : ''}
-                  ${!r.hasCredential && r.authMode !== 'official_oauth' ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : ''}
+                  ${!r.hasCredential && r.mode !== 'managed' && r.authMode !== 'official_oauth' ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : ''}
                 </div>
                 <div class="row-sub"><code>${esc(r.baseUrl)}</code> · <code>${esc(r.model)}</code></div>
               </div>
               <div class="row">
-                <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}" data-route="${r.id}">${!r.hasCredential && r.authMode !== 'official_oauth' ? tr('', '补填凭据', 'Add Key') : tr('editRoute')}</button>
+                <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}" data-route="${r.id}">${!r.hasCredential && r.mode !== 'managed' && r.authMode !== 'official_oauth' ? tr('', '补填凭据', 'Add Key') : tr('editRoute')}</button>
                 <button type="button" class="btn btn-sm" data-act="open-file-preview" data-tool="${tool.id}" data-route="${r.id}">${tr('previewFiles')}</button>
                 ${curHasDraft
                   ? `<button type="button" class="btn btn-sm" data-act="discard-draft" data-tool="${tool.id}">${tr('', '放弃', 'Discard')}</button>
@@ -199,14 +203,12 @@
       if (state.sessionFilterSource === 'cloud' && !s.cloud) return false;
       if (state.sessionFilterRecency !== 'all' && s.recency !== state.sessionFilterRecency) return false;
       if (!q) return true;
-      // i21: Full-text search across title, project, ID, AND all message bodies!
       return s.title.toLowerCase().includes(q)
         || s.project.toLowerCase().includes(q)
         || s.id.toLowerCase().includes(q)
         || s.messages.some((m) => m.text.toLowerCase().includes(q));
     });
     const active = list.find((s) => s.id === state.selectedSessionId) || null;
-    const needsRebackup = active && active.local && active.localRevision > active.remoteRevision;
 
     return `
       <div class="heading">
@@ -250,7 +252,7 @@
                 <span class="num">${esc(s.time.slice(5))}</span>
               </div>
               <div class="row-between" style="margin-top:4px">
-                <span style="font-size:11px;color:var(--text-3)">${esc(s.device)}</span>
+                <span style="font-size:11px;color:var(--text-3)">${esc(s.device)}${s.remoteLatestVersion ? ` · 远端 v${s.remoteLatestVersion}` : ''}</span>
                 <span class="pill ${s.local && s.cloud ? 'ok' : s.local ? 'blue' : 'purple'}">${s.local && s.cloud ? tr('syncedBoth') : s.local ? tr('localOnly') : tr('remoteOnly')}</span>
               </div>
               ${matchedMsg ? `<div class="snippet">${tr('', '正文命中', 'Match')}${sep}${esc(matchedMsg.text)}</div>` : ''}
@@ -263,16 +265,43 @@
             <div class="row-between" style="padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px">
               <div>
                 <div style="font-size:16px;font-weight:700">${esc(active.title)}</div>
-                <div style="font-size:12px;color:var(--text-3)">${esc(active.project)} · ${esc(active.tool)} · <code>${esc(active.dir)}</code> · <code>${esc(active.id)}</code> · v${active.localRevision}/${active.remoteRevision}</div>
+                <div style="font-size:12px;color:var(--text-3)">${esc(active.project)} · ${esc(active.tool)} · <code>${esc(active.dir)}</code> · <code>${esc(active.id)}</code></div>
               </div>
               <div class="row">
                 ${!active.local
                   ? `<button type="button" class="btn btn-primary btn-sm" data-act="fetch-session" data-id="${active.id}">${tr('', '1. 取回至本机', '1. Download Local')}</button>`
                   : `<button type="button" class="btn btn-primary btn-sm" data-act="launch-session" data-id="${active.id}">${tr('', '在原 CLI 继续', 'Resume in CLI')}</button>`}
                 ${active.local ? `<button type="button" class="btn btn-sm" data-act="append-msg" data-id="${active.id}">${tr('', '补充消息', 'Add Message')}</button>` : ''}
-                ${needsRebackup ? `<button type="button" class="btn btn-sm" data-act="backup-session" data-id="${active.id}">${active.cloud ? tr('', '再次备份 (待上传)', 'Back Up New Rev') : tr('', '备份此会话', 'Back Up')}</button>` : ''}
+                ${active.local && active.hasUnsavedLocalChanges
+                  ? `<button type="button" class="btn btn-sm btn-primary" data-act="backup-session" data-id="${active.id}">${active.cloud ? tr('', `备份新版 (base v${active.lastSeenRemoteVersion})`, `Back Up (base v${active.lastSeenRemoteVersion})`) : tr('', '备份此会话', 'Back Up')}</button>`
+                  : (active.local && active.cloud ? `<button type="button" class="btn btn-sm" data-act="backup-session" data-id="${active.id}">${tr('', '重发提交 (验幂等)', 'Retry Submit')}</button>` : '')}
               </div>
             </div>
+
+            <div class="row" style="margin-bottom:10px;gap:6px">
+              <span class="pill blue">${tr('', '远端最新', 'Remote Latest')}${sep}${active.remoteLatestVersion ? `v${active.remoteLatestVersion}` : tr('', '无', 'None')}</span>
+              <span class="pill">${tr('', '上次所见基准', 'Last Seen Base')}${sep}v${active.lastSeenRemoteVersion || 0}</span>
+              <span class="pill ${active.restoredFromVersion ? 'purple' : ''}">${tr('', '本次恢复来源', 'Restored From')}${sep}${active.restoredFromVersion ? `v${active.restoredFromVersion}` : '—'}</span>
+              <span class="pill ${active.hasUnsavedLocalChanges ? 'warn' : 'ok'}">${active.hasUnsavedLocalChanges ? tr('', '本地有未备份修改', 'Unsaved Local Changes') : tr('', '本地已同步', 'Synced')}</span>
+            </div>
+
+            ${active.lastBackupConflict ? `
+              <div class="callout danger">
+                <div class="row-between">
+                  <div>
+                    <strong>HTTP 409 · ${tr('', '远端版本冲突（另一设备已抢先提交）', 'Backup Conflict (Concurrent Commit)')}</strong>
+                    <div style="font-size:12px;margin-top:2px">${tr('', `本机提交基准为 v${active.lastBackupConflict.expectedBase}，但「${active.lastBackupConflict.remoteDevice}」已推进至远端 v${active.lastBackupConflict.actualRemoteLatest}。`, `Expected base v${active.lastBackupConflict.expectedBase}, but ${active.lastBackupConflict.remoteDevice} committed v${active.lastBackupConflict.actualRemoteLatest}.`)}</div>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary" data-act="open-sess-conflict" data-id="${active.id}">${tr('', '重新比较差异', 'Compare & Resolve')}</button>
+                </div>
+              </div>` : ''}
+
+            ${active.lastBackupReceipt ? `
+              <div class="callout ok">
+                ${active.lastBackupReceipt.idempotent
+                  ? tr('', `同内容提交幂等返回：服务端保持同一版本 v${active.lastBackupReceipt.rev}（未重复递增，${active.lastBackupReceipt.time}）`, `Idempotent retry returned same version v${active.lastBackupReceipt.rev} (${active.lastBackupReceipt.time})`)
+                  : tr('', `备份已提交：服务端分配新版本 v${active.lastBackupReceipt.rev}（提交基准 v${active.lastBackupReceipt.base} · ${active.lastBackupReceipt.time}）`, `Backup stored as v${active.lastBackupReceipt.rev} (base v${active.lastBackupReceipt.base} · ${active.lastBackupReceipt.time})`)}
+              </div>` : ''}
 
             ${active.resumeStep && active.resumeStep.error ? `
               <div class="callout danger">
@@ -284,11 +313,9 @@
                 </div>
               </div>` : ''}
 
-            ${active.restoredFromRev ? `<div class="callout ok">${tr('', `当前消息内容已还原自备份版本 v${active.restoredFromRev}`, `Current messages restored from backup v${active.restoredFromRev}`)}</div>` : ''}
-
             ${active.backupVersions.length > 0 ? `
               <div class="row" style="margin-bottom:10px;font-size:12px;color:var(--text-3)">
-                <span>${tr('', '历史备份版本（点击预览影响并恢复）', 'Backup versions')}${sep}</span>
+                <span>${tr('', '远端历史版本（均可随时取回）', 'Remote History')}${sep}</span>
                 ${active.backupVersions.map((bv) => `<button type="button" class="btn btn-sm" data-act="open-restore-sess" data-id="${active.id}" data-rev="${bv.rev}">v${bv.rev} (${bv.msgCount}${tr('', '条', ' msgs')})</button>`).join('')}
               </div>` : ''}
 
@@ -412,8 +439,8 @@
                     </div>
                   </div>
                 </div>` : ''}
-              ${localChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后本机文件已变动（摘要不一致），已阻止远端覆盖，请重新比较。', 'Local changed after compare; restore blocked. Re-compare first.')}</div>` : ''}
-              ${remoteChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后远端版本已变动（摘要不一致），已阻止本机上传覆盖，请重新比较。', 'Remote changed after compare; upload blocked. Re-compare first.')}</div>` : ''}
+              ${localChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后本机文件已变动（摘要不一致），已阻止覆盖，请重新比较。', 'Local changed after compare; sync blocked. Re-compare first.')}</div>` : ''}
+              ${remoteChangedAfterCompare ? `<div class="callout danger">${tr('', '比较后远端版本已变动（摘要不一致），已阻止覆盖，请重新比较。', 'Remote changed after compare; sync blocked. Re-compare first.')}</div>` : ''}
 
               <div class="grid grid-2" style="margin-bottom:14px">
                 <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', '本机正文', 'Local')} (${esc(sk.localVer)} · <code>${esc(sk.localHash)}</code>)</div><div class="code-box">${esc(sk.localContent)}</div></div>
@@ -451,9 +478,12 @@
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
     const sub = state.clientSettingsSub;
-    // i20: NEVER fall back to clients[0] when miniClientId is unbound!
     const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) || null : null;
-    const managedTools = global.TM.getManagedToolIds();
+    const now = global.TM.getSimNowMs();
+    const activeKey = dev ? global.TM.findActiveGeneration(dev) : null;
+    const sessionExpired = dev && dev.status === 'active' && (!dev.sessionExpiresAtMs || now >= dev.sessionExpiresAtMs);
+    const keyExpired = activeKey && now >= activeKey.expiresAtMs;
+    const liveTargets = dev ? global.TM.getManagedLiveTargets(dev.id) : [];
 
     return `
       <div class="heading"><div><h1>${tr('navSettings')}</h1><p>${tr('', '通用设置、设备与服务器连接、本机只读诊断', 'General, Devices & Server, Local Diagnostics')}</p></div></div>
@@ -482,18 +512,30 @@
             <div class="row">
               <input id="mini-srv-url" class="input" style="flex:1" value="${esc(state.miniServerUrl)}" placeholder="https://127.0.0.1:8769" />
               <button type="button" class="btn btn-sm" data-act="save-srv-url">${tr('save')}</button>
+              ${dev ? `<button type="button" class="btn btn-sm" data-act="query-device-identity">${tr('', '查询设备身份', 'Check Session')}</button>` : ''}
               ${dev ? `<button type="button" class="btn btn-sm btn-danger" data-act="unbind-mini">${tr('', '解除绑定', 'Unbind')}</button>` : ''}
             </div>
           </div>
         </div>
 
+        ${state.lastDeviceIdentityCheck ? `
+          <div class="callout ${state.lastDeviceIdentityCheck.ok ? 'ok' : 'danger'}">
+            <strong>[${esc(state.lastDeviceIdentityCheck.code)}]</strong> ${esc(state.lastDeviceIdentityCheck.message)}
+          </div>` : ''}
+
         <div class="grid grid-2">
           <div class="panel panel-pad">
             <div class="row-between" style="margin-bottom:8px">
-              <strong>${tr('', '1. 网关设备激活', '1. Device Activation')}</strong>
-              <span class="pill ${dev && dev.status === 'active' ? 'ok' : 'warn'}">${dev ? tr(dev.status, dev.status, dev.status) : tr('', '未绑定', 'Unbound')}</span>
+              <strong>${tr('', '1. 网关设备激活与会话', '1. Device Activation & Session')}</strong>
+              <span class="pill ${dev && dev.status === 'active' ? (sessionExpired ? 'danger' : 'ok') : 'warn'}">${dev ? (sessionExpired ? tr('', '会话已到期', 'Session Expired') : tr(dev.status, dev.status, dev.status)) : tr('', '未绑定', 'Unbound')}</span>
             </div>
-            ${dev ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${esc(dev.name)} (<code>${esc(dev.id)}</code>)<br/>${tr('', '会话到期', 'Session expires')}${sep}${esc(dev.sessionExpiresAt)}<br/>${tr('', '凭据到期', 'Key expires')}${sep}${esc(dev.keyExpiresAt)}</div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '请输入管理员签发的一次性激活码完成设备绑定。', 'Enter the one-time activation code issued by Server admin.')}</div>`}
+            ${dev ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.7">
+              ${esc(dev.name)} (<code>${esc(dev.id)}</code> · rev ${dev.revision})<br/>
+              ${tr('', '设备会话到期（管身份/续领/确认）', 'Device Session (identity/renew/ack)')}${sep}<code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code>
+              <span class="pill ${sessionExpired ? 'danger' : 'ok'}">${sessionExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')}</span><br/>
+              ${tr('', '7 天网关 Key 到期（管模型转发）', '7-Day Gateway Key (forwarding)')}${sep}<code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code>
+              ${activeKey ? `<span class="pill ${keyExpired ? 'danger' : 'ok'}">Gen-${activeKey.gen} · ${keyExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')}</span>` : ''}
+            </div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '请输入管理员签发的一次性激活码完成设备绑定。', 'Enter the one-time activation code issued by Server admin.')}</div>`}
             <div class="row">
               <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入一次性激活码', 'Enter one-time code')}" value="" />
               <button type="button" class="btn btn-primary btn-sm" data-act="mini-activate">${tr('', '激活绑定', 'Activate')}</button>
@@ -518,13 +560,22 @@
             <div class="row-between" style="margin-bottom:10px">
               <div>
                 <strong>${tr('', '七天网关凭据轮换', '7-Day Gateway Key Rotation')}</strong>
-                <div style="font-size:12px;color:var(--text-3)">${tr('', '当前代次', 'Active Gen')}${sep}Gen-${dev.currentGen} · ${tr('', '受管 CLI', 'Managed CLIs')}${sep}${managedTools.length ? managedTools.join(', ') : tr('', '0 个', '0')}</div>
+                <div style="font-size:12px;color:var(--text-3)">
+                  ${tr('', '当前活动代次', 'Active Gen')}${sep}Gen-${dev.currentGen} ·
+                  ${tr('', '本机 liveConfig 受管 CLI', 'Live Managed CLIs')}${sep}${liveTargets.length ? liveTargets.map((t) => `${t.toolId}(${t.accountId}, rev ${t.configRevision}, Gen-${t.gatewayKeyGen})`).join('、') : tr('', '0 个', '0')}
+                </div>
               </div>
               <div class="row">
                 <button type="button" class="btn btn-sm" data-act="rot-start" data-dev="${dev.id}" ${dev.pendingGen ? 'disabled' : ''}>${tr('', '发起续领', 'Start Renewal')}</button>
                 ${dev.pendingGen ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-retire" data-dev="${dev.id}">${tr('', '确认并退役旧代', 'Confirm & Retire Old Gen')}</button>` : ''}
               </div>
             </div>
+
+            ${state.lastRotationError ? `
+              <div class="callout danger">
+                <strong>[${esc(state.lastRotationError.code)}]</strong> ${esc(state.lastRotationError.message)}
+              </div>` : ''}
+
             ${dev.pendingGen ? (Object.keys(dev.toolRotations).length ? `
               <div class="panel" style="margin:0">
                 ${Object.entries(dev.toolRotations).map(([tid, rt]) => `
@@ -532,6 +583,7 @@
                     <div class="row-body">
                       <div class="row-title">
                         <code>${esc(tid)}</code>
+                        <span class="pill">${esc(rt.accountId)} · rev ${rt.configRevision} · Gen-${rt.targetGen}</span>
                         <span class="pill ${rt.stage === 'audit_confirmed' ? 'ok' : rt.stage === 'verify_failed' ? 'danger' : 'warn'}">${esc(rt.stage)}</span>
                         ${rt.verifyReqId ? `<code>${esc(rt.verifyReqId)}</code>` : ''}
                       </div>
@@ -543,7 +595,7 @@
                       ${rt.stage === 'cli_verified' ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-confirm-audit" data-dev="${dev.id}" data-tool="${tid}">${tr('', '确认服务端审计', 'Confirm Audit')}</button>` : ''}
                     </div>
                   </div>`).join('')}
-              </div>` : `<div class="callout warn">${tr('', '当前无受管 CLI，暂不自动退役旧代。', '0 managed CLIs detected; old gen not automatically retired.')}</div>`) : ''}
+              </div>` : `<div class="callout warn">${tr('', '当前 liveConfig 中零个受管 CLI；零受管 CLI 轮换确认规则仍为待定产品决策，暂不自动退役旧代。', '0 live managed CLIs; 0-CLI rotation confirmation rule is TBD (old gen not auto-retired).')}</div>`) : ''}
           </div>` : ''}` : ''}
 
       ${sub === 'diagnostics' ? `
