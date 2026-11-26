@@ -3,34 +3,34 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason · 产品交互原型</title>
+  <title>TraceMason · 完整功能交互原型（Client Mini × Core Service）</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="stage-bar">
     <div class="stage-brand">
-      <span class="stage-mark">T<span>m</span></span>
+      <span class="stage-mark">Tm</span>
       <span>TraceMason</span>
     </div>
 
-    <div class="stage-switch" role="tablist" aria-label="视图切换">
+    <div class="stage-switch" role="tablist" aria-label="双端切换">
       <button class="stage-btn active" data-surface="client">macOS 客户端</button>
       <button class="stage-btn" data-surface="service">服务端控制台</button>
-      <button class="stage-btn" data-surface="split">双端并排查看</button>
+      <button class="stage-btn" data-surface="split">双端并排联调</button>
     </div>
 
     <div class="stage-meta">
-      <span>双端状态实时同步</span>
-      <button class="stage-reset" data-act="reset">重置演示</button>
+      <button id="dark-toggle" class="btn btn-sm" data-act="toggle-dark">深色外观</button>
+      <button class="btn btn-sm" data-act="reset">重置仿真</button>
     </div>
   </header>
 
   <div id="viewport" class="viewport">
-    <div id="pane-client" class="pane pane-client"></div>
-    <div id="pane-service" class="pane pane-service hidden"></div>
+    <div id="pane-client" class="pane"></div>
+    <div id="pane-service" class="pane hidden"></div>
   </div>
 
-  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   <div id="toast-wrap" class="toast-wrap" role="status" aria-live="polite"></div>
 
   <script src="mock-data.js"></script>
