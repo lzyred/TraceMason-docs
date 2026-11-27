@@ -7,3 +7,4 @@
 - 在仓库根目录运行 `npm test`（等价于 `node acceptance/verify_repairs.js`）可复查原型状态逻辑。
 - [查看九项交付清单（Codex 设计与检查，Gemini 实现与测试）](delivery.html)
 - [双端技术架构与 Mermaid 图源](architecture.html)
+- [当前工作交接与剩余设计任务](handoff.html)

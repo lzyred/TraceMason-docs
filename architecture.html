@@ -83,8 +83,8 @@
 <li><b>活动或状态未知</b><span>保留待办并延后写入 →</span><b>等待空闲</b></li>
 <li><b>受管工具空闲</b><span>逐工具写入、回读、真实请求 →</span><b>新代次验证</b></li>
 <li><b>全部受管工具通过</b><span>校验授权 revision 后退役旧代 →</span><b>服务端确认</b></li>
-<li><b>零受管工具</b><span>禁止空集合触发自动确认 →</span><b>等待确认</b></li>
-</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零工具规则是本版设计决定。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+<li><b>零受管工具</b><span>候选：延后确认 →</span><b>等待确认</b></li>
+</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零工具规则待产品评审。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
   n0[&quot;管理员&quot;]
   n1[&quot;设备与授权&quot;]
   n0 --&gt;|&quot;按稳定 ID 签发激活码&quot;| n1
@@ -105,7 +105,7 @@
   n10 --&gt;|&quot;校验授权 revision 后退役旧代&quot;| n11
   n12[&quot;零受管工具&quot;]
   n13[&quot;等待确认&quot;]
-  n12 --&gt;|&quot;禁止空集合触发自动确认&quot;| n13</pre></details></section>
+  n12 --&gt;|&quot;候选：延后确认&quot;| n13</pre></details></section>
 <section><h2>会话、技能与版本恢复<small>目标时序</small></h2><ul>
 <li><b>原生会话或技能</b><span>按工具、项目及标识发现 →</span><b>Mini 本机索引</b></li>
 <li><b>本机选择</b><span>比较文件摘要与远端基准 →</span><b>差异预览</b></li>
