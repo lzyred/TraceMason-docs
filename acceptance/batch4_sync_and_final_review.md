@@ -1,13 +1,13 @@
 # 第 4 批验收回执与 0.0.1 全量交付复核总表
 
-- **复核日期**：2026-11-27
+- **复核日期**：2026-11-28
 - **最终三仓基线（分支 `v0.0.1`）**：
-  - `TraceMason-Service`：`51cbd77`（累计包含第 1 批 `524ce9c`、第 2 批 `97a3b4f`、第 4 批 `4defdfa`、方案 A 收口 `51cbd77`）
-  - `TraceMason-App`：`4c75497`（累计包含第 2 批 `6b4211a`、第 3 批 `6215db0`、第 4 批 `a0c4318`、方案 A 六项功能/UI 接线收口 `4c75497`）
-  - `TraceMason-docs`：包含 6 份全部补齐的设计规范与 4 份分批验收回执
+  - `TraceMason-Service`：`fbd332d`（累计包含第 1 批 `524ce9c`、第 2 批 `97a3b4f`、第 4 批 `4defdfa`、方案 A 到期字段 `51cbd77`、4 一级菜单与独立设置页对齐 `fbd332d`）
+  - `TraceMason-App`：`797c0db`（累计包含第 2 批 `6b4211a`、第 3 批 `6215db0`、第 4 批 `a0c4318`、方案 A 六项功能/UI 接线 `4c75497`、4 一级导航对齐 `797c0db`）
+  - `TraceMason-docs`：包含 6 份全部补齐的设计规范、4 份开发验收回执与本机独立验收报告 [build4-local-review.html](build4-local-review.html)
 - **最终通用安装包构建产物**：
-  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.1-build4-macOS-universal.dmg`（9.3 MB，macOS Universal `x86_64` + `arm64`）
-  - SHA-256：`5eebc17c702cfe70167f0ab27e562f35dfbcbd95d0f5d6ba0bac8628b2f5f715`
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.1-build5-macOS-universal.dmg`（9.3 MB，macOS Universal `x86_64` + `arm64`）
+  - SHA-256：`8e3802b0fa073d5177cc2082d25f5f5737cfeb4dc0f8a19bded3f7e5f222dcf0`
   - 校验状态：`codesign --verify --deep --strict` PASS、包内 `Smoke` 22 项 PASS、`hdiutil verify` VALID
 
 ---
@@ -49,5 +49,31 @@
 | **A5 (P1)** | 激活码/设备会话到期透出与每 CLI 轮换重试 | `TraceMason-Service/accounts/clients.py`、`web/clients.js`、`Sources/Device/GatewayDevice.swift` | `TraceMason-Service/scripts/test.sh` **57/57 PASS**、真实 Chrome `clients.html` 实测（`activate_until` → 激活后转为 `session_until` + Gen 1 到期，0 JS 报错）、`tests/Features.swift` 新旧 JSON 兼容解码 PASS、Mini 增补每工具轮换状态行与 `onlyToolID` 单工具重试 |
 | **A6 (P1)** | 活动连接「待应用」徽标与「放弃草稿」 | `Sources/Configuration/ConfigurationStore.swift`、`Sources/Application/MainView.swift` | `tests/Features.swift` **PASS**（修改活动连接模型立即检出待应用草稿、检测不触碰磁盘、回退快照后清零）+ `MainView` 行内展示「待应用」徽标与「放弃草稿」按钮 |
 
-> **收口全量验证汇总**：`TraceMason-Service/scripts/test.sh` **57/57 PASS**；`browser-check.mjs` **PASS**；`browser-privacy-check.mjs` **PASS**；`clients.html` 真实 Chrome 到期展示 **PASS**；`TraceMason-App/scripts/test.sh --require-sync` **5/5 组零跳过 PASS**（Rust 64/64、Smoke、Readiness、Features、实连 SyncRoundTrip）；`TraceMason-docs` `npm test` **14/14 PASS**；`release-version.py` 返回 `0.0.1`；`TraceMason-Client-Mini-0.0.1-build4-macOS-universal.dmg` 签名与 `hdiutil verify` **VALID**。
-> **暂缓至 `v0.0.2`**：Server Web 与 Client Mini 按 8 页日常 UI 原型的整体导航/版面重排（结构视觉改版）。
+> **收口全量验证汇总**：`TraceMason-Service/scripts/test.sh` **57/57 PASS**；`browser-check.mjs`（4 一级菜单跨页实操）**PASS**；`browser-privacy-check.mjs`（4 一级菜单与模型网关 3 子页跨页实操）**PASS**；`TraceMason-App/scripts/test.sh` **Rust 64/64 + Smoke + Readiness + Features 全过**（`--require-sync` 5/5 组零跳过实连已验）；全量 `swiftc -typecheck` **0 错 0 警告**；`TraceMason-docs` `npm test` **14/14 PASS**；`release-version.py` 返回 `0.0.1`；`TraceMason-Client-Mini-0.0.1-build5-macOS-universal.dmg` 签名与 `hdiutil verify` **VALID**。
+
+---
+
+## 四、八页一级入口逐页对照表（原型 vs `v0.0.1` 实际实现，已全部在本版对齐）
+
+不再将八页导航对齐延期至 `v0.0.2`，本版（Service `fbd332d` / App `797c0db`）已逐页完成 4+4 一级入口对齐，并同步重构浏览器回归用例为按对应菜单点击完成操作：
+
+| # | 端侧 | 原型一级入口 | 实际入口与源码实现 | 子页面 / 内部切换 | 回归用例核验方式 |
+|---|---|---|---|---|---|
+| **1** | Server | **Provider 接入** | `/`（`web/index.html`、`web/app.js`） | 账号列表、添加/编辑、目录发现、非默认模型测试 | `browser-check.mjs`：验证 4 个一级入口文案与链接，完成 3 家 Provider CRUD、非默认模型测试与删除持久化 |
+| **2** | Server | **模型网关** | `/privacy.html`（`web/privacy.html`、`web/privacy.js`） | 展开 3 子菜单：`防护工作台`（`#workspace`）、`外发记录`（`#records`）、`防护边界`（`#policy`），面包屑 `模型网关 / <子页>` | `browser-privacy-check.mjs`：验证 4 个一级入口 + 3 子菜单，执行完整工作台/策略/拦截恢复流程并经侧栏往返 `/settings.html` |
+| **3** | Server | **客户端管理** | `/clients.html`（`web/clients.html`、`web/clients.js`） | 设备列表、同名稳定 ID、激活码/会话/网关 Key 到期展示、授权与撤销 | `browser-check.mjs`：从侧栏点击「客户端管理」创建 `Browser Mini`、签发激活码并核验「激活码有效至」卡片 |
+| **4** | Server | **设置** | `/settings.html`（`web/settings.html`、`web/settings.js`，新增） | `服务与入口信息`（`/api/server-info` 只读展示 + 复制设备入口 + 三类凭据边界表） / `备份服务配对`（`device_sync.py pair` 说明与复制） | `browser-check.mjs` & `browser-privacy-check.mjs`：从侧栏点击「设置」核验 `#settings-device-url` 渲染、切换「备份服务配对」验证命令模板，再点回主菜单；`test_service.py` 校验 200 与 `?v={{VERSION}}` |
+| **5** | Client Mini | **开发工具** | `MainView.swift`（`Page.tools`） | 顶部 `Codex` / `Claude Code` / `Gemini CLI` 分段切换，当前配置、线路切换、活动连接「待应用/放弃草稿」、CLI 验证 | `Smoke` + `Readiness` + `Features` + 全量 `swiftc` 通用构建（`build5`） |
+| **6** | Client Mini | **会话** | `MainView.swift`（`Page.sessions` → `SessionBrowser.swift`） | 全部/本机/服务器筛选、正文搜索、版本历史展开预览/取回、未配对行内引导、会话纠偏→技能草稿差异预览 | `Features`（纠偏草稿/冲突保护）+ `SyncRoundTrip --require-sync`（版本与历史 `[2,1]`） |
+| **7** | Client Mini | **技能** | `MainView.swift`（`Page.skills` → `SyncPanel.swift` + `SkillToolSelection.swift`） | 已安装/服务器切换、库中存在/写入目标/CLI 发现三态、权限失败同行重试、真实历史列表接线、未配对行内引导 | `Features`（三态/占用保护/单行重试）+ `SyncRoundTrip --require-sync`（分块与原子替换） |
+| **8** | Client Mini | **设置** | `MainView.swift`（`Page.settings`） | 分段切换：`设备与服务器`（网关设备身份/分层到期/每工具轮换重试 + 独立备份服务器）、`常规与目录`（语言/托盘/CLI 目录）、`调试与诊断`（原侧栏独立 `Debug` 并入） | `Features`（设备到期解码）+ 全量 `swiftc` 通用构建（`build5`）；桌面实机交互待人工走查 |
+
+---
+
+## 五、商用上游生成 vs 设备临时 Key 经 CLI 托管调用（严格区分证据）
+
+| 验证维度 | 链路路径 | 证据来源 | 当前实测结果 | 未覆盖边界 |
+|---|---|---|---|---|
+| **A · 商用 Provider 账号生成测试** | Server 管理页 → `/api/providers/{id}/models` + `/api/providers/test` → **真实商用上游** | 独立本机验收报告 [build4-local-review.html](build4-local-review.html)（本机容器沿用原有 3 个商用账号与密钥卷） | **3/3 PASS**：<br>• OpenAI：目录 8 个，实测 `gpt-5.6-sol`，`HTTP 200`，2180 ms，`rid: 81221df4cf204292a82a55437004bf4b`<br>• Gemini：目录 15 个，实测 `gemini-3.5-flash-lite`，`HTTP 200`，22782 ms，`rid: c3380e57f082486b94ad5fdbe6ba3184`<br>• Claude：目录 17 个，实测 `claude-fable-5`，`HTTP 200`，1746 ms，`rid: 16e7c8bfa05d4928996d3f6c77e85335` | 仅证明 Server 管理台与商用上游直通正常，**不代表**设备临时 Key + CLI 托管转发已通过商用实测 |
+| **B1 · 设备临时 Key 经真实 CLI 托管调用（受控上游）** | 真实 CLI 二进制 → `18769/proxy/{id}`（`tmk_` 临时网关 Key）→ 隐私审计 → **本地受控上游** | 开发第 2 批实测回执 [batch2_deploy_device_cli_evidence.md](batch2_deploy_device_cli_evidence.md) | **2/3 CLI PASS（受控上游）**：<br>• `codex-cli 0.171.0`：`exit 0`，命中 `/up-openai/v1/responses`，返回 `OK_FROM_MANAGED_GATEWAY`，审计 `redacted`/`completed`<br>• `gemini 0.71.1`：`exit 0`，命中 `/up-gemini/v1beta/models/gemini-live-m:streamGenerateContent?alt=sse`，返回 `OK_FROM_MANAGED_GEMINI_GATEWAY`，审计 `release`/`completed`<br>• `claude`：本机 PATH 未安装，仅验证配置接管/回滚/就绪检查 | 受控本地上游，非商用上游；缺少真实 `claude` 二进制 |
+| **B2 · 设备临时 Key 经真实 CLI 托管调用（商用上游）** | 安装版 Mini 激活设备 → 真实 CLI 携 `tmk_` Key → `8769/proxy/{id}` → 隐私审计 → **真实商用上游** | 独立本机验收报告 [build4-local-review.html](build4-local-review.html) | **待独立复核（尚未宣称通过）** | 需独立验收在已部署容器与安装版 `build5` Mini 上完成：设备激活 + 真实 CLI 商用托管实发、空闲轮换、安装版语言与托盘、Terminal 会话续聊、技能 CLI 发现；`claude` 需在已装环境补测 |
