@@ -1,14 +1,14 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 工作交接</title><style>body{font:16px/1.65 system-ui;color:#17373c;max-width:930px;margin:auto;padding:24px}td,th{padding:10px;text-align:left;border-bottom:1px solid #bcd1cc;vertical-align:top}table{border-collapse:collapse}a{color:#106657}h2{margin-top:2em}</style><main>
 <h1>0.0.1 工作交接 · 2026-11-27</h1>
 <p>给接手设计与检查的 Codex，以及负责实现与测试的 Gemini。目标是让管理员接入上游 API，让用户用 Mini 接管已有 CLI，并能管理会话和技能。开发在三个仓库原目录的 v0.0.1 分支进行。</p>
-<nav><a href="design/gemini-vision/index.html">八页交互基线</a> · <a href="architecture.html">服务边界与数据流</a> · <a href="delivery.html">九项源码映射与用户操作</a> · <a href="acceptance/daily_ui_acceptance_report.md">原型走查</a></nav>
+<nav><a href="design/gemini-vision/index.html">八页交互基线</a> · <a href="architecture.html">服务边界与数据流</a> · <a href="delivery.html">九项源码映射与用户操作</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="rotation-spec.html">七天轮换状态表</a> · <a href="acceptance/daily_ui_acceptance_report.md">原型走查</a></nav>
 <h2>接手时的事实</h2><ul><li>Docs 总体架构基线 d3593ea。原型有 14 项模拟回归，运行入口为 npm test。</li><li>Service 33177eb 已有账号、目录、生成测试、设备、隐私及备份代码和统一测试入口。App f8a4458 已有三款 CLI 适配、设备、会话、技能及测试入口。这两个提交主要改善工程测试入口。</li><li>依据当前交接，目标 Server 待部署、目标 Mini 待安装。源代码、原型截图和测试入口分别记录；实际用户流程的通过状态等待对应构建与证据。</li></ul>
-<h2>Gemini 可领取的第一项</h2><p>进入 Server 的 Provider 接入，保存账号 B，取该账号的上游模型目录，选非默认模型 M 后发送。复用 GET /api/providers/{id}/models 和 POST /api/providers/test。登记实际账号 ID、协议、模型、状态、耗时及可用的请求 ID。上游凭据留在服务端。</p><p>用可区分的账号和受控上游核对实发模型及鉴权归属。覆盖旧目录迟到、目录为空、手填模型、缺凭据零外发、目录 200 但生成 404，以及修正后重试。三种协议分别提交结果。真实上游单列模型及结果。此项由管理浏览器完成，无需安装 Mini。</p>
+<h2>Gemini 可领取的第一项（<strong>受控上游与管理浏览器验收已完成 · Service <code>524ce9c</code></strong>）</h2><p>已对齐实发 <code>model</code> 快照回传与展示、版本化 Gemini 地址前缀、账号 ID + 序号双绑定目录隔离及空目录/不可用文案区分。56 项 <code>unittest</code>、原有 <code>browser-check.mjs</code> 与 8 场景受控上游管理台浏览器验收均已通过，详见 <a href="acceptance/batch1_provider_evidence.md">第 1 批验收回执</a>（真实外部上游结果待管理员凭据授权后单列补测）。</p>
 <h2>Codex 手中尚未完成的设计与检查</h2><table><thead><tr><th>任务</th><th>接手后应补的决定或证据</th><th>何时能交给 Gemini</th></tr></thead><tbody>
 <tr><td>部署与设置</td><td>在部署图标明本机与异机的管理、设备、备份地址来源，核对 HTTP、卷持久化、错误入口和恢复步骤。明确语言、Debug 与服务端只读信息的归属。</td><td>管理员和使用者各能按一条路径从安装走到连接；错误地址有可观测结果。</td></tr>
 <tr><td>设备身份与授权</td><td>补激活、重发、过期、撤销、设备会话失效与账号授权变更的状态表。两台同名设备用稳定 ID 区分；对旧配对数据给出迁移与回退方案。</td><td>每个事件有调用者、持久化对象、返回状态及另一端刷新动作。</td></tr>
-<tr><td>三款 CLI 接管</td><td>逐款对照 CC Switch 与脱敏原生样本，落表配置目录覆盖、环境来源、鉴权优先级、安装探测、双文件中断恢复和撤销写入。分别验证磁盘回读与 CLI 实际使用。</td><td>对已有配置、无配置、环境变量配置各给可复现输入和预期文件差异。</td></tr>
-<tr><td>临时 Key 轮换</td><td>画出部分成功、Mini 重启、CLI 仍忙、授权被撤、旧 Key 到期的组合时序。零受管 CLI 时是否 ACK 待产品评审。原型标为待定，当前代码可能对空集合直接 ACK。</td><td>评审确定零工具策略，列出每个事件后有效代次、可用工具、恢复触发者及用户可见状态。</td></tr>
+<tr><td>三款 CLI 接管（<strong>设计表已完成</strong>）</td><td>已落盘 <a href="cli-takeover.html">三款 CLI 接管对照表与测试矩阵</a>：覆盖 CC Switch 对照、目录/环境/鉴权优先级、双文件中断回滚、三类可复现样本，并标出 <code>main.rs:315</code> 待修项。</td><td>设计已就绪，批次 2 按表对齐源码并在真实安装 DMG 后逐款做磁盘回读与 CLI 实发验收。</td></tr>
+<tr><td>临时 Key 轮换（<strong>设计表已定案</strong>）</td><td>已拍板零受管 CLI 策略（不自动 ACK，保留待确认，允许旧 Key 自然到期），落盘 <a href="rotation-spec.html">七天轮换状态表与组合时序</a>，定位 <code>GatewayDevice.swift:177</code> 待修点。</td><td>设计已定案，批次 3 按表修正空集合 ACK 并补全 86401s/86400s/忙时延迟/部分重试验证。</td></tr>
 <tr><td>网关与隐私</td><td>分别追踪直连、托管、管理测试；标出鉴权、脱敏、拦截、流式终止与审计落点，明确请求 ID 缺失时的展示。</td><td>用合成样本说明用户所见与上游实际收到的数据、次数如何核对。</td></tr>
 <tr><td>Session 与 Skill</td><td>推演同名不同项目、远端独有、两机并发、配对失效与恢复中断；细化历史列表契约、摘要校验与覆盖确认。技能还须验证各工具实际发现，会话须验证原 CLI 继续。</td><td>两份不同内容的样本能推算同步方向、版本号、冲突后两份数据的去向。</td></tr>
 <tr><td>交付检查与用户指南</td><td>Gemini 按实际部署和安装版本填写九项操作指南。Codex 独立查提交、请求记录、文件差异与恢复结果，复现缺陷后交 Gemini 修复并重测。</td><td>每个可交付功能有构建版本、操作步骤、预期、实得、证据及尚未覆盖范围。</td></tr>

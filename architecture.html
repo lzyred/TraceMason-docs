@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="delivery.html">九项接口、实现差异与验收条件</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="handoff.html">工作交接</a> · <a href="delivery.html">九项接口、实现差异与验收条件</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="rotation-spec.html">七天轮换状态表</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
 <section><h2>部署与信任边界<small>源码基线</small></h2><ul>
 <li><b>管理浏览器</b><span>账号与设备管理 →</span><b>8766 · 管理 API</b></li>
 <li><b>本机程序</b><span>按账号转发 →</span><b>8768 · 本机代理</b></li>
@@ -57,7 +57,7 @@
 <li><b>用户确认</b><span>先重验磁盘快照 →</span><b>备份与写入</b></li>
 <li><b>写入成功</b><span>回读一致后更新 →</span><b>生效配置</b></li>
 <li><b>部分失败</b><span>保留错误与重试入口 →</span><b>恢复原快照</b></li>
-</ul><p>Codex 使用 TOML 与 auth.json，Claude Code 使用 settings.json，Gemini CLI 使用 .env 与 settings.json。取消与复制均不触发写盘。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+</ul><p>Codex 读取 <code>config.toml</code> 与 <code>auth.json</code>（仅写 <code>config.toml</code>，不覆写官方登录），Claude Code 使用 <code>settings.json</code>，Gemini CLI 使用 <code>.env</code> 与 <code>settings.json</code> 双文件事务。取消与复制均不触发写盘。详见 <a href="cli-takeover.html">三款 CLI 接管对照表与测试矩阵</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
   n0[&quot;启动或刷新&quot;]
   n1[&quot;CLI 可用性&quot;]
   n0 --&gt;|&quot;定位可执行文件&quot;| n1
@@ -83,8 +83,8 @@
 <li><b>活动或状态未知</b><span>保留待办并延后写入 →</span><b>等待空闲</b></li>
 <li><b>受管工具空闲</b><span>逐工具写入、回读、真实请求 →</span><b>新代次验证</b></li>
 <li><b>全部受管工具通过</b><span>校验授权 revision 后退役旧代 →</span><b>服务端确认</b></li>
-<li><b>零受管工具</b><span>候选：延后确认 →</span><b>等待确认</b></li>
-</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零工具规则待产品评审。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+<li><b>零受管工具</b><span>已定案：延后确认，不自动 ACK →</span><b>等待确认</b></li>
+</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零受管 CLI 策略已于 2026-11-27 拍板定案：保留待确认态、不自动 ACK、允许旧 Key 自然到期。详见 <a href="rotation-spec.html">七天临时 Key 轮换状态表与组合时序</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
   n0[&quot;管理员&quot;]
   n1[&quot;设备与授权&quot;]
   n0 --&gt;|&quot;按稳定 ID 签发激活码&quot;| n1
