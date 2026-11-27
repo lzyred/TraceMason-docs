@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 会话与技能同步冲突及历史契约</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a></nav>
+<h1>Session 与 Skill 同步、冲突推演及历史接口契约（v0.0.1）</h1>
+<p>源码基线：<code>TraceMason-Service/backup/{store,routes}.py</code>、<code>device_sync.py</code> 与 <code>TraceMason-App/Sources/{Backup/DeviceSync.swift,Backup/SyncPanel.swift,Sessions/SessionBrowser.swift,Skills/SkillToolSelection.swift}</code>。</p>
+
+<h2>1. 新增历史列表接口契约（<code>GET /sync/history/{id}</code>）</h2>
+<ul>
+<li><strong>鉴权</strong>：沿用独立备份域 <code>Authorization: Bearer &lt;sync_token&gt;</code>（与 8769 网关凭据隔离），无效返 <code>401</code>。</li>
+<li><strong>参数校验</strong>：<code>{id}</code> 必须为 64 位小写十六进制 SHA-256（<code>sha256(tool/kind[/project]/name)</code>），非法返 <code>400</code>；无历史记录返 <code>404</code>。</li>
+<li><strong>返回结构</strong>：按 <code>revision DESC</code> 倒序返回 JSON 数组：
+<pre>[{"revision": 3, "device": "Mac mini", "updated": 1764253000},
+ {"revision": 2, "device": "MacBook Pro", "updated": 1764252100},
+ {"revision": 1, "device": "Mac mini", "updated": 1764251000}]</pre>
+</li>
+<li><strong>读取指定版本</strong>：客户端选定任意历史修订后，继续调用 <code>GET /sync/versions/{id}/{revision}</code> 获取该版本清单，逐块下载 <code>GET /sync/chunks/{sha256}</code> 并强校验 SHA-256 后落盘。</li>
+</ul>
+
+<h2>2. 五类核心冲突与边界场景推演表</h2>
+<table>
+<thead><tr><th>场景</th><th>样本输入与前置条件</th><th>同步方向与版本号变化</th><th>冲突后两份数据的去向</th><th>恢复与验证判据</th></tr></thead>
+<tbody>
+<tr><td><strong>1. 同名不同项目（Session）</strong></td><td>设备 A 有 <code>proj-alpha/chat.jsonl</code>（内容 X）与 <code>proj-beta/chat.jsonl</code>（内容 Y）。</td><td>ID 分别哈希 <code>codex/Session/proj-alpha/chat.jsonl</code> 与 <code>codex/Session/proj-beta/chat.jsonl</code>，各自独立 <code>v1</code>。</td><td>互不覆盖，远端与本机均完整保留两份独立会话。</td><td>按项目列与正文检索分别定位；恢复后按 <code>project</code> 相对路径落回各自目录，原 CLI 继续无串线。</td></tr>
+<tr><td><strong>2. 远端独有对象</strong></td><td>仅服务器存在 <code>v2</code> 会话或技能，本机目标目录尚无该条目。</td><td>服务端 → 本机（下载清单与分块，不产生新远端版本）。</td><td>服务器保留 <code>v2</code>，本机原子落盘至隔离或目标目录。</td><td>正文预览支持取消过期请求；落盘前逐块核验 <code>SHA-256</code> 与路径安全（禁 <code>..</code>、符号链接与目录逃逸）。</td></tr>
+<tr><td><strong>3. 两机并发写（<code>409</code> 冲突）</strong></td><td>远端初始 <code>v1</code>；设备 A 上传修改成功推进到 <code>v2</code>；设备 B 仍以 <code>base=1</code> 提交另一份修改。</td><td>设备 B 提交 <code>PUT /sync/versions/{id}</code> 触发 <code>HTTP 409</code>，远端仍为 <code>v2</code>。</td><td><strong>远端保留设备 A 的 <code>v2</code>，设备 B 本地副本原样保留不丢失</strong>。</td><td>设备 B 刷新比较远端 <code>v2</code> 与本机差异：可选择以 <code>base=2</code> 重新上传生成 <code>v3</code>，或覆写取回 <code>v2</code>。</td></tr>
+<tr><td><strong>4. 恢复旧版后再编辑备份</strong></td><td>远端已有 <code>v1 → v2 → v3</code>；本机取回 <code>v1</code> 后继续修改并备份。</td><td>以已知最新远端修订 <code>base=3</code> 上传 → 生成 <strong><code>v4</code></strong>；重复提交完全相同文件集合幂等返回 <code>v4</code>。</td><td>历史链完整保留 <code>v1, v2, v3, v4</code>，无任何旧版本被抹除。</td><td><code>GET /sync/history/{id}</code> 返回 <code>[4, 3, 2, 1]</code>，逐个 <code>GET /sync/versions/{id}/{rev}</code> 均可读回。</td></tr>
+<tr><td><strong>5. 配对失效 / 恢复中断 / 本地并发变更</strong></td><td>备份令牌被吊销（<code>401</code>），或 Skill 比较差异后、点击确认前本机 <code>SKILL.md</code> 被外部改写。</td><td>令牌失效阻断请求且保持原选中 ID；Skill 覆写前 <code>DeviceSync.restore(..., replacing: expected)</code> 重验本地摘要不符立即中止。</td><td>临时目录 <code>.tm-&lt;uuid&gt;</code> 自动清理，本机原文件与远端文件均零损坏。</td><td>仅在本地摘要仍等于 <code>expected</code> 时通过 macOS <code>renameatx_np(RENAME_SWAP)</code> 原子替换；重新配对后回到原选中项。</td></tr>
+</tbody>
+</table>
+
+<h2>3. Skill 三态区分与原 CLI 实测判据</h2>
+<div class="note">
+<ol>
+<li><strong>库中存在</strong>：技能目录位于 <code>~/.tracemason/skills/&lt;skill_name&gt;</code> 且包含合法 <code>SKILL.md</code>（禁止目录内符号链接）。</li>
+<li><strong>写入目标工具</strong>：<code>SkillToolSelection</code> 通过 <code>WorkspaceContent.setSkill</code> 在目标工具 <code>&lt;tool_dir&gt;/skills/&lt;skill_name&gt;</code> 创建指向库目录的受管符号链接；若目标路径已存在非受管同名目录/文件，<code>occupied(tool)</code> 禁止静默覆盖。</li>
+<li><strong>CLI 实际发现</strong>：目标 CLI 在对应配置目录下识别到 <code>skills/&lt;skill_name&gt;/SKILL.md</code>；会话取回后通过 <code>WorkspaceContent.resume</code> 以原会话 ID 在原 CLI 续聊。</li>
+</ol>
+</div>
+</main></html>
