@@ -20,6 +20,7 @@
 <ol>
 <li><strong>Codex <code>requires_openai_auth</code> 磁盘登录检测</strong>：<code>config-editor/src/main.rs:315</code> 当前传入 <code>login_on_disk = false</code>；若用户 <code>~/.codex/auth.json</code> 同时留有 ChatGPT 登录且切到第三方/托管 API，应只读检查 <code>auth.json</code> 决定 <code>requires_openai_auth</code>，同时仍不修改 <code>auth.json</code>。</li>
 <li><strong>编辑当前生效线路的草稿差异态</strong>：与原型一致，保存草稿只写入 <code>settings.json</code> 偏好与 Keychain，不触碰 CLI 磁盘；仅当用户预览并确认「应用」且回读一致后，才更新当前生效栏。</li>
+<li><strong>Gemini CLI 0.71.1 隔离目录信任校验（实测验证）</strong>：在自定义 <code>GEMINI_CLI_HOME</code> 隔离目录运行 <code>gemini</code> 时，若该目录未列入 <code>.gemini/trustedFolders.json</code>，Gemini CLI 会以退出码 <code>41</code> 拒绝加载 <code>.gemini/.env</code>；<code>VerificationPanel.swift:65</code> 已识别退出码 <code>41</code> 并提示检查目录信任与认证设置。</li>
 </ol></div>
 
 <h2>2. 写入事务、双文件中断恢复与撤销机制（<code>ConfigEngine</code>）</h2>

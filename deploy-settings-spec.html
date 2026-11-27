@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 部署拓扑与双端设置规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.5}.note{background:#fff;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="cli-takeover.html">三款 CLI 对照表</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
+<h1>部署拓扑与双端设置归属规范（v0.0.1）</h1>
+<p>源码基线：<code>TraceMason-Service</code>（<code>compose.yaml</code>、<code>server.py</code>、<code>web/clients.html</code>）与 <code>TraceMason-App</code>（<code>scripts/build-dmg.sh</code>、<code>Sources/Application/MainView.swift</code>、<code>Sources/Device/GatewayDevice.swift</code>）。</p>
+
+<h2>1. 四类网络入口：本机 vs 异机地址来源与可达范围</h2>
+<table>
+<thead><tr><th>入口名称</th><th>默认端口与监听器</th><th>认证方式</th><th>本机联调地址</th><th>异机部署地址来源与约束</th></tr></thead>
+<tbody>
+<tr><td><strong>管理控制台与管理 API</strong></td><td><code>8766</code>（<code>app</code>）</td><td>同源校验（Host / Origin / Sec-Fetch-Site）+ <code>X-TraceMason-Token</code> + <code>If-Match</code></td><td><code>http://127.0.0.1:8766</code></td><td>默认仅监听 <code>127.0.0.1</code>（容器内需 <code>--container --host 0.0.0.0</code> 且宿主机仅映射 <code>127.0.0.1:8766</code>）；仅面向管理员浏览器，禁止暴露公网。</td></tr>
+<tr><td><strong>本机模型代理</strong></td><td><code>8768</code>（<code>app[GATEWAY]</code>）</td><td>回环信任（面向同机本机程序）</td><td><code>http://127.0.0.1:8768/proxy/{account_id}/</code></td><td>仅绑定 <code>127.0.0.1</code>；宿主机程序或脚本直接调用时使用，异机 Mini 不直接访问 8768。</td></tr>
+<tr><td><strong>设备控制与托管网关入口</strong></td><td><code>8769</code>（<code>app[DEVICE]</code>）</td><td>一次性激活码 → 30 天设备会话 <code>tms_*</code>（控制面）+ 7 天网关 Key <code>tmk_*</code>（<code>/proxy/{id}/...</code>）</td><td><code>http://127.0.0.1:8769</code></td><td>Compose 通过 <code>TRACEMASON_DEVICE_BIND</code> 控制宿主机监听（如局域网 IP 或 <code>0.0.0.0</code>）；支持 HTTP（局域网/本机）或 HTTPS（通过 <code>--device-cert</code> / <code>--device-key</code> 启用 TLS 1.3）。由管理员从 Server 设置页复制后提供给使用者。</td></tr>
+<tr><td><strong>会话与技能备份同步域</strong></td><td><code>8766/sync/*</code>（注册在管理应用）</td><td>独立备份配对 Bearer 令牌（<code>device_sync.py</code> 签发，与设备网关凭据完全隔离）</td><td><code>http://127.0.0.1:8766</code></td><td><strong>开放 8769 不会自动开放备份</strong>；异机备份须单独经由 HTTPS 反代或 SSH/本机隧道访问 <code>/sync/*</code>（<code>DeviceSync</code> 代码在远程地址强制要求 HTTPS 或本机回环）。</td></tr>
+</tbody>
+</table>
+
+<h2>2. 持久化卷与容器安全边界（<code>compose.yaml</code>）</h2>
+<ul>
+<li><strong>数据分卷</strong>：<code>accounts:/data</code> 保存 <code>accounts.sqlite3</code>（账号、设备身份、检查历史）、<code>privacy.sqlite3</code>（外发审计与策略）、<code>device-sync.sqlite3</code>（备份分块与版本清单）；<code>credentials:/keys</code> 独立保存 <code>master.key</code>（32 字节主密钥）。</li>
+<li><strong>主密钥缺失保护</strong>：<code>load_master_key(..., db.exists())</code> 在数据库已存在但 <code>master.key</code> 丢失时直接拒绝启动（<code>RuntimeError</code>），防止误覆密文导致账号密钥静默失效。</li>
+<li><strong>容器只读约束</strong>：<code>read_only: true</code> + <code>cap_drop: [ALL]</code> + <code>no-new-privileges:true</code> + <code>/tmp</code> 16 MiB tmpfs。重启服务（<code>docker compose restart</code> 或本机重启 <code>server.py</code> 指向同一 <code>--data-dir</code> 与 <code>--master-key-file</code>）后，账号、设备绑定、审计与备份必须完整保留。</li>
+</ul>
+
+<h2>3. 误填入口与连接失败的可观测恢复路径</h2>
+<table>
+<thead><tr><th>故障场景</th><th>可观测返回 / UI 表现</th><th>恢复步骤</th></tr></thead>
+<tbody>
+<tr><td>Mini 设备绑定误填 <code>8766</code>（管理入口）或 <code>8768</code>（代理入口）</td><td>服务端返回 <code>404</code>；Mini <code>GatewayDevice.call</code> 明确提示「此地址未开放设备入口（HTTP 404）。请核对是否为 8769 设备入口，勿误填 8766 管理入口或 8768 代理入口。」</td><td>管理员从 Server 客户端管理页顶部「服务入口」卡片点击「复制设备入口」，用户修正 Mini 地址为 <code>http(s)://&lt;host&gt;:8769</code> 后重试，无需重发激活码（旧码未核销）。</td></tr>
+<tr><td>服务未启动 / 地址不可达 / 证书不受信任</td><td>连接超时或 TLS 失败；Mini 保留上次已保存绑定状态（不清空本地凭据与配置），在当前页展示错误并保持重试入口可用。</td><td>确认 Server 进程与端口监听正常（或核对异机可达 IP/TLS 证书），点「刷新授权」恢复。</td></tr>
+<tr><td>远端备份填明文非回环 HTTP</td><td>Mini <code>DeviceSync.init</code> 本地拦截并提示「请输入设备令牌；远程连接需要 HTTPS 或本机隧道」，零网络外发。</td><td>通过本机 SSH 隧道映射 <code>127.0.0.1:8766</code> 或配置 HTTPS 网关后再配对。</td></tr>
+</tbody>
+</table>
+
+<h2>4. 双端设置归属边界（语言、Debug 与只读服务信息）</h2>
+<table>
+<thead><tr><th>设置项</th><th>归属端</th><th>存储位置与生效范围</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><strong>界面语言（跟随系统 / 中文 / 英文）</strong></td><td>Client Mini</td><td>本机偏好（退出重启后回读保持）</td><td>仅控制 Mini 客户端界面文案；Server 管理台统一中文界面，不跨端同步。</td></tr>
+<tr><td><strong>Debug 开关与脱敏日志</strong></td><td>Client Mini</td><td><code>UserDefaults("localDiagnostics")</code> + 仅内存/本机只读诊断通道（<code>LocalDiagnostics</code> + <code>tm-debug</code>）</td><td>关闭时停止详细事件记录并清空缓存；开启时只记录时间、工具、操作名、结果码与请求 ID，严禁写入 API Key / 设备会话 / 网关 Key / 敏感原文。</td></tr>
+<tr><td><strong>工具配置目录覆盖与托盘入口</strong></td><td>Client Mini</td><td><code>~/Library/Application Support/TraceMason Client/settings.json</code></td><td>按工具独立存储覆盖目录（优先于环境变量与默认目录）；托盘开关控制菜单栏快捷切换。</td></tr>
+<tr><td><strong>服务端只读信息与入口展示</strong></td><td>Server 管理台</td><td>运行期由 <code>GET /api/server-info</code> 动态下发（版本、8766 管理、8768 代理、8769 设备入口含 HTTP/HTTPS 态、备份入口）</td><td>只读展示并支持一键复制设备入口；不暴露主密钥路径或上游明文凭据。</td></tr>
+</tbody>
+</table>
+</main></html>

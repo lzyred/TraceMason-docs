@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 设备身份、授权与旧配对迁移规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.warn{background:#fff8eb;border-left:4px solid #b56500;padding:12px 16px;border-radius:6px;margin:14px 0}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
+<h1>设备身份、账号授权与旧配对迁移规范（v0.0.1）</h1>
+<p>源码基线：<code>TraceMason-Service/accounts/clients.py</code>、<code>http_api/devices.py</code>、<code>web/clients.js</code>、<code>device_sync.py</code>、<code>backup/store.py</code> 与 <code>TraceMason-App/Sources/Device/GatewayDevice.swift</code>。</p>
+
+<h2>1. 设备身份与授权状态迁移表</h2>
+<table>
+<thead><tr><th>事件</th><th>调用者与接口</th><th>持久化对象变更（Server SQLite）</th><th>返回状态与错误码</th><th>另一端刷新与可见行为</th></tr></thead>
+<tbody>
+<tr><td><strong>创建设备并签发首次激活码</strong></td><td>管理员 → <code>POST /api/clients</code>（<code>{name, accounts[]}</code>）</td><td><code>clients</code> 新增行：生成稳定 <code>id=uuid4.hex</code>、<code>revision=1</code>、<code>revoked=0</code>、<code>activation=sha256(code)</code>、<code>activate_until=now+3600</code>；写入 <code>grants(client, account)</code>（仅允许已启用账号）。</td><td><code>200</code>，仅本次响应返回一次性明文 <code>activation_code</code>（数据库只存摘要）。</td><td>管理员界面弹窗展示设备名、稳定 <code>client_id</code>、授权账号列表及复制激活码；刷新页面后明文不复现。</td></tr>
+<tr><td><strong>首次激活绑定</strong></td><td>Mini → <code>POST 8769/device/activate</code>（<code>{activation_code}</code>）</td><td>单事务校验 <code>activation=sha256(code) AND activate_until&gt;now AND revoked=0</code> → 立即核销 <code>activation=NULL</code>、写 30 天 <code>session=sha256(tms_*)</code>、<code>revision+1</code>，签发 7 天 <code>gateway_keys(gen=1, pending=0)</code>。</td><td><code>200</code>，返回 <code>device_session</code>、<code>gateway_key</code>、<code>generation=1</code>、<code>expires_at</code> 与完整 <code>DeviceState</code>。</td><td>Mini 将 <code>DeviceBinding</code> 加密存入系统钥匙串；重开 Mini 通过 <code>GET /device/me</code> 回读。管理员列表刷新后状态由「待绑定」变为「已绑定」。</td></tr>
+<tr><td><strong>重复使用 / 已过期 / 已重发旧码</strong></td><td>Mini → <code>POST 8769/device/activate</code></td><td>无写库变更（旧码已被核销、重发覆盖或 <code>activate_until &lt;= now</code>）。</td><td><code>401 invalid_activation</code>（「激活码无效或已过期」）。</td><td>Mini 显示错误提示并保持未绑定/原绑定不变；需由管理员重新签发激活码。</td></tr>
+<tr><td><strong>重新签发激活码</strong></td><td>管理员 → <code>POST /api/clients/{id}/activation</code>（带 <code>revision</code>）</td><td>CAS 校验 <code>revision</code>（不一致返 <code>409 client_changed</code>）→ <code>revision+1</code>、<strong>删除该设备全部 <code>gateway_keys</code></strong>、清零 <code>session</code>、覆盖新 <code>activation</code> 摘要（旧码立即作废）。</td><td><code>200</code>，返回新一次性 <code>activation_code</code>。</td><td>确认框须展示设备名、稳定 <code>client_id</code> 及受影响账号。该设备原会话与原网关 Key 立即返 <code>401</code>；<strong>同名其他设备不受影响</strong>。</td></tr>
+<tr><td><strong>编辑账号授权（增删 <code>grants</code>）</strong></td><td>管理员 → <code>PATCH /api/clients/{id}</code>（<code>{name, accounts[], revision}</code>）</td><td>CAS 校验 <code>revision</code> → <code>revision+1</code>、更新 <code>name</code> 并重建该设备 <code>grants</code>；<strong>不吊销 <code>session</code> 与有效 <code>gateway_keys</code></strong>。</td><td><code>200</code>，返回最新设备状态与新 <code>revision</code>。</td><td>被移除的账号网关访问立即返 <code>403 route_denied</code>（与会话失效 <code>401</code> 明确区分）；若 Mini 正处于轮换 ACK，旧 <code>revision</code> 返 <code>409 client_changed</code> 驱动刷新 <code>/device/me</code>。</td></tr>
+<tr><td><strong>上游账号被停用或删除</strong></td><td>管理员在 Provider 页停用或删除账号</td><td>删除账号通过 <code>ON DELETE CASCADE</code> 自动清理 <code>grants</code>；停用账号保留 <code>grants</code> 但 <code>accounts.enabled=0</code>。</td><td>网关转发该账号返 <code>403 route_denied</code>（上游 0 调用）。</td><td>Mini 刷新 <code>/device/me</code> 后仅见启用且获授权的账号。</td></tr>
+<tr><td><strong>设备会话到期（30 天）</strong></td><td>Mini → <code>/device/me</code>、<code>/device/rotate</code>、<code>/device/acknowledge</code></td><td>无写库变更（<code>session_until &lt;= now</code>）。</td><td>控制面返 <code>401 invalid_session</code>；<strong>未到期的网关 Key 转发模型请求仍可成功</strong>。</td><td>Mini 在设置页显示「设备会话已失效，请重新绑定」；管理员需重发激活码完成重绑。</td></tr>
+<tr><td><strong>撤销设备身份</strong></td><td>管理员 → <code>POST /api/clients/{id}/revoke</code>（带 <code>revision</code>）</td><td>CAS 校验 <code>revision</code> → <code>revision+1</code>、<strong>删除全部 <code>gateway_keys</code></strong>、置 <code>session=NULL, activation=NULL, revoked=1</code>。</td><td><code>200</code>；后续该设备任意控制面与网关请求均返 <code>401</code>（上游 0 调用）。</td><td>管理员确认框须同时展示名称、稳定 <code>client_id</code> 和受影响账号；撤销后该设备不可再编辑或重发，<strong>同名另一台设备（不同 <code>client_id</code>）保持完全可用</strong>。</td></tr>
+</tbody>
+</table>
+
+<h2>2. 同名设备隔离规则</h2>
+<div class="note">
+<ul>
+<li>网关设备域以 <code>clients.id</code>（UUID hex）为唯一主键，允许创建多台同名为「Mac mini」的设备。</li>
+<li>管理台卡片、编辑窗、激活码弹窗、撤销/重发确认框均必须同时显示<strong>设备名称 + 稳定 <code>client_id</code> + 授权账号范围</strong>，杜绝管理员误撤销同名设备。</li>
+<li>Mini 侧 <code>DeviceBinding.identify()</code> 与 <code>gatewayPlans()</code> 均强校验 <code>connection.deviceClientID == binding.state.client_id</code>，确保配置归属精确到具体设备 ID。</li>
+</ul>
+</div>
+
+<h2>3. 备份域旧配对数据兼容迁移与回退方案（<code>device_sync.py</code> / <code>backup/store.py</code>）</h2>
+<div class="warn"><strong>当前源码现状：</strong>
+<code>TraceMason-Service/backup/store.py:17</code> 建表为 <code>devices(token TEXT PRIMARY KEY, name TEXT NOT NULL)</code>；<code>device_sync.py:14</code> 执行 <code>DELETE FROM devices WHERE name=?</code>。当两台设备都叫 <code>Mac mini</code> 时，后配对的一台会直接覆盖删除前一台的备份令牌！</div>
+<p><strong>批次 4 实施的目标迁移与回退方案（零停机、兼容存量旧令牌）：</strong></p>
+<ol>
+<li><strong>向后兼容的表结构演进（幂等迁移）</strong>：在 <code>backup/store.py</code> 的 <code>initialize()</code> 中检测 <code>devices</code> 表列集合，若缺少 <code>device_id</code> 列，执行 <code>ALTER TABLE devices ADD COLUMN device_id TEXT</code>，并将历史存量行的 <code>device_id</code> 回填为 <code>'legacy:' || name</code>（或为其创建唯一索引 <code>CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_id ON devices(device_id) WHERE device_id IS NOT NULL</code>）。</li>
+<li><strong>配对与吊销主键切换</strong>：<code>device_sync.py</code> 保留 <code>device</code> 显示名参数用于标签，同时新增 <code>--device-id &lt;stable_id&gt;</code>（省略时 <code>pair</code> 自动生成稳定 <code>uuid4.hex</code> 并输出 <code>device_id</code> 与 <code>token</code>，兼容既有只传位置参数的脚本与测试）。按 <code>device_id</code> 精确替换或吊销，<strong>不再按 <code>name</code> 删除其他同名设备</strong>；历史仅传 <code>revoke &lt;name&gt;</code> 且无 <code>--device-id</code> 时，仅在唯一匹配或显式匹配 <code>legacy:&lt;name&gt;</code> 时吊销，命中多台同名设备时报错列出候选 <code>device_id</code> 防止误删。</li>
+<li><strong>认证与历史版本记录兼容</strong>：<code>backup/routes.py</code> 鉴权仍按 <code>token</code> 哈希查询，已配对旧客户端持有的存量 Bearer 令牌升级后立即可用，无需重配；<code>versions.device</code> 继续记录显示标签（并在详情/历史中可区分来源）。</li>
+<li><strong>回退方案</strong>：因为迁移只新增可空列 <code>device_id</code> 且未破坏 <code>(token, name)</code> 两列语义，若需回退旧版代码，现有 <code>SELECT name FROM devices WHERE token=?</code> 仍可直接工作，只需在回退前确保没有依赖新列的新脚本写入即可。</li>
+</ol>
+</main></html>
