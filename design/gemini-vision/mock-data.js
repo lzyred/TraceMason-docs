@@ -249,9 +249,11 @@
 
     // Seeded active device Gen-1 gateway key (only hash & masked representation stored!)
     const dev1Gen1KeyHash = sha256Hex('tmk_seed_dev0001_gen1_demo_only');
-    // Seeded pending device activation code (only hash persisted; runtime plaintext cleared on reload)
+    // Seeded pending devices activation codes (only hashes persisted; runtime plaintext cleared on reload)
     const dev2SeedCode = 'tma_seed7315K9mQx2vR4nL8wZ3j';
     const dev2CodeHash = sha256Hex(dev2SeedCode);
+    const dev3SeedCode = 'tma_seed9108P4wZt7mK2cV6xB9q';
+    const dev3CodeHash = sha256Hex(dev3SeedCode);
 
     const vGateLocal = '# verify-before-claim (v1.0)\n提交代码修改后，必须运行相关单元测试再汇报完成。';
     const vGateRemote = '# verify-before-claim (v1.1)\n提交代码修改后，必须运行相关单元测试并显式列出未验证边界，禁止直接宣称完成。';
@@ -295,6 +297,7 @@
 
       // Selections & Filters
       selectedSessionId: 'sess-codex-01',
+      sessionHistoryOpen: false,
       highlightMsgId: null,
       sessionFilterTool: 'all',
       sessionFilterProject: 'all',
@@ -315,6 +318,7 @@
       highlightReqId: null,
       returnToolAfterAudit: null,
       returnTargetAfterBackupPair: null,
+      returnServerNavAfterSettings: null,
 
       // Transient runtime-only fields (EXCLUDED from localStorage persistence!)
       drawer: null,
@@ -333,9 +337,9 @@
         gatewayLocalBlocked: 1,
       },
       reqSeq: 1043,
-      deviceSeq: 2,
+      deviceSeq: 3,
 
-      // Server Upstream Accounts
+      // Server Upstream Accounts — Mixed healthy, failed, and untested default accounts (#daily-ui)
       serverAccounts: [
         {
           id: 'acct-a',
@@ -351,7 +355,23 @@
           configRevision: 1,
           secretPolicy: 'block',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'gpt-5.2-codex', baseUrl: 'https://api.openai.com/v1', protocol: 'responses', http: 200, ms: 312, reqId: 'REQ-1038', upstreamCalls: 1, configRevision: 1 },
+          lastTest: { status: 'pass', model: 'gpt-5.2-codex', baseUrl: 'https://api.openai.com/v1', protocol: 'responses', http: 200, ms: 312, reqId: 'REQ-1038', upstreamCalls: 1, time: '19:08', errorSummary: '', configRevision: 1 },
+        },
+        {
+          id: 'acct-d',
+          name: 'Anthropic 预发账号',
+          protocol: 'messages',
+          baseUrl: 'https://api.anthropic.com/v1',
+          hasCredential: true,
+          apiKeyMasked: 'sk-ant-****8e19',
+          defaultModel: 'claude-3-9-preview',
+          catalogSource: 'upstream',
+          catalog: ['claude-3-7-sonnet', 'claude-3-5-haiku', 'claude-3-5-sonnet'],
+          enabled: true,
+          configRevision: 1,
+          secretPolicy: 'redact',
+          identityPolicy: 'redact',
+          lastTest: { status: 'fail', model: 'claude-3-9-preview', baseUrl: 'https://api.anthropic.com/v1', protocol: 'messages', http: 404, ms: 214, reqId: 'REQ-1037', upstreamCalls: 1, time: '18:45', errorSummary: '上次使用默认模型 claude-3-9-preview 返回 HTTP 404（上游未找到该模型），建议改选目录模型或手输有效模型重测', configRevision: 1 },
         },
         {
           id: 'acct-b',
@@ -367,7 +387,23 @@
           configRevision: 1,
           secretPolicy: 'redact',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'claude-3-7-sonnet', baseUrl: 'https://api.anthropic.com/v1', protocol: 'messages', http: 200, ms: 384, reqId: 'REQ-1039', upstreamCalls: 1, configRevision: 1 },
+          lastTest: { status: 'pass', model: 'claude-3-7-sonnet', baseUrl: 'https://api.anthropic.com/v1', protocol: 'messages', http: 200, ms: 384, reqId: 'REQ-1039', upstreamCalls: 1, time: '19:05', errorSummary: '', configRevision: 1 },
+        },
+        {
+          id: 'acct-e',
+          name: 'OpenAI 备用账号',
+          protocol: 'responses',
+          baseUrl: 'https://api.openai.com/v1',
+          hasCredential: true,
+          apiKeyMasked: 'sk-proj-****2b7c',
+          defaultModel: 'gpt-5.1-mini',
+          catalogSource: 'upstream',
+          catalog: ['gpt-5.1-mini', 'gpt-5.2-codex', 'o4-mini'],
+          enabled: true,
+          configRevision: 1,
+          secretPolicy: 'block',
+          identityPolicy: 'redact',
+          lastTest: null,
         },
         {
           id: 'acct-c',
@@ -383,7 +419,7 @@
           configRevision: 1,
           secretPolicy: 'block',
           identityPolicy: 'redact',
-          lastTest: { status: 'pass', model: 'gemini-2.5-pro', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', protocol: 'gemini', http: 200, ms: 295, reqId: 'REQ-1040', upstreamCalls: 1, configRevision: 1 },
+          lastTest: { status: 'pass', model: 'gemini-2.5-pro', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', protocol: 'gemini', http: 200, ms: 295, reqId: 'REQ-1040', upstreamCalls: 1, time: '19:02', errorSummary: '', configRevision: 1 },
         },
       ],
 
@@ -504,11 +540,32 @@
         },
         {
           id: 'dev-0002',
-          name: 'Mac mini（仅授权 Claude）',
+          name: 'Mac mini',
           revision: 1,
           authorizedAccounts: ['acct-b'],
-          activationCode: dev2SeedCode, // Shown in runtime memory only before reload; NEVER persisted!
-          activationCodeHash: dev2CodeHash, // SHA-256 persisted on simulated Server!
+          activationCode: dev2SeedCode,
+          activationCodeHash: dev2CodeHash,
+          usedCodeHashes: [],
+          invalidatedCodeHashes: [],
+          codeExpiresAtMs: simBaseMs + HOUR,
+          codeUsed: false,
+          codeInvalidated: false,
+          status: 'pending',
+          sessionExpiresAtMs: null,
+          currentGen: 0,
+          pendingGen: null,
+          pendingOpId: null,
+          rotationExpectedRevision: null,
+          generations: [],
+          toolRotations: {},
+        },
+        {
+          id: 'dev-0003',
+          name: 'Mac mini', // Same name as dev-0002 with different authorization scope (0 accounts) for #daily-ui verification!
+          revision: 1,
+          authorizedAccounts: [],
+          activationCode: dev3SeedCode,
+          activationCodeHash: dev3CodeHash,
           usedCodeHashes: [],
           invalidatedCodeHashes: [],
           codeExpiresAtMs: simBaseMs + HOUR,
@@ -572,6 +629,8 @@
         {
           id: 'skill-verify-gate',
           name: 'verify-before-claim',
+          summary: '代码修改后先运行相关单元测试并核对结果，再向用户汇报完成。',
+          applicableTools: ['codex', 'claude', 'gemini'],
           dir: '~/.tracemason/skills/verify-before-claim',
           source: 'both',
           localVer: 'v1.0',
@@ -592,6 +651,8 @@
         {
           id: 'skill-config-safe',
           name: 'preserve-user-config',
+          summary: '改写 TOML / JSON / .env 时原位替换目标字段，保留用户自定义键与注释。',
+          applicableTools: ['codex', 'claude', 'gemini'],
           dir: '~/.tracemason/skills/preserve-user-config',
           source: 'both',
           localVer: 'v1.0-local',

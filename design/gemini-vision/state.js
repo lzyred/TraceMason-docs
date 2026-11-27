@@ -1,6 +1,6 @@
 /* TraceMason 0.0.1 — Deterministic State Engine (Aligned to Service clients.py & backup/routes.py) */
 (function (global) {
-  const STORAGE_KEY = 'tracemason_v001_clean_state_v3';
+  const STORAGE_KEY = 'tracemason_v001_clean_state_v4';
   const HOUR_MS = 3600 * 1000;
   const DAY_MS = 86400 * 1000;
 
@@ -624,9 +624,35 @@
       emit();
     },
     setServerNav(nav, sub) {
+      if (nav === 'settings' && state.serverNav !== 'settings') {
+        state.returnServerNavAfterSettings = state.serverNav;
+      } else if (nav !== 'settings') {
+        state.returnServerNavAfterSettings = null;
+      }
       state.serverNav = nav;
       if (nav === 'settings' && sub) state.serverSettingsSub = sub;
       emit();
+    },
+    returnFromServerSettings() {
+      const target = state.returnServerNavAfterSettings || 'providers';
+      state.returnServerNavAfterSettings = null;
+      state.serverNav = target;
+      emit();
+    },
+    toggleSessionHistory() {
+      state.sessionHistoryOpen = !state.sessionHistoryOpen;
+      emit();
+    },
+    cancelBackupPairingReturn() {
+      if (state.returnTargetAfterBackupPair) {
+        const ret = state.returnTargetAfterBackupPair;
+        state.returnTargetAfterBackupPair = null;
+        state.clientNav = ret.nav;
+        if (ret.nav === 'sessions') state.selectedSessionId = ret.id;
+        if (ret.nav === 'skills') state.selectedSkillId = ret.id;
+        toast(tr('', '已返回原条目（未完成备份配对）', 'Returned to previous item (unpaired)'));
+        emit();
+      }
     },
     selectTool(id) { state.selectedTool = id; emit(); },
     openDrawer(d) { state.drawer = d; emit(); },
@@ -1194,13 +1220,14 @@
         };
         acct.lastTest = {
           status: 'local_error', model, baseUrl: acct.baseUrl, protocol: acct.protocol,
-          http: null, ms: null, reqId: null, upstreamCalls: 0, configRevision: acct.configRevision,
+          http: null, ms: null, reqId: null, upstreamCalls: 0, time: simHMS().slice(0, 5),
+          errorSummary: localRes.text, configRevision: acct.configRevision,
         };
         state.drawer.modelInput = model;
         state.drawer.prompt = prompt;
         state.drawer.result = localRes;
+        emit();
         emitDrawerPatch();
-        persist();
         return;
       }
 
@@ -1214,11 +1241,11 @@
           accountName: acct.name, model, reqPath, reqPayload,
           text: tr('', 'HTTP 401 Unauthorized · 已向上游发送 1 次请求，上游拒绝当前凭据。', 'HTTP 401 Unauthorized — sent 1 upstream request; credential rejected by upstream.'),
         };
-      } else if (mode === 'm2-404') {
+      } else if (mode === 'm2-404' || (mode === 'ok' && acct.id === 'acct-d' && model === 'claude-3-9-preview')) {
         result = {
           ok: false, localError: false, http: 404, ms: 214, reqId, upstreamCalls: 1,
           accountName: acct.name, model, reqPath, reqPayload,
-          text: tr('', `HTTP 404 Not Found (${reqPath}) · 已向上游发送 1 次生成请求，上游返回 404（与上方目录拉取结果独立）`, `HTTP 404 Not Found (${reqPath}) — 1 upstream generate call returned 404 (distinct from catalog fetch above).`),
+          text: tr('', `HTTP 404 Not Found (${reqPath}) · 已向上游发送 1 次生成请求，上游未找到模型 ${model}（与上方目录拉取结果独立）`, `HTTP 404 Not Found (${reqPath}) — model ${model} not found on upstream (distinct from catalog fetch above).`),
         };
       } else {
         result = {
@@ -1231,13 +1258,14 @@
       // Persist ONLY minimal metadata in lastTest (ZERO reply text persisted!)
       acct.lastTest = {
         status: result.ok ? 'pass' : 'fail', model, baseUrl: acct.baseUrl, protocol: acct.protocol,
-        http: result.http, ms: result.ms, reqId, upstreamCalls: 1, configRevision: acct.configRevision,
+        http: result.http, ms: result.ms, reqId, upstreamCalls: 1, time: simHMS().slice(0, 5),
+        errorSummary: result.ok ? '' : result.text, configRevision: acct.configRevision,
       };
       state.drawer.modelInput = model;
       state.drawer.prompt = prompt;
       state.drawer.result = result;
+      emit();
       emitDrawerPatch();
-      persist();
     },
 
     // --- 4. Client Devices, One-Time Activation Digest & Per-Tool 7-Day Rotation (Repairs #1, #2, #3) ---
@@ -2022,6 +2050,19 @@
       }
       emit();
     },
+    openSkillCompareDrawer(skillId) {
+      const sk = state.skills.find((x) => x.id === skillId);
+      if (!sk) return;
+      sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
+      state.drawer = {
+        type: 'skill-compare',
+        skillId: sk.id,
+        direction: 'pull',
+        expectedLocalHash: sk.localHash,
+        expectedRemoteHash: sk.remoteHash,
+      };
+      emit();
+    },
     compareSkillVersions(skillId) {
       const sk = state.skills.find((x) => x.id === skillId);
       if (!sk) return;
@@ -2080,7 +2121,10 @@
       if (!sk) return;
       const newId = 'skill-copy-' + Date.now();
       state.skills.push({
-        id: newId, name: `${sk.name}-remote-copy`, dir: `${sk.dir}-remote-copy`, source: 'local',
+        id: newId, name: `${sk.name}-remote-copy`,
+        summary: sk.summary || '从远端另存的独立副本',
+        applicableTools: sk.applicableTools || ['codex', 'claude', 'gemini'],
+        dir: `${sk.dir}-remote-copy`, source: 'local',
         localVer: sk.remoteVer, remoteVer: sk.remoteVer, localRev: 1,
         localContent: sk.remoteContent, remoteContent: sk.remoteContent,
         localHash: sk.remoteHash, remoteHash: sk.remoteHash, comparedHashes: null, nameConflict: false,
@@ -2108,6 +2152,8 @@
         const h = global.TMHash(txt);
         state.skills.push({
           id: `skill-bulk-${i}`, name: `team-rule-${String(i).padStart(3, '0')}`,
+          summary: `用于规模检索与列表滚动验证的团队规范 #${i}`,
+          applicableTools: ['codex', 'claude', 'gemini'],
           dir: `~/.tracemason/skills/team-rule-${String(i).padStart(3, '0')}`,
           source: i % 2 === 0 ? 'both' : 'local', localVer: 'v1.0', remoteVer: 'v1.0', localRev: 1,
           localContent: txt, remoteContent: txt, localHash: h, remoteHash: h, comparedHashes: null, nameConflict: false,

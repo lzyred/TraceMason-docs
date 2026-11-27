@@ -1,4 +1,4 @@
-/* TraceMason 0.0.1 — Accessible Controller, Unified Clock Review Bar, Partial Drawer Patching & Conflict Resolution */
+/* TraceMason 0.0.1 — Daily-UI Accessible Controller, Detail Drawers, Inline Dirty-Draft Guard & Partial Patching */
 (function (global) {
   function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -118,7 +118,6 @@
     `;
   }
 
-  // Repair #5: Distinct Catalog Status vs Model Generation Result; Pre-Send Local Error Shows Empty HTTP/Latency & 0 Upstream Calls!
   function patchAccountTestDrawer(state) {
     const d = state.drawer;
     if (!d || d.type !== 'server-account-test') return;
@@ -136,29 +135,27 @@
       } else {
         const statusTone = d.catalogStatus === 'ok' ? 'ok' : d.catalogStatus === 'empty' ? 'warn' : 'danger';
         const statusBadge = d.catalogStatus === 'ok'
-          ? tr('', '1. 目录拉取：成功', '1. Catalog: OK')
+          ? tr('', '✓ 1. 上游目录：拉取成功', '✓ 1. Catalog: OK')
           : d.catalogStatus === 'empty'
-            ? tr('', '1. 目录拉取：空目录', '1. Catalog: Empty')
+            ? tr('', '⚠ 1. 上游目录：空目录', '⚠ 1. Catalog: Empty')
             : d.catalogStatus === 'local_error'
-              ? tr('', '1. 目录拉取：本地错误（未发送）', '1. Catalog: Local Error (Not Sent)')
-              : tr('', '1. 目录拉取：上游失败', '1. Catalog: Upstream Error');
+              ? tr('', '✕ 1. 上游目录：本地错误（未发送）', '✕ 1. Catalog: Local Error')
+              : tr('', '✕ 1. 上游目录：拉取失败', '✕ 1. Catalog: Upstream Error');
         const httpStr = d.catalogHttp !== null && d.catalogHttp !== undefined ? `HTTP ${d.catalogHttp}` : 'HTTP —';
         const msStr = d.catalogMs !== null && d.catalogMs !== undefined ? `${d.catalogMs} ms` : '— ms';
         catReg.innerHTML = `
-          <div class="callout ${statusTone === 'ok' ? 'ok' : statusTone === 'warn' ? 'warn' : 'danger'}" style="margin-bottom:8px">
-            <div class="row-between" style="margin-bottom:4px">
-              <div class="row">
-                <span class="pill ${statusTone}">${esc(statusBadge)}</span>
-                <span class="pill num">${esc(httpStr)}</span>
-                <span class="pill num">${esc(msStr)}</span>
-                <span class="pill num">${tr('', '上游调用', 'Upstream')}: ${d.catalogUpstreamCalls ?? 0}</span>
-              </div>
+          <div class="callout ${statusTone === 'ok' ? 'ok' : statusTone === 'warn' ? 'warn' : 'danger'}" style="margin-bottom:8px;padding:8px 11px">
+            <div class="row" style="margin-bottom:3px">
+              <span class="pill ${statusTone}">${esc(statusBadge)}</span>
+              <span class="pill num">${esc(httpStr)}</span>
+              <span class="pill num">${esc(msStr)}</span>
+              <span class="pill num">${tr('', '上游调用', 'Upstream')}: ${d.catalogUpstreamCalls ?? 0}</span>
             </div>
             <div style="font-size:12px">${esc(d.catalogMessage)}</div>
           </div>
           ${d.catalog.length
             ? `<div class="row" style="gap:6px">${d.catalog.map((m) => `<button type="button" class="btn btn-sm ${m === d.modelInput ? 'btn-primary' : ''}" data-act="pick-test-model" data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`
-            : `<div style="font-size:12px;color:var(--text-3)">${tr('', '目录列表为空（未虚构默认模型项）；请直接在下方输入框填写模型 ID。', 'Catalog list is empty (default model not fabricated); enter model ID below.')}</div>`}`;
+            : `<div style="font-size:12px;color:var(--text-3)">${tr('', '目录列表为空（未虚构默认模型）；请在下方手输模型 ID。', 'Catalog is empty; type model ID below.')}</div>`}`;
       }
     }
     if (resReg) {
@@ -172,15 +169,15 @@
           <div class="panel panel-pad" style="margin-top:12px;border-color:${r.ok ? 'var(--green)' : 'var(--red)'}">
             <div class="row-between" style="margin-bottom:8px">
               <div class="row">
-                <span class="pill ${r.ok ? 'ok' : 'danger'}">${r.localError ? tr('', '2. 生成测试：本地错误', '2. Generate: Local Error') : tr('', `2. 生成测试：${httpText}`, `2. Generate: ${httpText}`)}</span>
-                <strong>${esc(r.accountName)}${r.model ? ` · ${esc(r.model)}` : ''}</strong>
+                <span class="pill ${r.ok ? 'ok' : 'danger'}">${r.localError ? tr('', '✕ 2. 生成测试：本地错误', '✕ 2. Generate: Local Error') : (r.ok ? '✓ ' : '✕ ') + tr('', `2. 生成测试：${httpText}`, `2. Generate: ${httpText}`)}</span>
+                <strong>${esc(r.accountName)}${r.model ? ` · <code>${esc(r.model)}</code>` : ''}</strong>
               </div>
               <div class="row">
-                <span class="pill num">${tr('', '上游发送', 'Upstream Sends')}: ${r.upstreamCalls ?? 0}</span>
+                <span class="pill num">${tr('', '上游发送', 'Upstream')}: ${r.upstreamCalls ?? 0}</span>
                 <span class="num" style="font-size:12px;color:var(--text-3)">${esc(msText)}${r.reqId ? ` · <code>${esc(r.reqId)}</code>` : ''}</span>
               </div>
             </div>
-            ${r.reqPath ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:6px">${tr('', '实际路径', 'Path')}: <code>${esc(r.reqPath)}</code></div>` : ''}
+            ${r.reqPath ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:6px">${tr('', '协议路径', 'Path')}: <code>${esc(r.reqPath)}</code></div>` : ''}
             ${r.reqPayload ? `<div class="code-box" style="margin-bottom:8px">${esc(r.reqPayload)}</div>` : ''}
             <div style="font-size:13px;line-height:1.6"><strong>${tr('', '当次结果（不落盘）', 'Result (transient)')}: </strong>${esc(r.text)}</div>
           </div>`;
@@ -193,6 +190,7 @@
     if (!backdrop) return;
     const d = state.drawer;
     const tr = global.TM.tr;
+    const sep = global.TMI18n.sep(state.lang);
 
     if (!d) {
       backdrop.classList.add('hidden');
@@ -205,7 +203,7 @@
       return;
     }
 
-    const mountKey = `${d.type}:${d.accountId || d.toolId || d.skillId || d.sessId || d.devId || 'new'}:${d.routeId || d.direction || ''}`;
+    const mountKey = `${d.type}:${d.accountId || d.toolId || d.skillId || d.sessId || d.devId || d.reqId || 'new'}:${d.routeId || d.direction || ''}:${d.confirmDiscard ? 'cd' : ''}`;
     if (d.type === 'server-account-test' && drawerMountedKey === mountKey) {
       patchAccountTestDrawer(state);
       return;
@@ -219,7 +217,7 @@
     if (d.type === 'disk-files') {
       const tool = state.tools[d.toolId];
       const files = tool.diskFiles || [];
-      head = `${esc(tool.name)} · ${tr('', '当前磁盘生效文件（回读快照）', 'Current Disk Files (Readback)')}`;
+      head = `${esc(tool.name)} · ${tr('', '当前磁盘生效文件（回读快照）', 'Current Disk Files')}`;
       body = files.length ? files.map((f) => `
         <div class="row-between" style="margin-bottom:6px">
           <strong><code>${esc(f.path)}</code></strong>
@@ -230,13 +228,50 @@
       foot = `<button type="button" class="btn btn-primary" data-act="close-drawer">${tr('close')}</button>`;
     }
 
+    else if (d.type === 'route-detail') {
+      const tool = state.tools[d.toolId];
+      const route = tool.routes.find((r) => r.id === d.routeId);
+      const previewRoute = global.TM.resolveRouteForPreview(route);
+      const files = global.TM.buildToolFiles(tool, previewRoute);
+      const isCur = tool.liveConfig && tool.activeRouteId === route.id && tool.configReadState === 'matched';
+      head = `${esc(tool.name)} · ${esc(route.name)}`;
+      body = `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div style="margin-bottom:5px"><strong>${tr('', '接入方式', 'Mode')}${sep}</strong>${route.mode === 'managed' ? tr('managedBadge') : tr('directBadge')} ${isCur ? `<span class="pill ok">✓ ${tr('activeBadge')}</span>` : ''}</div>
+          <div style="margin-bottom:5px"><strong>${tr('', '模型', 'Model')}${sep}</strong><code>${esc(route.model)}</code></div>
+          <div style="margin-bottom:5px"><strong>${tr('', '完整地址', 'Endpoint')}${sep}</strong><code>${esc(route.baseUrl)}</code></div>
+          <div><strong>${tr('', '认证格式', 'Auth Format')}${sep}</strong><code>${esc(route.authMode || 'api_key')}</code></div>
+        </div>
+        <div class="sec-title"><span>${tr('', '目标配置文件预览（可直接复制）', 'Generated Files Preview')}</span></div>
+        ${files.map((f) => `
+          <div class="row-between" style="margin-bottom:5px">
+            <strong><code>${esc(f.path)}</code></strong>
+            <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(f.content)}">${tr('copy')}</button>
+          </div>
+          <div class="code-box" style="margin-bottom:12px">${esc(f.content)}</div>
+        `).join('')}
+        ${tool.restorePoints.length ? `
+          <div class="sec-title"><span>${tr('', '本机恢复点', 'Restore Points')} (${tool.restorePoints.length})</span></div>
+          <div class="panel">
+            ${tool.restorePoints.map((rp) => `
+              <div class="list-row">
+                <div class="row-body"><div class="row-title">${esc(rp.label)}</div><div class="row-sub">${esc(rp.time)}</div></div>
+                <button type="button" class="btn btn-sm" data-act="restore-snapshot-id" data-tool="${tool.id}" data-rpid="${esc(rp.id)}">${tr('', '恢复到此快照', 'Restore')}</button>
+              </div>`).join('')}
+          </div>` : ''}`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>
+        <button type="button" class="btn" data-act="open-route-editor" data-tool="${tool.id}" data-route="${route.id}">${tr('editRoute')}</button>
+        ${!isCur ? `<button type="button" class="btn btn-primary" data-act="open-file-preview" data-tool="${tool.id}" data-route="${route.id}" data-apply="1" ${!tool.cliInstalled ? 'disabled' : ''}>${tr('', '预览差异并切换', 'Preview & Switch')}</button>` : ''}`;
+    }
+
     else if (d.type === 'file-preview') {
       const tool = state.tools[d.toolId];
       const route = tool.routes.find((r) => r.id === d.routeId);
       const previewRoute = global.TM.resolveRouteForPreview(route);
       const afterFiles = global.TM.buildToolFiles(tool, previewRoute);
       const diffs = global.TM.buildUnifiedDiff(tool.diskFiles || [], afterFiles);
-      head = `${esc(tool.name)} · ${esc(route.name)}`;
+      head = `${esc(tool.name)} · ${tr('', '预览写入差异', 'Preview File Diff')} · ${esc(route.name)}`;
       body = diffs.map((df) => `
         <div class="row-between" style="margin-bottom:6px">
           <strong><code>${esc(df.path)}</code> ${df.removed ? `<span class="pill warn">${tr('', '切换后不再写入此文件', 'Not written in target mode')}</span>` : ''}</strong>
@@ -264,7 +299,7 @@
         </select></div>` : (tool.id === 'gemini' ? `<div class="field"><label for="re-auth">${tr('', '认证方式', 'Auth Mode')}</label><select id="re-auth" class="select"><option value="api_key" ${!r||r.authMode!=='official_oauth'?'selected':''}>API Key (.env + settings.json)</option><option value="official_oauth" ${r?.authMode==='official_oauth'?'selected':''}>Official OAuth (settings.json)</option></select></div>` : '')}
         <div class="field"><label for="re-url">${tr('', '上游 / 网关地址', 'Endpoint URL')}</label><input id="re-url" class="input" value="${esc(r ? r.baseUrl : 'https://api.openai.com/v1')}" /></div>
         <div class="field"><label for="re-model">${tr('', '默认模型', 'Model')}</label><input id="re-model" class="input" value="${esc(r ? r.model : 'gpt-5.2-codex')}" /></div>
-        <div class="field"><label for="re-token">${tr('', '凭据密钥（留空保留原凭据；缺凭据线路请在此补填）', 'Credential Secret (fill in if missing)')}</label><input id="re-token" type="password" autocomplete="off" class="input" placeholder="${r && r.hasCredential ? esc(r.token) : tr('', '输入虚构凭据...', 'Enter key...')}" /></div>`;
+        <div class="field"><label for="re-token">${tr('', '凭据密钥（留空保留原凭据；缺凭据线路请在此补填）', 'Credential Secret')}</label><input id="re-token" type="password" autocomplete="off" class="input" placeholder="${r && r.hasCredential ? esc(r.token) : tr('', '输入虚构凭据...', 'Enter key...')}" /></div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="save-local-route" data-tool="${tool.id}" data-route="${r ? r.id : ''}">${tr('', '保存草稿', 'Save Draft')}</button>`;
     }
 
@@ -274,10 +309,10 @@
       body = `<div class="panel">${list.map((c) => `
         <div class="list-row">
           <div class="row-body">
-            <div class="row-title">${esc(c.name)} <span class="pill">${esc(c.source)}</span> ${c.duplicate ? `<span class="pill warn">${tr('', '重名', 'Duplicate')}</span>` : ''} ${!c.hasCredential ? `<span class="pill danger">${tr('missingCredBadge')}</span>` : `<span class="pill ok">${tr('', '含凭据', 'Has Key')}</span>`}</div>
+            <div class="row-title">${esc(c.name)} <span class="pill">${esc(c.source)}</span> ${c.duplicate ? `<span class="pill warn">⚠ ${tr('', '重名', 'Duplicate')}</span>` : ''} ${!c.hasCredential ? `<span class="pill danger">✕ ${tr('missingCredBadge')}</span>` : `<span class="pill ok">✓ ${tr('', '含凭据', 'Has Key')}</span>`}</div>
             <div class="row-sub"><code>${esc(c.baseUrl)}</code> · <code>${esc(c.model)}</code></div>
           </div>
-          ${c.imported ? `<span class="pill ok">${tr('', '已导入', 'Imported')}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-act="do-import" data-id="${c.id}">${tr('', '只读导入', 'Import')}</button>`}
+          ${c.imported ? `<span class="pill ok">✓ ${tr('', '已导入', 'Imported')}</span>` : `<button type="button" class="btn btn-sm btn-primary" data-act="do-import" data-id="${c.id}">${tr('', '只读导入', 'Import')}</button>`}
         </div>`).join('')}</div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>`;
     }
@@ -288,14 +323,67 @@
       const acct = state.serverAccounts.find((a) => a.id === live?.accountId);
       head = `${tr('privacyTest')} · ${esc(tool.name)}`;
       body = `
-        <p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '选择虚构输入样本发送至托管网关，实际处置结果严格由服务端目标账号策略计算：', 'Send fictional payload through the gateway; disposition is computed from target account policy:')}</p>
-        ${acct ? `<div class="callout">${tr('', '磁盘生效目标账号', 'Live Target Account')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
+        <p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '选择虚构输入样本发送至托管网关，实际处置结果严格由服务端目标账号策略计算：', 'Send fictional payload; disposition is computed from target account policy:')}</p>
+        ${acct ? `<div class="callout">${tr('', '磁盘生效目标账号', 'Live Target')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
         <div class="grid" style="gap:10px">
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 1：普通无敏感文本', 'Sample 1: Normal Text')}</strong><div class="row-sub">${tr('', '不含邮箱或密钥', 'No sensitive tokens')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="normal">${tr('', '发送样本', 'Send')}</button></div></div>
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 2：含虚构邮箱输入', 'Sample 2: Fictional Email')}</strong><div class="row-sub">${tr('', '触发账号身份策略', 'Evaluated against identity policy')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="email">${tr('', '发送样本', 'Send')}</button></div></div>
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 3：含虚构密钥输入', 'Sample 3: Fictional Secret Key')}</strong><div class="row-sub">${tr('', '触发账号秘密策略（若拦截则上游调用为 0）', 'Evaluated against secret policy (0 upstream calls if blocked)')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="secret">${tr('', '发送样本', 'Send')}</button></div></div>
         </div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>`;
+    }
+
+    else if (d.type === 'skill-compare') {
+      const sk = state.skills.find((x) => x.id === d.skillId);
+      const dir = d.direction || 'pull';
+      const localChanged = sk.localHash !== d.expectedLocalHash;
+      const remoteChanged = sk.remoteHash !== d.expectedRemoteHash;
+      const diffRes = global.TM.buildUnifiedDiff(
+        [{ path: 'SKILL.md', content: dir === 'pull' ? sk.localContent : sk.remoteContent }],
+        [{ path: 'SKILL.md', content: dir === 'pull' ? sk.remoteContent : sk.localContent }]
+      )[0];
+      head = `${tr('', '技能比较与同步', 'Compare & Sync Skill')} · ${esc(sk.name)}`;
+      body = `
+        <div class="seg" style="margin-bottom:10px">
+          <button type="button" class="${dir === 'pull' ? 'active' : ''}" data-act="skill-compare-dir" data-dir="pull">${tr('', `远端 (${sk.remoteVer}) → 覆盖本机 (${sk.localVer})`, `Remote (${sk.remoteVer}) → Local (${sk.localVer})`)}</button>
+          <button type="button" class="${dir === 'push' ? 'active' : ''}" data-act="skill-compare-dir" data-dir="push">${tr('', `本机 (${sk.localVer}) → 覆盖远端 (${sk.remoteVer})`, `Local (${sk.localVer}) → Remote (${sk.remoteVer})`)}</button>
+        </div>
+        ${state.serverOffline ? `<div class="callout danger">✕ ${tr('', 'Server 当前离线，无法执行同步；本机与远端两侧内容均保持不变。', 'Server offline; neither side modified.')}</div>` : ''}
+        ${localChanged || remoteChanged ? `<div class="callout danger">✕ ${tr('', '比较快照后内容已发生改动，确认同步将被中止；请点击下方重新比较。', 'Content changed since compare snapshot; re-compare before syncing.')}</div>` : ''}
+        <div class="callout warn">
+          <strong>${tr('', '覆盖影响', 'Overwrite Impact')}${sep}</strong>
+          ${dir === 'pull'
+            ? tr('', `将用远端版本 ${sk.remoteVer} (${sk.remoteHash}) 覆盖本机目录 ${sk.dir} 的 ${sk.localVer} (${sk.localHash})。`, `Remote ${sk.remoteVer} will overwrite local ${sk.localVer} at ${sk.dir}.`)
+            : tr('', `将用本机版本 ${sk.localVer} (${sk.localHash}) 覆盖远端备份的 ${sk.remoteVer} (${sk.remoteHash})。`, `Local ${sk.localVer} will overwrite remote ${sk.remoteVer}.`)}
+        </div>
+        <div class="grid grid-2" style="margin-bottom:12px">
+          <div><div style="font-size:11.5px;font-weight:700;margin-bottom:4px">${tr('', '本机内容', 'Local')} (${esc(sk.localVer)} · <code>${esc(sk.localHash)}</code>)</div><div class="code-box">${esc(sk.localContent)}</div></div>
+          <div><div style="font-size:11.5px;font-weight:700;margin-bottom:4px">${tr('', '远端内容', 'Remote')} (${esc(sk.remoteVer)} · <code>${esc(sk.remoteHash)}</code>)</div><div class="code-box">${esc(sk.remoteContent)}</div></div>
+        </div>
+        <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">${tr('', '目标变更差异预览', 'Target Diff Preview')}</div>
+        <div class="code-box">${diffRes.lines.map((l) => `<span class="${l.type === 'add' ? 'add' : l.type === 'del' ? 'del' : ''}">${esc(l.text)}</span>`).join('')}</div>`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>
+        ${sk.nameConflict ? `<button type="button" class="btn" data-act="skill-save-as" data-id="${sk.id}">${tr('', '远端另存为新技能', 'Save Remote Copy')}</button>` : ''}
+        <button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${dir}" data-lhash="${esc(d.expectedLocalHash)}" data-rhash="${esc(d.expectedRemoteHash)}">${dir === 'pull' ? tr('', '确认从远端恢复', 'Confirm Restore') : tr('', '确认备份到远端', 'Confirm Upload')}</button>`;
+    }
+
+    else if (d.type === 'server-account-detail') {
+      const a = state.serverAccounts.find((x) => x.id === d.accountId);
+      const refs = state.clients.filter((c) => c.authorizedAccounts.includes(a.id));
+      head = `${tr('', '账号详情', 'Account Details')} · ${esc(a.name)}`;
+      body = `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div style="margin-bottom:6px"><strong>${tr('', '状态', 'Status')}${sep}</strong><span class="pill ${a.enabled ? 'ok' : 'muted'}">${a.enabled ? tr('enabled') : tr('disabled')}</span> · ${a.hasCredential ? `<code>${esc(a.apiKeyMasked)}</code>` : `<span class="pill danger">${tr('', '未配置凭据', 'No Credential')}</span>`}</div>
+          <div style="margin-bottom:6px"><strong>${tr('', '协议与根地址', 'Protocol & URL')}${sep}</strong><code>${esc(a.protocol)}</code> · <code>${esc(a.baseUrl)}</code></div>
+          <div style="margin-bottom:6px"><strong>${tr('', '默认模型（预填源）', 'Default Model')}${sep}</strong><code>${esc(a.defaultModel)}</code></div>
+          <div style="margin-bottom:6px"><strong>${tr('', '隐私策略', 'Privacy Policy')}${sep}</strong>${tr('', '秘密', 'Secret')} <strong>${esc(a.secretPolicy)}</strong> · ${tr('', '身份', 'Identity')} <strong>${esc(a.identityPolicy)}</strong></div>
+          <div><strong>${tr('', '授权引用设备', 'Authorized Devices')} (${refs.length})${sep}</strong>${refs.length ? refs.map((c) => `${esc(c.name)} (<code>${esc(c.id)}</code>)`).join('、') : tr('', '无', 'None')}</div>
+        </div>`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>
+        <button type="button" class="btn" data-act="open-server-account-editor" data-id="${a.id}">${tr('', '编辑配置与策略', 'Edit Account')}</button>
+        <button type="button" class="btn btn-primary" data-act="open-server-account-test" data-id="${a.id}">${tr('', '账号测试', 'Test Account')}</button>`;
     }
 
     else if (d.type === 'server-account-editor') {
@@ -306,7 +394,7 @@
         <div class="field"><label for="sa-proto">${tr('', '协议', 'Protocol')}</label><select id="sa-proto" class="select"><option value="responses" ${a?.protocol==='responses'?'selected':''}>OpenAI Responses</option><option value="messages" ${a?.protocol==='messages'?'selected':''}>Anthropic Messages</option><option value="gemini" ${a?.protocol==='gemini'?'selected':''}>Google Gemini</option></select></div>
         <div class="field"><label for="sa-url">${tr('', '上游根地址', 'Base URL')}</label><input id="sa-url" class="input" value="${esc(a ? a.baseUrl : 'https://api.openai.com/v1')}" /></div>
         <div class="field"><label for="sa-model">${tr('', '默认模型（仅用于预填，不虚构为上游目录项）', 'Default Model (prefill only)')}</label><input id="sa-model" class="input" value="${esc(a ? a.defaultModel : 'gpt-5.2-codex')}" /></div>
-        <div class="field"><label for="sa-key">${tr('', '上游密钥（留空则新账号不具备凭据；修改地址/协议/密钥将使旧测试标为历史）', 'Upstream Secret (empty = unconfigured)')}</label><input id="sa-key" type="password" autocomplete="off" class="input" placeholder="${a && a.hasCredential ? esc(a.apiKeyMasked) : tr('', '留空将显示未配置凭据', 'Leave empty for unconfigured')}" /></div>
+        <div class="field"><label for="sa-key">${tr('', '上游密钥（留空则新账号不具备凭据；修改地址/协议/密钥将使旧测试标为历史）', 'Upstream Secret')}</label><input id="sa-key" type="password" autocomplete="off" class="input" placeholder="${a && a.hasCredential ? esc(a.apiKeyMasked) : tr('', '留空将显示未配置凭据', 'Leave empty for unconfigured')}" /></div>
         <div class="grid grid-2">
           <div class="field"><label for="sa-sec">${tr('', '秘密策略', 'Secret Policy')}</label><select id="sa-sec" class="select"><option value="block" ${!a||a.secretPolicy==='block'?'selected':''}>block</option><option value="redact" ${a?.secretPolicy==='redact'?'selected':''}>redact</option><option value="allow" ${a?.secretPolicy==='allow'?'selected':''}>allow</option></select></div>
           <div class="field"><label for="sa-id">${tr('', '身份策略', 'Identity Policy')}</label><select id="sa-id" class="select"><option value="redact" ${!a||a.identityPolicy==='redact'?'selected':''}>redact</option><option value="block" ${a?.identityPolicy==='block'?'selected':''}>block</option></select></div>
@@ -318,23 +406,97 @@
       const a = state.serverAccounts.find((x) => x.id === d.accountId);
       head = `${tr('', '单账号模型测试', 'Account Model Test')} · ${esc(a.name)}`;
       body = `
-        <div class="row-between" style="margin-bottom:10px">
+        <div class="row-between" style="margin-bottom:8px">
           <div class="row">${state.serverAccounts.map((x) => `<button type="button" class="btn btn-sm ${x.id===a.id?'btn-primary':''}" data-act="open-server-account-test" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
           <button type="button" class="btn btn-sm" data-act="refresh-catalog" data-id="${a.id}">${tr('', '刷新目录', 'Refresh Catalog')}</button>
         </div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">
+          ${tr('', '账号默认模型（预填源）', 'Account Default')}${sep}<code>${esc(a.defaultModel)}</code> · ${tr('', '协议', 'Protocol')}${sep}<code>${esc(a.protocol)}</code>
+        </div>
         <div id="sat-stale-region"></div>
-        <div class="field"><label>${tr('', '上游模型目录（点击可替换下方输入框；空目录不虚构默认项）', 'Upstream Catalog (empty stays empty)')}</label><div id="sat-catalog-region"></div></div>
-        <div class="field"><label for="sat-model-input">${tr('', '本次提交模型 ID（默认模型仅作初始预填，支持手输任意模型）', 'Target Model ID (prefilled from default; manual allowed)')}</label><input id="sat-model-input" data-autofocus class="input" value="${esc(d.modelInput)}" /></div>
+        <div class="field"><label>${tr('', '上游目录返回（点选直接填入下方提交模型；空目录不虚构默认项）', 'Upstream Catalog')}</label><div id="sat-catalog-region"></div></div>
+        <div class="field"><label for="sat-model-input">${tr('', '本次提交模型 ID（唯一提交值，支持点选或手输）', 'Submitted Model ID')}</label><input id="sat-model-input" data-autofocus class="input" value="${esc(d.modelInput)}" /></div>
         <div class="field"><label for="sat-prompt">${tr('', '测试提示词（支持换行与引号）', 'Test Prompt')}</label><textarea id="sat-prompt" class="input" rows="3">${esc(d.prompt)}</textarea></div>
         <div id="sat-result-region"></div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('close')}</button><button type="button" class="btn btn-primary" data-act="run-server-account-test" data-id="${a.id}">${tr('', '发送测试', 'Send Test')}</button>`;
     }
 
+    else if (d.type === 'audit-detail') {
+      const g = state.gatewayAudits.find((x) => x.reqId === d.reqId);
+      const acct = state.serverAccounts.find((a) => a.id === g?.accountId);
+      head = `${tr('', '网关处置详情', 'Gateway Audit Detail')} · ${esc(g?.reqId || '')}`;
+      body = g ? `
+        <div class="panel panel-pad">
+          <table class="kv-table">
+            <tr><th>${tr('', '请求 ID', 'Request ID')}</th><td><code>${esc(g.reqId)}</code></td></tr>
+            <tr><th>${tr('', '时间', 'Time')}</th><td class="num">${esc(g.time)}</td></tr>
+            <tr><th>${tr('', '来源设备 / 工具 / 代次', 'Device / Tool / Gen')}</th><td><code>${esc(g.deviceId)}</code> · ${esc(g.tool)} · ${g.keyGen !== undefined ? `Gen-${g.keyGen}` : '—'}</td></tr>
+            <tr><th>${tr('', '目标账号', 'Account')}</th><td>${esc(acct ? acct.name : g.accountId)} (<code>${esc(g.accountId)}</code>)</td></tr>
+            <tr><th>${tr('', '命中规则与分类', 'Rule & Category')}</th><td><code>${esc(g.rule)}</code> · ${esc(g.riskCategory)}</td></tr>
+            <tr><th>${tr('', '处置动作', 'Disposition')}</th><td><span class="pill ${g.disposition === 'blocked' ? 'danger' : g.disposition === 'redacted' ? 'warn' : 'ok'}">${tr(g.disposition, g.disposition, g.disposition)}</span> · ${esc(g.actionSummary)}</td></tr>
+            <tr><th>${tr('', '上游外发次数', 'Upstream Calls')}</th><td class="num"><strong>${g.upstreamCalls}</strong></td></tr>
+            <tr><th>${tr('', '敏感原文留存', 'Raw Secret Storage')}</th><td><span class="pill ok">✓ ${tr('', '无原文留存（仅记录规则与摘要）', 'Zero raw secret values stored')}</span></td></tr>
+          </table>
+        </div>` : '';
+      foot = `<button type="button" class="btn btn-primary" data-act="close-drawer">${tr('close')}</button>`;
+    }
+
+    else if (d.type === 'client-detail') {
+      const dev = state.clients.find((c) => c.id === d.devId);
+      const now = global.TM.getSimNowMs();
+      const acctNameById = new Map(state.serverAccounts.map((a) => [a.id, a.name]));
+      const activeKey = dev ? global.TM.findActiveGeneration(dev) : null;
+      head = `${tr('', '设备管理', 'Manage Device')} · ${esc(dev.name)} (${esc(dev.id)})`;
+      body = `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div style="margin-bottom:6px"><strong>${tr('', '唯一设备 ID', 'Device ID')}${sep}</strong><code>${esc(dev.id)}</code> · rev ${dev.revision || 1} · <span class="pill ${dev.status === 'active' ? 'ok' : dev.status === 'revoked' ? 'danger' : 'warn'}">${tr(dev.status, dev.status, dev.status)}</span></div>
+          <div style="margin-bottom:6px"><strong>${tr('', '授权账号范围', 'Authorized Accounts')}${sep}</strong>${dev.authorizedAccounts.length ? dev.authorizedAccounts.map((id) => esc(acctNameById.get(id) || id)).join('、') : tr('', '无授权（0 个账号）', 'None (0 accounts)')}</div>
+          ${dev.status === 'active' ? `
+            <div style="margin-bottom:6px"><strong>${tr('', '设备会话到期', 'Session Expires')}${sep}</strong><code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code></div>
+            <div><strong>${tr('', '当前 7 天网关 Key', 'Active Gateway Key')}${sep}</strong>Gen-${dev.currentGen} · ${tr('', '到期', 'Expires')} <code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code></div>` : ''}
+          ${dev.activationCode && !dev.codeUsed && !dev.codeInvalidated ? `
+            <div class="callout ok" style="margin-top:10px;margin-bottom:0">
+              <div class="row-between">
+                <span><strong>${tr('', '一次性激活码（仅当次显示）', 'One-Time Code')}</strong>${sep}<code>${esc(dev.activationCode)}</code></span>
+                <button type="button" class="btn btn-sm" data-act="copy-text" data-copy="${esc(dev.activationCode)}">${tr('copy')}</button>
+              </div>
+              <div style="font-size:11.5px;margin-top:4px">${tr('', '有效期至', 'Expires')}${sep}<code>${esc(global.TMFormatTime(dev.codeExpiresAtMs))}</code></div>
+            </div>` : (dev.activationCodeHash && !dev.codeUsed && !dev.codeInvalidated ? `
+            <div class="callout warn" style="margin-top:10px;margin-bottom:0">
+              ${tr('', '激活码 SHA-256 摘要已持久保存', 'Activation SHA-256 digest saved')}${sep}<code>${esc(dev.activationCodeHash.slice(0, 16))}…</code> · ${now >= dev.codeExpiresAtMs ? tr('', '已到期', 'Expired') : tr('', '待核销（原码刷新后有效）', 'Pending')}
+            </div>` : '')}
+        </div>`;
+      foot = `
+        <button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>
+        <button type="button" class="btn" data-act="open-edit-client" data-id="${dev.id}">${tr('', '编辑授权', 'Edit Access')}</button>
+        ${dev.status !== 'revoked' ? `<button type="button" class="btn" data-act="reissue-code" data-id="${dev.id}">${tr('', '重发激活码', 'Reissue Code')}</button>` : ''}
+        ${dev.status !== 'revoked' ? `<button type="button" class="btn btn-danger" data-act="open-confirm-revoke" data-id="${dev.id}">${tr('', '撤销此设备', 'Revoke Device')}</button>` : ''}`;
+    }
+
+    else if (d.type === 'confirm-revoke-client') {
+      const dev = state.clients.find((c) => c.id === d.devId);
+      const acctNameById = new Map(state.serverAccounts.map((a) => [a.id, a.name]));
+      head = tr('', `确认撤销设备 · ${dev.name}`, `Confirm Revoke · ${dev.name}`);
+      body = `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div style="margin-bottom:5px"><strong>${tr('', '撤销对象', 'Target Device')}${sep}</strong>${esc(dev.name)} (<code>${esc(dev.id)}</code>)</div>
+          <div style="margin-bottom:5px"><strong>${tr('', '当前状态', 'Current Status')}${sep}</strong>${tr(dev.status, dev.status, dev.status)} · Gen-${dev.currentGen}</div>
+          <div><strong>${tr('', '受影响授权账号', 'Affected Grants')}${sep}</strong>${dev.authorizedAccounts.length ? dev.authorizedAccounts.map((id) => esc(acctNameById.get(id) || id)).join('、') : tr('', '无授权（0 个账号）', 'None')}</div>
+        </div>
+        <div class="callout danger">
+          <strong>⚠ ${tr('', '撤销影响', 'Revocation Impact')}${sep}</strong>
+          ${tr('', '撤销后将立即作废该设备的未用激活码、设备会话及全部 7 天网关 Key；同名其他设备不受任何影响。此操作不可逆。', 'Immediately invalidates unused activation codes, device session, and all gateway keys for this device ID only. Other devices with the same name are untouched.')}
+        </div>`;
+      foot = `
+        <button type="button" class="btn" data-act="open-client-detail" data-id="${dev.id}">${tr('cancel')}</button>
+        <button type="button" class="btn btn-danger" data-act="revoke-client" data-id="${dev.id}">${tr('', '确认撤销设备', 'Confirm Revoke')}</button>`;
+    }
+
     else if (d.type === 'create-client' || d.type === 'edit-client') {
       const dev = d.devId ? state.clients.find((c) => c.id === d.devId) : null;
-      head = dev ? `${tr('', '编辑设备授权', 'Edit Device Access')} · ${esc(dev.name)}` : tr('', '创建客户端设备', 'Create Client Device');
+      head = dev ? `${tr('', '编辑设备授权', 'Edit Device Access')} · ${esc(dev.name)} (${esc(dev.id)})` : tr('', '创建客户端设备', 'Create Client Device');
       body = `
-        ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID 并生成高熵一次性激活码）', 'Device Name (unique ID & high-entropy one-time code)')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
+        ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID 并生成高熵一次性激活码）', 'Device Name')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
         <div class="field"><label>${tr('', '授权账号（可留空为零授权）', 'Authorized Accounts (0 allowed)')}</label>
           ${state.serverAccounts.map((a) => `<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" class="cc-acct" value="${a.id}" ${dev ? (dev.authorizedAccounts.includes(a.id) ? 'checked' : '') : ''} /> ${esc(a.name)}</label>`).join('')}
         </div>`;
@@ -369,12 +531,12 @@
       head = tr('', `确认恢复会话历史备份 (v${d.targetRev})`, `Confirm Session Restore (v${d.targetRev})`);
       body = `
         <div class="panel panel-pad" style="margin-bottom:12px">
-          <div><strong>${tr('', '当前本机状态', 'Current local')}：</strong>${d.currentMsgCount} ${tr('', '条消息', 'messages')} · ${tr('', '远端最新', 'Remote latest')} v${d.remoteLatestVersion}（${tr('', '上次所见基准', 'base')} v${d.lastSeenRemoteVersion}）</div>
-          <div style="margin-top:6px"><strong>${tr('', '目标恢复版本', 'Target backup')}：</strong>v${d.targetRev}（${d.targetMsgCount} ${tr('', '条消息', 'messages')} · ${esc(d.targetTime)}）</div>
-          <div style="margin-top:6px;font-size:12px;color:var(--text-3)">${tr('', `恢复后仅替换本机内容并记录恢复来源 v${d.targetRev}；服务端历史 v1..v${d.remoteLatestVersion} 完整保留，后续备份将基于 v${d.lastSeenRemoteVersion} 分配新版本 v${d.remoteLatestVersion + 1}。`, `Server history v1..v${d.remoteLatestVersion} remains intact; subsequent backup will allocate v${d.remoteLatestVersion + 1}.`)}</div>
+          <div><strong>${tr('', '当前本机状态', 'Current local')}${sep}</strong>${d.currentMsgCount} ${tr('', '条消息', 'messages')} · ${tr('', '远端最新', 'Remote latest')} v${d.remoteLatestVersion}（${tr('', '基准', 'base')} v${d.lastSeenRemoteVersion}）</div>
+          <div style="margin-top:6px"><strong>${tr('', '目标恢复版本', 'Target backup')}${sep}</strong>v${d.targetRev}（${d.targetMsgCount} ${tr('', '条消息', 'messages')} · ${esc(d.targetTime)}）</div>
+          <div style="margin-top:6px;font-size:12px;color:var(--text-3)">${tr('', `恢复后仅替换本机内容并记录恢复来源 v${d.targetRev}；服务端历史 v1..v${d.remoteLatestVersion} 完整保留，后续备份将基于 v${d.lastSeenRemoteVersion} 分配新版本 v${d.remoteLatestVersion + 1}。`, `Server history v1..v${d.remoteLatestVersion} remains intact; next backup allocates v${d.remoteLatestVersion + 1}.`)}</div>
         </div>
         ${d.hasUnsavedLocal || d.unsavedMsgs > 0
-          ? `<div class="callout danger">⚠️ <strong>${tr('', '影响范围警告', 'Overwrite Impact')}：</strong>${tr('', `当前本机存在尚未备份的新改动或较新消息（将替换 ${d.unsavedMsgs} 条消息）。建议选择「保留本地副本并恢复」。`, `Local session has newer/unsaved messages (${d.unsavedMsgs} will be replaced). Consider keeping a local copy.`)}</div>`
+          ? `<div class="callout danger">⚠ <strong>${tr('', '影响范围警告', 'Overwrite Impact')}${sep}</strong>${tr('', `当前本机存在尚未备份的新改动或较新消息（将替换 ${d.unsavedMsgs} 条消息）。建议选择「保留本地副本并恢复」。`, `Local session has newer/unsaved messages (${d.unsavedMsgs} will be replaced).`)}</div>`
           : `<div class="callout warn">${tr('', '将把本机会话消息替换为所选历史备份版本。', 'This will replace local messages with the selected backup.')}</div>`}`;
       foot = `
         <button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button>
@@ -383,9 +545,9 @@
     }
 
     else if (d.type === 'session-conflict-compare') {
-      head = tr('', `会话备份冲突比较 (基准 v${d.expectedBase} vs 远端 v${d.remoteLatestRev})`, `Session Backup Conflict (Base v${d.expectedBase} vs Remote v${d.remoteLatestRev})`);
+      head = tr('', `会话备份冲突比较 (基准 v${d.expectedBase} vs 远端 v${d.remoteLatestRev})`, `Session Conflict (Base v${d.expectedBase} vs Remote v${d.remoteLatestRev})`);
       body = `
-        <div class="callout warn">${tr('', `「${d.remoteDevice}」已于 ${d.remoteTime} 提交了远端最新 v${d.remoteLatestRev}。请比较两侧消息后选择处理方式：`, `${d.remoteDevice} committed remote v${d.remoteLatestRev}. Compare both sides before proceeding:`)}</div>
+        <div class="callout warn">${tr('', `「${d.remoteDevice}」已于 ${d.remoteTime} 提交了远端最新 v${d.remoteLatestRev}。请比较两侧消息后选择处理方式：`, `${d.remoteDevice} committed remote v${d.remoteLatestRev}. Compare before proceeding:`)}</div>
         <div class="grid grid-2">
           <div>
             <div style="font-size:12px;font-weight:700;margin-bottom:4px">${tr('', `本机待提交内容 (${d.localMessages.length} 条)`, `Local (${d.localMessages.length} msgs)`)}</div>
@@ -405,7 +567,7 @@
     else if (d.type === 'confirm-skill-sync') {
       const sk = state.skills.find((x) => x.id === d.skillId);
       head = d.direction === 'pull' ? tr('', '确认从远端覆盖本机技能', 'Confirm Restore From Remote') : tr('', '确认将本机技能上传至远端', 'Confirm Upload To Remote');
-      body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', `已绑定比较快照（本地 ${d.expectedLocalHash} / 远端 ${d.expectedRemoteHash}）。确认时若任一侧发生变化将自动中止。`, `Bound to compare digests (local ${d.expectedLocalHash} / remote ${d.expectedRemoteHash}). Sync aborts if either side changes.`)}</div>`;
+      body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', `已绑定比较快照（本地 ${d.expectedLocalHash} / 远端 ${d.expectedRemoteHash}）。确认时若任一侧发生变化将自动中止。`, `Bound to compare digests (local ${d.expectedLocalHash} / remote ${d.expectedRemoteHash}).`)}</div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${d.direction}" data-lhash="${esc(d.expectedLocalHash)}" data-rhash="${esc(d.expectedRemoteHash)}">${tr('', '确认覆盖', 'Confirm')}</button>`;
     }
 
@@ -415,7 +577,16 @@
       foot = `<button type="button" class="btn btn-primary" data-act="close-drawer">${tr('close')}</button>`;
     }
 
-    backdrop.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-label="${esc(head)}"><div class="drawer-head"><h3>${head}</h3><button type="button" class="btn btn-sm" data-act="close-drawer">${tr('close')}</button></div><div class="drawer-body">${body}</div><div class="drawer-foot">${foot}</div></div>`;
+    const dirtyBar = d.confirmDiscard ? `
+      <div class="drawer-dirty-bar">
+        <span>⚠ ${tr('', '当前表单存在未保存修改，请选择继续编辑或放弃修改：', 'Unsaved changes in form. Continue editing or discard?')}</span>
+        <div class="row">
+          <button type="button" class="btn btn-sm" data-act="drawer-keep-editing">${tr('', '继续编辑', 'Keep Editing')}</button>
+          <button type="button" class="btn btn-sm btn-danger" data-act="drawer-force-close">${tr('', '放弃并关闭', 'Discard & Close')}</button>
+        </div>
+      </div>` : '';
+
+    backdrop.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-label="${esc(head)}"><div class="drawer-head"><h3>${head}</h3><button type="button" class="btn btn-sm" data-act="close-drawer">${tr('close')}</button></div><div class="drawer-body">${body}</div>${dirtyBar}<div class="drawer-foot">${foot}</div></div>`;
     backdrop.classList.remove('hidden');
 
     if (d.type === 'server-account-test') patchAccountTestDrawer(state);
@@ -449,8 +620,10 @@
 
   function tryCloseDrawer() {
     const state = global.TM.getState();
-    if (state.drawer && state.drawer.dirty) {
-      if (!window.confirm(global.TM.tr('', '存在未保存的草稿修改，确认放弃并关闭？', 'Discard unsaved draft changes?'))) return;
+    if (state.drawer && state.drawer.dirty && !state.drawer.confirmDiscard) {
+      state.drawer.confirmDiscard = true;
+      renderDrawer(state);
+      return;
     }
     global.TM.actions.closeDrawer();
   }
@@ -497,10 +670,13 @@
       case 'sim-other-dev-backup': actions.simulateOtherDeviceSessionBackup(); break;
       case 'client-nav': actions.setClientNav(el.dataset.nav, el.dataset.sub); break;
       case 'server-nav': actions.setServerNav(el.dataset.nav, el.dataset.sub); break;
+      case 'return-server-settings': actions.returnFromServerSettings(); break;
+      case 'cancel-backup-return': actions.cancelBackupPairingReturn(); break;
       case 'select-tool': actions.selectTool(el.dataset.tool); break;
       case 'install-redetect': actions.installAndRedetect(el.dataset.tool); break;
       case 'open-import': actions.openDrawer({ type: 'import-cc', toolId: el.dataset.tool }); break;
       case 'do-import': actions.importCandidate(el.dataset.id); break;
+      case 'open-route-detail': actions.openDrawer({ type: 'route-detail', toolId: el.dataset.tool, routeId: el.dataset.route }); break;
       case 'open-route-editor': actions.openDrawer({ type: 'route-editor', toolId: el.dataset.tool, routeId: el.dataset.route || null, dirty: false }); break;
       case 'save-local-route':
         actions.saveLocalRoute(el.dataset.tool, {
@@ -519,13 +695,16 @@
       case 'discard-draft': actions.discardRouteDraft(el.dataset.tool); break;
       case 'apply-route': actions.applyRouteSwitch(el.dataset.tool, el.dataset.route); break;
       case 'restore-snapshot': actions.restoreFromSnapshot(el.dataset.tool); break;
+      case 'restore-snapshot-id': actions.restoreFromSnapshot(el.dataset.tool, el.dataset.rpid); actions.closeDrawer(); break;
       case 'copy-text': handleCopy(el, el.dataset.copy || ''); break;
       case 'cli-verify': actions.runCliVerify(el.dataset.tool, el.dataset.payload); break;
       case 'open-privacy-test': actions.openDrawer({ type: 'privacy-test', toolId: el.dataset.tool }); break;
       case 'run-privacy-sample': actions.runCliVerify(el.dataset.tool, el.dataset.payload); actions.closeDrawer(); break;
       case 'inspect-audit': actions.inspectAuditReq(el.dataset.req, el.dataset.tool); break;
+      case 'open-audit-detail': actions.openDrawer({ type: 'audit-detail', reqId: el.dataset.req }); break;
       case 'return-to-tool': actions.returnFromAuditToTool(); break;
-      case 'pick-session': state.selectedSessionId = el.dataset.id; state.highlightMsgId = null; render(); break;
+      case 'pick-session': state.selectedSessionId = el.dataset.id; state.highlightMsgId = null; state.sessionHistoryOpen = false; render(); break;
+      case 'toggle-sess-history': actions.toggleSessionHistory(); break;
       case 'fetch-session': actions.fetchRemoteSession(el.dataset.id); break;
       case 'launch-session': actions.launchSessionCli(el.dataset.id); break;
       case 'append-msg': actions.appendSessionMessage(el.dataset.id); break;
@@ -542,10 +721,17 @@
       case 'do-apply-skill-diff': actions.applySessionProposedSkillDiff(el.dataset.sess, el.dataset.cor, Number(el.dataset.rev)); break;
       case 'pick-skill': state.selectedSkillId = el.dataset.id; render(); break;
       case 'skill-rescan-ready': actions.setSkillScanState('ready'); break;
+      case 'open-skill-compare': actions.openSkillCompareDrawer(el.dataset.id); break;
+      case 'skill-compare-dir':
+        if (state.drawer && state.drawer.type === 'skill-compare') {
+          state.drawer.direction = el.dataset.dir;
+          renderDrawer(state);
+        }
+        break;
       case 'compare-skill': actions.compareSkillVersions(el.dataset.id); break;
       case 'sync-skill': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, false); break;
       case 'confirm-skill-sync': actions.syncSkillDirection(el.dataset.id, el.dataset.dir, true, { localHash: el.dataset.lhash, remoteHash: el.dataset.rhash }); break;
-      case 'skill-save-as': actions.resolveSkillConflictSaveAs(el.dataset.id); break;
+      case 'skill-save-as': actions.resolveSkillConflictSaveAs(el.dataset.id); actions.closeDrawer(); break;
       case 'toggle-skill-tool': actions.toggleSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'rescan-skill-tool': actions.rescanSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'save-srv-url': actions.updateMiniServerUrl(document.getElementById('mini-srv-url')?.value); break;
@@ -569,6 +755,7 @@
       case 'rot-retire': actions.rotationRetireOldGen(el.dataset.dev); break;
       case 'toggle-debug': actions.toggleDebug(); break;
       case 'toggle-server-account': actions.toggleServerAccount(el.dataset.id); break;
+      case 'open-server-account-detail': actions.openDrawer({ type: 'server-account-detail', accountId: el.dataset.id }); break;
       case 'open-server-account-editor': actions.openDrawer({ type: 'server-account-editor', accountId: el.dataset.id || null, dirty: false }); break;
       case 'save-server-account':
         actions.saveServerAccount({
@@ -596,6 +783,8 @@
       case 'run-server-account-test':
         actions.runServerAccountTest(el.dataset.id, document.getElementById('sat-model-input')?.value, document.getElementById('sat-prompt')?.value);
         break;
+      case 'open-client-detail': actions.openDrawer({ type: 'client-detail', devId: el.dataset.id }); break;
+      case 'open-confirm-revoke': actions.openDrawer({ type: 'confirm-revoke-client', devId: el.dataset.id }); break;
       case 'open-create-client': actions.openDrawer({ type: 'create-client', dirty: false }); break;
       case 'open-edit-client': actions.openDrawer({ type: 'edit-client', devId: el.dataset.id, dirty: false }); break;
       case 'do-create-client': {
@@ -608,8 +797,12 @@
         actions.updateClientAccounts(el.dataset.id, accts);
         break;
       }
-      case 'reissue-code': actions.reissueActivationCode(el.dataset.id); break;
-      case 'revoke-client': actions.revokeClientDevice(el.dataset.id); break;
+      case 'reissue-code': actions.reissueActivationCode(el.dataset.id); actions.openDrawer({ type: 'client-detail', devId: el.dataset.id }); break;
+      case 'revoke-client': actions.revokeClientDevice(el.dataset.id); actions.closeDrawer(); break;
+      case 'drawer-keep-editing':
+        if (state.drawer) { state.drawer.confirmDiscard = false; renderDrawer(state); }
+        break;
+      case 'drawer-force-close': actions.closeDrawer(); break;
       case 'close-drawer': tryCloseDrawer(); break;
     }
   });
