@@ -261,7 +261,7 @@
     const cfgRemote = '# preserve-user-config (远端版)\n编辑 TOML/JSON/.env 时原位替换并创建恢复点。';
 
     return {
-      appVersion: '0.0.1-rc1',
+      appVersion: '0.0.1',
       surface: 'client',
       reviewBarOpen: false,
       dark: false,
@@ -679,7 +679,7 @@
         '18:52:14 [AUDIT] req_id=REQ-1041 rule=secret.api_key disposition=blocked upstream_calls=0',
       ],
       serverInfo: {
-        version: '0.0.1-rc1',
+        version: '0.0.1',
         adminListen: 'http://127.0.0.1:8766 (回环)',
         gatewayListen: 'http://127.0.0.1:8768 (回环)',
         deviceListen: 'https://0.0.0.0:8769 (HTTPS TLS 1.3)',
