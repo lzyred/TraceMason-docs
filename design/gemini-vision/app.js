@@ -52,8 +52,11 @@
         <span class="review-tag">模拟服务端时钟</span>
         <code>${esc(nowStr)}</code>
         <button type="button" class="btn btn-sm" data-act="clock-reset">重置时钟</button>
+        <button type="button" class="btn btn-sm" data-act="clock-1s">+1s</button>
         <button type="button" class="btn btn-sm" data-act="clock-1h">+1h</button>
         <button type="button" class="btn btn-sm" data-act="clock-1d">+1d</button>
+        <button type="button" class="btn btn-sm" data-act="clock-rem-86401">剩 86401s</button>
+        <button type="button" class="btn btn-sm" data-act="clock-rem-86400">剩 86400s</button>
         <button type="button" class="btn btn-sm" data-act="clock-code-boundary">跳至激活码刚好到期</button>
         <span class="review-sep"></span>
         <button type="button" class="btn btn-sm" data-act="sim-session-expired">仅会话到期</button>
@@ -482,8 +485,11 @@
       case 'toggle-offline': actions.toggleOffline(); break;
       case 'seed-skills': actions.seedManySkills(); break;
       case 'clock-reset': actions.resetSimClock(); break;
+      case 'clock-1s': actions.advanceSimClockMs(1000); break;
       case 'clock-1h': actions.advanceSimClockMs(3600 * 1000); break;
       case 'clock-1d': actions.advanceSimClockMs(86400 * 1000); break;
+      case 'clock-rem-86401': actions.jumpClockToRenewalRemainingSec(86401); break;
+      case 'clock-rem-86400': actions.jumpClockToRenewalRemainingSec(86400); break;
       case 'clock-code-boundary': actions.jumpClockToActivationBoundary(); break;
       case 'sim-session-expired': actions.triggerSessionOnlyExpired(); break;
       case 'sim-key-expired': actions.triggerGatewayKeyOnlyExpired(); break;
@@ -547,7 +553,16 @@
       case 'unbind-mini': actions.unbindMiniDevice(); break;
       case 'mini-activate': actions.activateMiniDevice(document.getElementById('mini-act-code')?.value); break;
       case 'mini-pair-backup': actions.completeBackupPairing(document.getElementById('mini-bkp-token')?.value); break;
-      case 'rot-start': actions.startRotation(el.dataset.dev); break;
+      case 'rot-start': {
+        const d = state.clients.find((c) => c.id === el.dataset.dev);
+        actions.startRotation(el.dataset.dev, { expectedGen: d ? d.currentGen : 0 });
+        break;
+      }
+      case 'rot-retry': {
+        const d = state.clients.find((c) => c.id === el.dataset.dev);
+        actions.startRotation(el.dataset.dev, { operation: el.dataset.op || d?.pendingOpId, expectedGen: d ? d.currentGen : 0 });
+        break;
+      }
       case 'rot-idle': actions.rotationApplyToolAfterIdle(el.dataset.dev, el.dataset.tool); break;
       case 'rot-verify-cli': actions.rotationVerifyToolCli(el.dataset.dev, el.dataset.tool); break;
       case 'rot-confirm-audit': actions.rotationConfirmToolAudit(el.dataset.dev, el.dataset.tool); break;

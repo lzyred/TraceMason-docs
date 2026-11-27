@@ -484,6 +484,9 @@
     const sessionExpired = dev && dev.status === 'active' && (!dev.sessionExpiresAtMs || now >= dev.sessionExpiresAtMs);
     const keyExpired = activeKey && now >= activeKey.expiresAtMs;
     const liveTargets = dev ? global.TM.getManagedLiveTargets(dev.id) : [];
+    const rotElig = dev && dev.status === 'active' ? global.TM.getRotationEligibility(dev, { expectedGen: dev.currentGen }) : null;
+    const pendingGensCount = dev ? (dev.generations || []).filter((g) => g.status === 'pending' && Math.floor(g.expiresAtMs / 1000) > Math.floor(now / 1000)).length : 0;
+    const startBtnDisabled = !rotElig || rotElig.code === 'rotation_unavailable' || rotElig.code === 'rotation_pending' || rotElig.code === 'offline';
 
     return `
       <div class="heading"><div><h1>${tr('navSettings')}</h1><p>${tr('', '通用设置、设备与服务器连接、本机只读诊断', 'General, Devices & Server, Local Diagnostics')}</p></div></div>
@@ -560,20 +563,37 @@
             <div class="row-between" style="margin-bottom:10px">
               <div>
                 <strong>${tr('', '七天网关凭据轮换', '7-Day Gateway Key Rotation')}</strong>
-                <div style="font-size:12px;color:var(--text-3)">
-                  ${tr('', '当前活动代次', 'Active Gen')}${sep}Gen-${dev.currentGen} ·
-                  ${tr('', '本机 liveConfig 受管 CLI', 'Live Managed CLIs')}${sep}${liveTargets.length ? liveTargets.map((t) => `${t.toolId}(${t.accountId}, rev ${t.configRevision}, Gen-${t.gatewayKeyGen})`).join('、') : tr('', '0 个', '0')}
+                <div style="font-size:12px;color:var(--text-3);line-height:1.7">
+                  ${tr('', '当前活动代次', 'Active Gen')}${sep}<strong>Gen-${dev.currentGen}</strong> ·
+                  ${tr('', '待确认代次数', 'Pending Gens')}${sep}<strong class="num">${pendingGensCount}</strong>${dev.pendingGen ? ` (Gen-${dev.pendingGen})` : ''} ·
+                  ${tr('', '本机 liveConfig 受管 CLI', 'Live Managed CLIs')}${sep}${liveTargets.length ? liveTargets.map((t) => `${t.toolId}(${t.accountId}, rev ${t.configRevision}, Gen-${t.gatewayKeyGen})`).join('、') : tr('', '0 个', '0')}<br/>
+                  ${tr('', '模拟服务端时钟', 'Sim Clock')}${sep}<code>${esc(global.TMFormatTime(now))}</code> ·
+                  ${tr('', '当前 Key 剩余', 'Key Remaining')}${sep}<strong class="num">${rotElig && rotElig.remainingSec !== null ? `${rotElig.remainingSec} s` : '—'}</strong> ·
+                  ${tr('', '最早可续领时间（到期前 86400s）', 'Earliest Renewal (-86400s)')}${sep}<code>${esc(rotElig && rotElig.earliestRenewAtMs !== null ? global.TMFormatTime(rotElig.earliestRenewAtMs) : '—')}</code>
                 </div>
               </div>
               <div class="row">
-                <button type="button" class="btn btn-sm" data-act="rot-start" data-dev="${dev.id}" ${dev.pendingGen ? 'disabled' : ''}>${tr('', '发起续领', 'Start Renewal')}</button>
+                <button type="button" class="btn btn-sm" data-act="rot-start" data-dev="${dev.id}" ${startBtnDisabled ? 'disabled' : ''}>${tr('', '发起续领', 'Start Renewal')}</button>
+                ${dev.pendingGen ? `<button type="button" class="btn btn-sm" data-act="rot-retry" data-dev="${dev.id}" data-op="${esc(dev.pendingOpId || '')}">${tr('', '重试本次续领', 'Retry Same Renewal')}</button>` : ''}
                 ${dev.pendingGen ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-retire" data-dev="${dev.id}">${tr('', '确认并退役旧代', 'Confirm & Retire Old Gen')}</button>` : ''}
               </div>
             </div>
 
+            ${rotElig && rotElig.code === 'rotation_unavailable' ? `
+              <div class="callout warn">
+                <strong>409 rotation_unavailable</strong> · ${esc(rotElig.reason)}
+              </div>` : ''}
+
+            ${state.lastRotationReceipt ? `
+              <div class="callout ok">
+                ${state.lastRotationReceipt.idempotent
+                  ? tr('', `同一次续领重试幂等返回：保持同一待确认代次 Gen-${state.lastRotationReceipt.generation}（op=${state.lastRotationReceipt.opId} · ${state.lastRotationReceipt.time}）`, `Idempotent retry returned same pending Gen-${state.lastRotationReceipt.generation} (op=${state.lastRotationReceipt.opId})`)
+                  : tr('', `已签发待确认代次 Gen-${state.lastRotationReceipt.generation}（op=${state.lastRotationReceipt.opId}，旧代 Gen-${dev.currentGen} 保持有效 · ${state.lastRotationReceipt.time}）`, `Issued pending Gen-${state.lastRotationReceipt.generation} (op=${state.lastRotationReceipt.opId}; Gen-${dev.currentGen} remains active)`)}
+              </div>` : ''}
+
             ${state.lastRotationError ? `
               <div class="callout danger">
-                <strong>[${esc(state.lastRotationError.code)}]</strong> ${esc(state.lastRotationError.message)}
+                <strong>[${esc(state.lastRotationError.status ? `${state.lastRotationError.status} ${state.lastRotationError.code}` : state.lastRotationError.code)}]</strong> ${esc(state.lastRotationError.message)}
               </div>` : ''}
 
             ${dev.pendingGen ? (Object.keys(dev.toolRotations).length ? `
@@ -584,14 +604,15 @@
                       <div class="row-title">
                         <code>${esc(tid)}</code>
                         <span class="pill">${esc(rt.accountId)} · rev ${rt.configRevision} · Gen-${rt.targetGen}</span>
-                        <span class="pill ${rt.stage === 'audit_confirmed' ? 'ok' : rt.stage === 'verify_failed' ? 'danger' : 'warn'}">${esc(rt.stage)}</span>
+                        <span class="pill ${rt.stage === 'audit_confirmed' ? 'ok' : (rt.stage === 'verify_failed' || rt.stage === 'needs_rewrite') ? 'danger' : 'warn'}">${esc(rt.stage)}</span>
                         ${rt.verifyReqId ? `<code>${esc(rt.verifyReqId)}</code>` : ''}
                       </div>
                       ${rt.lastError ? `<div class="row-sub" style="color:var(--red)">${esc(rt.lastError)}</div>` : ''}
                     </div>
                     <div class="row">
                       ${rt.stage === 'deferred_busy' ? `<button type="button" class="btn btn-sm" data-act="rot-idle" data-dev="${dev.id}" data-tool="${tid}">${tr('', '空闲后写入', 'Apply When Idle')}</button>` : ''}
-                      ${rt.stage === 'written' || rt.stage === 'verify_failed' ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-verify-cli" data-dev="${dev.id}" data-tool="${tid}">${tr('', '验证 CLI 回复', 'Verify CLI Reply')}</button>` : ''}
+                      ${rt.stage === 'needs_rewrite' || rt.needsRewrite ? `<button type="button" class="btn btn-sm" data-act="rot-idle" data-dev="${dev.id}" data-tool="${tid}">${tr('', `重新写入 Gen-${rt.targetGen}`, `Rewrite Gen-${rt.targetGen}`)}</button>` : ''}
+                      ${rt.stage === 'written' || (rt.stage === 'verify_failed' && !rt.needsRewrite) ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-verify-cli" data-dev="${dev.id}" data-tool="${tid}">${tr('', '验证 CLI 回复', 'Verify CLI Reply')}</button>` : ''}
                       ${rt.stage === 'cli_verified' ? `<button type="button" class="btn btn-sm btn-primary" data-act="rot-confirm-audit" data-dev="${dev.id}" data-tool="${tid}">${tr('', '确认服务端审计', 'Confirm Audit')}</button>` : ''}
                     </div>
                   </div>`).join('')}

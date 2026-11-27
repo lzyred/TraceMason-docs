@@ -322,6 +322,7 @@
       serverNoticeDot: false,
       lastDeviceIdentityCheck: null,
       lastRotationError: null,
+      lastRotationReceipt: null,
 
       // Separated Metrics (Direct never mixed into Server Gateway!)
       metrics: {
@@ -486,6 +487,7 @@
           sessionExpiresAtMs: simBaseMs + 30 * DAY,
           currentGen: 1,
           pendingGen: null,
+          pendingOpId: null,
           rotationExpectedRevision: null,
           generations: [
             {
@@ -495,6 +497,7 @@
               issuedAtMs: simBaseMs - 6 * DAY - 2 * HOUR,
               expiresAtMs: simBaseMs + 22 * HOUR, // Within 24h renewal window (<86400s), still valid!
               status: 'active',
+              op: null,
             },
           ],
           toolRotations: {},
@@ -515,6 +518,7 @@
           sessionExpiresAtMs: null,
           currentGen: 0,
           pendingGen: null,
+          pendingOpId: null,
           rotationExpectedRevision: null,
           generations: [],
           toolRotations: {},

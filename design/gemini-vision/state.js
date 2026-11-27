@@ -86,8 +86,9 @@
             sessionExpiresAtMs: cm.sessionExpiresAtMs ?? null,
             currentGen: cm.currentGen || 0,
             pendingGen: cm.pendingGen ?? null,
+            pendingOpId: cm.pendingOpId ?? null,
             rotationExpectedRevision: cm.rotationExpectedRevision ?? null,
-            generations: Array.isArray(cm.generations) ? cm.generations.map((g) => ({ ...g })) : [],
+            generations: Array.isArray(cm.generations) ? cm.generations.map((g) => ({ ...g, op: g.op ?? null })) : [],
             toolRotations: cm.toolRotations ? JSON.parse(JSON.stringify(cm.toolRotations)) : {},
           }));
         }
@@ -245,6 +246,7 @@
         sessionExpiresAtMs: c.sessionExpiresAtMs ?? null,
         currentGen: c.currentGen || 0,
         pendingGen: c.pendingGen ?? null,
+        pendingOpId: c.pendingOpId ?? null,
         rotationExpectedRevision: c.rotationExpectedRevision ?? null,
         generations: (c.generations || []).map((g) => ({
           gen: g.gen,
@@ -253,6 +255,7 @@
           issuedAtMs: g.issuedAtMs,
           expiresAtMs: g.expiresAtMs,
           status: g.status,
+          op: g.op ?? null,
         })),
         toolRotations: c.toolRotations || {},
       }));
@@ -343,7 +346,98 @@
     return { ok: true, now };
   }
 
-  function issueGenerationOnServer(dev, isPending) {
+  // Shared 7-Day Renewal Window & Idempotency Eligibility Check (Mirrors accounts/clients.py:rotate lines 136-153)
+  function getRotationEligibility(dev, opts) {
+    const nowMs = getSimNowMs();
+    const nowSec = Math.floor(nowMs / 1000);
+    const current = findActiveGeneration(dev);
+    const pending = dev && Array.isArray(dev.generations)
+      ? (dev.generations.find((g) => g.status === 'pending' && Math.floor(g.expiresAtMs / 1000) > nowSec) || null)
+      : null;
+    const expiresSec = current ? Math.floor(current.expiresAtMs / 1000) : null;
+    const remainingSec = expiresSec !== null ? (expiresSec - nowSec) : null;
+    const earliestRenewSec = expiresSec !== null ? (expiresSec - 86400) : null;
+    const earliestRenewAtMs = earliestRenewSec !== null ? (earliestRenewSec * 1000) : null;
+    const baseMeta = {
+      nowSec,
+      expiresSec,
+      remainingSec,
+      earliestRenewSec,
+      earliestRenewAtMs,
+      currentGen: current ? current.gen : 0,
+      pendingGen: pending ? pending.gen : null,
+      pendingOpId: pending ? (pending.op || dev.pendingOpId || null) : null,
+    };
+
+    const sessCheck = validateDeviceSession(dev);
+    if (!sessCheck.ok) {
+      return {
+        ...baseMeta,
+        eligible: false,
+        replay: false,
+        status: sessCheck.code === 'OFFLINE' ? 503 : Number(sessCheck.code) || 401,
+        code: sessCheck.code === 'OFFLINE' ? 'offline' : (sessCheck.code === '403' ? 'device_revoked' : 'invalid_session'),
+        reason: sessCheck.reason,
+      };
+    }
+
+    if (pending) {
+      const hasExplicitOp = opts && opts.operation !== undefined && opts.operation !== null;
+      if (hasExplicitOp) {
+        if (typeof opts.operation !== 'string' || opts.operation.length < 1 || opts.operation.length > 128) {
+          return { ...baseMeta, eligible: false, replay: false, status: 400, code: 'invalid_operation', reason: tr('', '缺少续领操作编号。', 'Missing renewal operation ID.') };
+        }
+        const activeOp = pending.op || dev.pendingOpId;
+        if (activeOp && activeOp === opts.operation) {
+          return {
+            ...baseMeta,
+            eligible: true,
+            replay: true,
+            status: 200,
+            code: 'ok',
+            generation: pending.gen,
+            expiresAtMs: pending.expiresAtMs,
+            opId: activeOp,
+            reason: '',
+          };
+        }
+      }
+      return {
+        ...baseMeta,
+        eligible: false,
+        replay: false,
+        status: 409,
+        code: 'rotation_pending',
+        reason: tr('', `已有待确认轮换（Gen-${pending.gen}），拒绝发起另一笔续领。`, `Rotation Gen-${pending.gen} is already pending.`),
+      };
+    }
+
+    const expectedGen = opts && opts.expectedGen !== undefined && opts.expectedGen !== null ? Number(opts.expectedGen) : null;
+    if (!current || (expectedGen !== null && current.gen !== expectedGen)) {
+      return {
+        ...baseMeta,
+        eligible: false,
+        replay: false,
+        status: 409,
+        code: 'rotation_unavailable',
+        reason: tr('', '当前活动代次与预期代次不匹配，请刷新凭据状态。', 'Active generation does not match expected generation; refresh status.'),
+      };
+    }
+    if ((expiresSec - nowSec) > 86400) {
+      return {
+        ...baseMeta,
+        eligible: false,
+        replay: false,
+        status: 409,
+        code: 'rotation_unavailable',
+        reason: tr('', `当前 7 天网关 Key 剩余 ${remainingSec} 秒（> 86400 秒），尚未进入到期前 24 小时续领窗口。最早可续领时间：${global.TMFormatTime(earliestRenewAtMs)}。`, `Active 7-day key has ${remainingSec}s left (> 86400s). Earliest renewal: ${global.TMFormatTime(earliestRenewAtMs)}.`),
+      };
+    }
+
+    return { ...baseMeta, eligible: true, replay: false, status: 200, code: 'ok', reason: '' };
+  }
+
+  function issueGenerationOnServer(dev, isPending, opId) {
     const now = getSimNowMs();
     const maxGen = (dev.generations || []).reduce((acc, g) => Math.max(acc, g.gen), dev.currentGen || 0);
     const nextGen = maxGen + 1;
@@ -355,6 +449,7 @@
       issuedAtMs: now,
       expiresAtMs: now + 7 * DAY_MS,
       status: isPending ? 'pending' : 'active',
+      op: isPending ? (opId || null) : null,
     };
     if (!Array.isArray(dev.generations)) dev.generations = [];
     dev.generations.push(rec);
@@ -442,6 +537,19 @@
       }
       state.simOffsetMs = pending.codeExpiresAtMs - state.simBaseMs; // Exact boundary: now === expires!
       toast(tr('', `已将模拟时钟设至 ${pending.id} 激活码刚好到期边界 (now === expires)`, `Clock set to exact expiry boundary for ${pending.id} (now === expires)`));
+      emit();
+    },
+    jumpClockToRenewalRemainingSec(remainingSec) {
+      const dev = state.clients.find((c) => c.id === state.miniClientId);
+      const activeKey = dev && dev.status === 'active' ? findActiveGeneration(dev) : null;
+      if (!activeKey) {
+        toast(tr('', '当前无已激活绑定设备的活动网关 Key', 'No active gateway key on bound device'));
+        return;
+      }
+      const expiresSec = Math.floor(activeKey.expiresAtMs / 1000);
+      const targetSec = expiresSec - Number(remainingSec);
+      state.simOffsetMs = (targetSec * 1000) - state.simBaseMs;
+      toast(tr('', `已将模拟时钟调至 ${dev.id} Gen-${activeKey.gen} 剩余 ${remainingSec} 秒 (${global.TMFormatTime(getSimNowMs())})`, `Clock set to ${remainingSec}s remaining for ${dev.id} Gen-${activeKey.gen}`));
       emit();
     },
     triggerSessionOnlyExpired() {
@@ -1156,6 +1264,7 @@
         sessionExpiresAtMs: null,
         currentGen: 0,
         pendingGen: null,
+        pendingOpId: null,
         rotationExpectedRevision: null,
         generations: [],
         toolRotations: {},
@@ -1190,6 +1299,7 @@
       dev.status = 'pending';
       dev.sessionExpiresAtMs = null;
       dev.pendingGen = null;
+      dev.pendingOpId = null;
       dev.toolRotations = {};
       (dev.generations || []).forEach((g) => { g.status = 'retired'; });
       dev.revision = (dev.revision || 1) + 1;
@@ -1208,6 +1318,7 @@
       dev.status = 'revoked';
       dev.sessionExpiresAtMs = null;
       dev.pendingGen = null;
+      dev.pendingOpId = null;
       dev.toolRotations = {};
       (dev.generations || []).forEach((g) => { g.status = 'retired'; });
       dev.revision = (dev.revision || 1) + 1;
@@ -1225,6 +1336,7 @@
       state.miniClientId = null;
       state.lastDeviceIdentityCheck = null;
       state.lastRotationError = null;
+      state.lastRotationReceipt = null;
       toast(tr('', '已解除本机绑定，可输入新激活码重新连接', 'Device unbound'));
       emit();
     },
@@ -1287,11 +1399,13 @@
         const firstKey = issueGenerationOnServer(activeMatch, false);
         activeMatch.currentGen = firstKey.gen;
         activeMatch.pendingGen = null;
+        activeMatch.pendingOpId = null;
         activeMatch.toolRotations = {};
 
         state.miniClientId = activeMatch.id;
         state.lastDeviceIdentityCheck = null;
         state.lastRotationError = null;
+        state.lastRotationReceipt = null;
         toast(tr('', `设备「${activeMatch.name}」激活并核销成功，已签发 Gen-${firstKey.gen}（7 天有效）与 30 天设备会话`, `Device "${activeMatch.name}" activated atomically (Gen-${firstKey.gen} issued)`));
         emit();
         return;
@@ -1312,24 +1426,81 @@
       toast(tr('', '401 · 激活码无效或不存在，请向管理员核对最新一次性激活码', '401 · Invalid activation code'));
     },
 
-    // Repair #1 & #3: 7-Day Rotation Strictly From liveConfig + Device Session Check!
-    startRotation(devId) {
-      const dev = state.clients.find((c) => c.id === devId);
-      const sessCheck = validateDeviceSession(dev);
-      if (!sessCheck.ok) {
-        state.lastRotationError = { code: sessCheck.code, time: simHMS(), message: sessCheck.reason, needsReactivate: true };
-        toast(`${sessCheck.code} · ${sessCheck.reason}`);
+    // Repair #1, #3 & Renewal Window: Strictly mirrors TraceMason-Service/accounts/clients.py:rotate (lines 136-153)
+    startRotation(devId, opts) {
+      const options = opts || {};
+      const hasExplicitOp = Object.prototype.hasOwnProperty.call(options, 'operation');
+      if (hasExplicitOp && (typeof options.operation !== 'string' || options.operation.length < 1 || options.operation.length > 128)) {
+        const res = { ok: false, status: 400, code: 'invalid_operation', message: tr('', '缺少续领操作编号。', 'Missing renewal operation ID.') };
+        state.lastRotationError = { status: 400, code: 'invalid_operation', time: simHMS(), message: res.message };
+        toast(`400 invalid_operation · ${res.message}`);
         emit();
-        return;
+        return res;
       }
-      if (dev.pendingGen) {
-        toast(tr('', `已有待确认轮换 Gen-${dev.pendingGen}，请先完成各工具验证`, `Rotation Gen-${dev.pendingGen} already pending`));
-        return;
+
+      const dev = state.clients.find((c) => c.id === devId);
+      const nowSec = Math.floor(getSimNowMs() / 1000);
+
+      // Purge expired pending generations before eligibility check (mirrors clients.py:143)
+      if (dev && Array.isArray(dev.generations)) {
+        const hadExpiredPending = dev.generations.some((g) => g.status === 'pending' && Math.floor(g.expiresAtMs / 1000) <= nowSec);
+        if (hadExpiredPending) {
+          dev.generations = dev.generations.filter((g) => !(g.status === 'pending' && Math.floor(g.expiresAtMs / 1000) <= nowSec));
+          if (!dev.generations.some((g) => g.status === 'pending')) {
+            dev.pendingGen = null;
+            dev.pendingOpId = null;
+            dev.toolRotations = {};
+          }
+        }
+      }
+
+      const opId = hasExplicitOp ? options.operation : `rot_${global.TMRandomToken('', 12)}`;
+      const expectedGen = Object.prototype.hasOwnProperty.call(options, 'expectedGen')
+        ? options.expectedGen
+        : (dev ? dev.currentGen : 0);
+
+      // Shared eligibility gate STRICTLY BEFORE issueGenerationOnServer or ANY CLI config write!
+      const elig = getRotationEligibility(dev, { operation: opId, expectedGen });
+      if (elig.replay) {
+        state.lastRotationError = null;
+        state.lastRotationReceipt = {
+          ok: true, status: 200, idempotent: true, generation: elig.generation,
+          opId: elig.opId, expiresAtMs: elig.expiresAtMs, time: simHMS(),
+        };
+        toast(tr('', `同一次续领重试幂等命中：返回已有待确认代次 Gen-${elig.generation} (op=${elig.opId})`, `Idempotent renewal retry returned existing pending Gen-${elig.generation}`));
+        emit();
+        return { ok: true, status: 200, idempotent: true, generation: elig.generation, expiresAtMs: elig.expiresAtMs, opId: elig.opId };
+      }
+
+      if (!elig.eligible) {
+        state.lastRotationError = {
+          status: elig.status,
+          code: elig.code,
+          time: simHMS(),
+          message: elig.reason,
+          earliestRenewAtMs: elig.earliestRenewAtMs,
+          remainingSec: elig.remainingSec,
+          needsReactivate: elig.code === 'invalid_session',
+        };
+        toast(`${elig.status} ${elig.code} · ${elig.reason}`);
+        emit();
+        return {
+          ok: false,
+          status: elig.status,
+          code: elig.code,
+          message: elig.reason,
+          nowSec: elig.nowSec,
+          expiresSec: elig.expiresSec,
+          remainingSec: elig.remainingSec,
+          earliestRenewSec: elig.earliestRenewSec,
+          earliestRenewAtMs: elig.earliestRenewAtMs,
+        };
       }
 
       state.lastRotationError = null;
-      const pendingKey = issueGenerationOnServer(dev, true);
+      const pendingKey = issueGenerationOnServer(dev, true, opId);
       dev.pendingGen = pendingKey.gen;
+      dev.pendingOpId = opId;
       dev.rotationExpectedRevision = dev.revision;
       dev.toolRotations = {};
 
@@ -1354,10 +1525,15 @@
         };
       }
 
+      state.lastRotationReceipt = {
+        ok: true, status: 200, idempotent: false, generation: pendingKey.gen,
+        opId, expiresAtMs: pendingKey.expiresAtMs, time: simHMS(),
+      };
       toast(targets.length
-        ? tr('', `已续领 Gen-${dev.pendingGen}，从 liveConfig 识别受管工具：${targets.map((x) => x.toolId).join('、')}`, `Renewed Gen-${dev.pendingGen} for live managed tools: ${targets.map((x) => x.toolId).join(', ')}`)
-        : tr('', `已续领 Gen-${dev.pendingGen}（当前零个受管 CLI，确认策略待产品决策，暂不退役旧代）`, `Renewed Gen-${dev.pendingGen} (0 live managed CLIs — policy TBD)`));
+        ? tr('', `已续领 Gen-${dev.pendingGen} (op=${opId})，从 liveConfig 识别受管工具：${targets.map((x) => x.toolId).join('、')}`, `Renewed Gen-${dev.pendingGen} for live managed tools: ${targets.map((x) => x.toolId).join(', ')}`)
+        : tr('', `已续领 Gen-${dev.pendingGen} (op=${opId})（当前零个受管 CLI，确认策略待产品决策，暂不退役旧代）`, `Renewed Gen-${dev.pendingGen} (0 live managed CLIs — policy TBD)`));
       emit();
+      return { ok: true, status: 200, idempotent: false, generation: pendingKey.gen, expiresAtMs: pendingKey.expiresAtMs, opId };
     },
     rotationApplyToolAfterIdle(devId, toolId) {
       const dev = state.clients.find((c) => c.id === devId);
@@ -1368,6 +1544,7 @@
       applyKeyToToolLiveConfig(tool, dev, pendingKey);
       trState.configRevision = tool.configRevision;
       trState.stage = 'written';
+      trState.needsRewrite = false;
       trState.lastError = '';
       toast(tr('', `${toolId} 已空闲，已将 Gen-${dev.pendingGen} 写入磁盘 (rev ${tool.configRevision})`, `${toolId} idle; Gen-${dev.pendingGen} written (rev ${tool.configRevision})`));
       emit();
@@ -1484,15 +1661,19 @@
           applyKeyToToolLiveConfig(tool, dev, pendingKey);
           dev.toolRotations[tgt.toolId] = {
             toolId: tgt.toolId, accountId: tgt.accountId, configRevision: tool.configRevision, targetGen: pendingKey.gen,
-            stage: 'written', cliVerified: false, auditConfirmed: false, verifyReqId: null,
+            stage: 'written', cliVerified: false, auditConfirmed: false, verifyReqId: null, needsRewrite: false,
             lastError: tr('', '确认前重新核对发现该工具新切入托管线路，已写入新代，请补充 CLI 验证与审计确认', 'Newly live managed tool detected during pre-confirm check; verify before retiring'),
           };
           driftFound = true;
+        } else if (rec.stage === 'deferred_busy') {
+          // Intentionally still on old generation waiting for idle CLI — NEVER clobber deferred_busy!
+          continue;
         } else if (tgt.configRevision !== rec.configRevision || tgt.gatewayKeyGen !== rec.targetGen) {
           rec.cliVerified = false;
           rec.auditConfirmed = false;
-          rec.stage = 'verify_failed';
-          rec.lastError = tr('', `确认前重新核对发现 ${tgt.toolId} 磁盘配置已变化（rev ${rec.configRevision} → ${tgt.configRevision}），请重新写入并验证`, `${tgt.toolId} liveConfig changed before confirm; re-verify`);
+          rec.stage = 'needs_rewrite';
+          rec.needsRewrite = true;
+          rec.lastError = tr('', `确认前重新核对发现 ${tgt.toolId} 磁盘配置已变化（rev ${rec.configRevision} → ${tgt.configRevision}，Gen-${tgt.gatewayKeyGen}），请重新写入 Gen-${rec.targetGen} 并验证`, `${tgt.toolId} liveConfig changed before confirm; rewrite Gen-${rec.targetGen} and re-verify`);
           driftFound = true;
         }
       }
@@ -1514,11 +1695,14 @@
         if (g.status === 'active') g.status = 'retired';
       });
       pendingKey.status = 'active';
+      pendingKey.op = null;
       dev.currentGen = pendingKey.gen;
       dev.pendingGen = null;
+      dev.pendingOpId = null;
       dev.rotationExpectedRevision = null;
       dev.toolRotations = {};
       state.lastRotationError = null;
+      state.lastRotationReceipt = null;
       toast(tr('', `全部受管工具已核验，正式启用 Gen-${dev.currentGen} 并退役 Gen-${oldGen}`, `All managed tools verified; Gen-${dev.currentGen} active, Gen-${oldGen} retired`));
       emit();
     },
@@ -1964,6 +2148,7 @@
     hasPendingDraft,
     getManagedLiveTargets,
     getManagedToolIds,
+    getRotationEligibility,
     findActiveGeneration,
     findPendingGeneration,
     tr,
