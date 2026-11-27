@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="handoff.html">工作交接</a> · <a href="delivery.html">九项接口、实现差异与验收条件</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="rotation-spec.html">七天轮换状态表</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="handoff.html">工作交接</a> · <a href="delivery.html">九项接口、实现差异与验收条件</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a> · <a href="rotation-spec.html">七天轮换状态表</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
 <section><h2>部署与信任边界<small>源码基线</small></h2><ul>
 <li><b>管理浏览器</b><span>账号与设备管理 →</span><b>8766 · 管理 API</b></li>
 <li><b>本机程序</b><span>按账号转发 →</span><b>8768 · 本机代理</b></li>
@@ -30,7 +30,7 @@
 <li><b>隐私检查</b><span>拦截时外发零次 →</span><b>审计记录</b></li>
 <li><b>Provider 适配器</b><span>协议、地址与凭据注入 →</span><b>上游模型 API</b></li>
 <li><b>处置详情</b><span>按请求 ID 查结果 →</span><b>审计记录</b></li>
-</ul><p>目录成功与生成成功分别记录。上游凭据留在 Server；客户端仅取得获准账号及设备凭据。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+</ul><p>目录成功与生成成功分别记录。上游凭据留在 Server；客户端仅取得获准账号及设备凭据。三路径鉴权、脱敏、拦截与审计对照见 <a href="privacy-audit-spec.html">网关与隐私三路径规范</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
   n0[&quot;管理台选账号&quot;]
   n1[&quot;账号模型目录&quot;]
   n0 --&gt;|&quot;以上游账号鉴权分页取模型&quot;| n1
