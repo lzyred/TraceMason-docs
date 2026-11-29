@@ -1,29 +1,44 @@
 {
   "product": "TraceMason",
   "release": "v0.0.1",
-  "current": "v0.0.1-r2",
+  "current": "v0.0.1-r3",
   "updatedAt": "2026-11-29",
   "versions": [
     {
-      "id": "v0.0.1-r2",
-      "label": "v0.0.1-r2（当前 · 审查重构升级版）",
+      "id": "v0.0.1-r3",
+      "label": "v0.0.1-r3（当前 · 单端口/桥接/E2EE 架构定稿）",
       "status": "current",
       "date": "2026-11-29",
       "gitBase": "HEAD",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
-      "summary": "融入 2026-11-29 全面技术审查发现与产品便捷性反馈：统一一次设备配对下发双 Scope 凭据（网关 7 天临时 Key + 同步令牌）并自动生成/更新托管路由、支持按真实工作区（Git Repo 归一化 + 本地路径映射）区分 Session、支持可配置的本地 Skill/Session 自动备份队列、将 /sync/* 纳入 8769 HTTPS 设备通道、修复已撤销设备污染引用计数与隐私探针端口越界、明确后端/数据/前端生产级升级架构。",
+      "summary": "彻底清零 v0.0.1-r2 残余的 8 处架构与产品逻辑硬伤：全服务收敛为单一端口（8769 HTTPS / 反代 443）并废除 8766/8768 冗余监听、引入首次启动强制管理员登录与可选 CIDR 白名单、主推 Mini 本机回环桥接（零自签证书坑 + 内存热切 7 天凭据，同时保留正规 TLS 直连模式）、自动备份默认开启客户端端到端加密（E2EE）+ 出机前本地隐私扫描、补齐 C/S 双端全局常驻「已配对」与心跳状态、废除旧静态全局备份配对码、统一 Sync 7 天静默轮换、明确鉴权转换 vs 跨协议适配边界、升级 Skill baseRev 乐观锁与 Monorepo 子路径工作区标识。",
       "highlights": [
-        "产品便捷性：一次设备激活同时签发 gateway + sync 独立作用域凭据，自动下发已授权账号的受管 CLI 路由并支持一键接管",
-        "自动备份：新增自动备份策略开关（会话/技能分别可配、空闲/变更触发、后台增量队列与 409 冲突保留）",
-        "真实工作区：Session 按 Git Repo / 逻辑工作区 ID 归一化并映射本机路径，配套客户端 SQLite FTS5 秒级全文检索",
-        "审查缺陷闭环：Provider 引用设备排除已撤销设备、客户端列表支持状态筛选与归档、网关 KPI 拆分代理与测试口径、备份凭据支持列表查看与单设备吊销、Mini 隐私探针统一切回 8769 设备通道",
-        "工程化目标架构：在架构文档中完整沉淀当前原型级底座诊断与生产级演进方案（FastAPI/强类型 Schema、统一数据库 + 文件系统 CAS + GC、TypeScript SPA、Package.swift 分层 + XCUITest + 正式签名公证）"
+        "单端口统一服务：彻底废除 8766/8768 冗余端口，单一 8769 HTTPS 端口以路径 + 强制鉴权 + 可选 CIDR 白名单隔离管理面与设备面",
+        "Mini 本机回环桥接为主 + 可选正规 TLS 直连：三款 CLI 零自签证书报错，切账号与 7 天凭据轮换在内存/Keychain 静默热切，无需反复改写 CLI 磁盘文件",
+        "端到端加密（E2EE）+ 上传前本地隐私预检：彻底消除「前门网关拦密、后门自动备份传原文」的安全自相矛盾，Server 仅盲存密文块",
+        "C/S 双端全局「已配对」标识与实时心跳：Mini 全局侧栏与顶栏实时呈现已配对/未配对/离线/已撤销，Server 全局呈现已配对设备数与最近心跳",
+        "废除旧静态全局配对码与安全等级倒挂：全设备统一独立双 Scope（tmk_ + tmsync_ 均 7 天静默轮换）、Skill 补齐 baseRev 乐观锁、Workspace 支持 Monorepo 子路径粒度"
+      ]
+    },
+    {
+      "id": "v0.0.1-r2",
+      "label": "v0.0.1-r2（历史快照 · 06cb8c1 审查初版）",
+      "status": "archived",
+      "date": "2026-11-29",
+      "gitBase": "06cb8c1",
+      "prototypeUrl": "versions/v0.0.1-r2/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.1-r2/architecture.html",
+      "summary": "首次融入审查反馈与便捷性升级：引入一次激活双 Scope、自动下发托管路由、可配置自动备份与 Git Workspace 归一化；但仍遗留三端口拆分、无全局配对标识、自签证书 CLI 兼容盲区、未启用同步 E2EE 及保留旧静态备份码等 8 处硬伤。",
+      "highlights": [
+        "统一一次激活双 Scope（但仍与旧静态备份配对码并存）",
+        "将 /sync/* 迁入 8769（但仍保留 8766 + 8768 三端口监听）",
+        "新增可配置自动备份与 FTS5 索引（但尚未启用 E2EE 与上传前隐私预检）"
       ]
     },
     {
       "id": "v0.0.1-r1",
-      "label": "v0.0.1-r1（历史基线快照 · 8375b23）",
+      "label": "v0.0.1-r1（原始基线快照 · 8375b23）",
       "status": "archived",
       "date": "2026-11-28",
       "gitBase": "8375b23",

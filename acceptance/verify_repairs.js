@@ -643,7 +643,7 @@ test('9A. Unified single activation atomically issues Gateway + Sync scopes (zer
   assert.strictEqual(created.status, 'active');
   assert.strictEqual(created.syncStatus, 'active', 'sync scope auto-activated in single step');
   assert.ok(created.syncTokenHash && created.syncTokenHash.length === 64, 'sync token SHA-256 digest stored');
-  assert.ok(created.syncTokenMasked && created.syncTokenMasked.startsWith('tmsync_****'), 'masked sync preview stored');
+  assert.ok(created.syncTokenMasked && /^tmsync_(g\d+_)?\*\*\*\*/.test(created.syncTokenMasked), 'masked sync preview stored');
   assert.strictEqual(st.backupPairing.miniPaired, true, 'backup sync immediately paired without second manual pairing');
 
   // Verify NO plaintext activation code or raw sync token leaked into localStorage!
@@ -785,6 +785,147 @@ test('9F. 30-day sliding session refresh extends expiry without interrupting act
   const resExp = TM.actions.refreshDeviceSession('dev-0001');
   assert.strictEqual(resExp.ok, false);
   assert.strictEqual(resExp.code, '401');
+});
+
+// =========================================================================
+// v0.0.1-r3 CONVERGENCE: Single Port 8769 + Admin Auth/CIDR, Global Paired Indicators,
+// Mini Local Bridge + Silent Dual Rotation, E2EE + Pre-Upload Privacy Scan,
+// Monorepo Subpath Workspaces + Unified Skill baseRev, Legacy Static Pairing Retired
+// =========================================================================
+test('10A. Single port 8769 retires 8766/8768, enforces mandatory Admin Auth gate & configurable /admin/* CIDR allowlist', () => {
+  const { ctx } = createHarness();
+  const { TM, TMServiceViews } = ctx;
+  const st = TM.getState();
+
+  // Render Server Settings -> info: single port 8769 active, no active 127.0.0.1:8766 listener!
+  const srvInfoHtml = TMServiceViews.render({ ...st, serverNav: 'settings', serverSettingsSub: 'info' });
+  assert.ok(srvInfoHtml.includes('https://0.0.0.0:8769'), 'single port 8769 displayed');
+  assert.strictEqual(srvInfoHtml.includes('127.0.0.1:8766'), false, 'retired 8766 MUST NOT appear as active listener');
+  assert.ok(srvInfoHtml.includes('管理员已登录'));
+
+  // Toggle CIDR allowlist to LAN/Tailscale
+  TM.actions.setAdminCidrMode('lan_vpn');
+  assert.strictEqual(TM.getState().serverAuth.adminCidrMode, 'lan_vpn');
+  assert.ok(TM.getState().serverAuth.allowedCidrs.some((c) => c.includes('Tailscale')));
+
+  // Lock admin session -> Server renders auth gate!
+  TM.actions.toggleAdminSessionLock();
+  const lockedHtml = TMServiceViews.render({ ...TM.getState(), serverNav: 'providers' });
+  assert.ok(lockedHtml.includes('管理员鉴权门禁'));
+  assert.strictEqual(lockedHtml.includes('新增上游账号'), false, 'admin controls hidden while locked');
+  TM.actions.toggleAdminSessionLock();
+  assert.strictEqual(TM.getState().serverAuth.sessionLocked, false);
+});
+
+test('10B. Dual-surface global Paired status badges update dynamically (paired / unpaired / offline / revoked) + heartbeat sync', () => {
+  const { ctx } = createHarness();
+  const { TM, TMClientViews, TMServiceViews } = ctx;
+
+  // Initial active paired state
+  const pairedClientHtml = TMClientViews.render(TM.getState());
+  assert.ok(pairedClientHtml.includes('已配对 · MacBook Pro（本机） (dev-0001)'), 'global paired badge rendered on Client Mini');
+  const srvHtml = TMServiceViews.render(TM.getState());
+  assert.ok(srvHtml.includes('1 台设备已配对'), 'global paired counter rendered on Server');
+
+  // Heartbeat updates timestamp
+  TM.actions.advanceSimClockMs(60 * 1000);
+  const hb = TM.actions.sendDeviceHeartbeat('dev-0001');
+  assert.strictEqual(hb.ok, true);
+  assert.strictEqual(hb.lastHeartbeatAtMs, TM.getSimNowMs());
+
+  // Offline state
+  TM.actions.toggleOffline();
+  assert.strictEqual(TM.getClientPairingStatus().state, 'offline');
+  TM.actions.toggleOffline();
+
+  // Unbind -> MUST immediately show 未配对 (never hardcoded MacBook Pro!)
+  TM.actions.unbindMiniDevice();
+  assert.strictEqual(TM.getClientPairingStatus().state, 'unpaired');
+  const unpairedHtml = TMClientViews.render(TM.getState());
+  assert.ok(unpairedHtml.includes('未配对'), 'unpaired badge shown globally after unbind');
+  assert.strictEqual(unpairedHtml.includes('已配对 · MacBook Pro'), false);
+});
+
+test('10C. Mini Local Bridge mode performs silent dual-scope 7d rotation (tmk_ + tmsync_) with 0 CLI disk writes', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+  TM.actions.grantDeviceSyncScope('dev-0001');
+  TM.actions.applyRouteSwitch('codex', 'rt-codex-managed');
+
+  const dev = TM.getState().clients.find((c) => c.id === 'dev-0001');
+  const revBefore = TM.getState().tools.codex.configRevision;
+  assert.strictEqual(TM.getState().bridgeConfig.mode, 'local_bridge');
+  assert.strictEqual(dev.currentGen, 1);
+  assert.strictEqual(dev.syncGen, 1);
+  assert.ok(dev.syncExpiresAtMs > TM.getSimNowMs(), 'sync credential has 7-day expiry matching gateway key');
+
+  const rot = TM.actions.runSilentBridgeRotation('dev-0001');
+  assert.strictEqual(rot.ok, true);
+  assert.strictEqual(rot.gatewayGen, 2);
+  assert.strictEqual(rot.syncGen, 2);
+  assert.strictEqual(rot.diskWrites, 0);
+  assert.strictEqual(dev.currentGen, 2);
+  assert.strictEqual(dev.syncGen, 2);
+  assert.strictEqual(TM.getState().tools.codex.configRevision, revBefore, 'bridge hot-swap MUST NOT rewrite CLI disk files');
+
+  // Verify live forwarding works immediately with Gen-2
+  TM.actions.runCliVerify('codex', 'normal');
+  assert.strictEqual(TM.getState().tools.codex.lastVerify.ok, true);
+  assert.strictEqual(TM.getState().tools.codex.lastVerify.keyGen, 2);
+});
+
+test('10D. Client E2EE default ON + pre-upload local privacy scan blocks secret-bearing sessions while encrypting clean ones', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+  TM.actions.grantDeviceSyncScope('dev-0001');
+
+  // Inject raw secret into sess-codex-01 -> pre-upload local privacy scan MUST hold it!
+  TM.actions.simulateSecretInSelectedSession();
+  const res = TM.actions.runAutoBackupNow();
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.e2ee, true, 'auto-backup encrypted client-side with E2EE');
+  assert.strictEqual(res.privacyBlocked, 1, 'secret-bearing session held before upload');
+
+  const heldSess = TM.getState().sessions.find((s) => s.id === 'sess-codex-01');
+  assert.strictEqual(heldSess.privacyScanBlocked, true);
+  assert.strictEqual(heldSess.hasUnsavedLocalChanges, true, 'held session NOT uploaded');
+
+  const cleanSess = TM.getState().sessions.find((s) => s.id === 'sess-claude-01');
+  assert.strictEqual(cleanSess.e2eeEncrypted, true, 'clean session uploaded as E2EE blind ciphertext');
+  assert.strictEqual(cleanSess.hasUnsavedLocalChanges, false);
+});
+
+test('10E. Monorepo subpath workspaces isolate subpackages & Skill baseRev optimistic lock distinguishes fast-forward vs 409 divergence', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+  const st = TM.getState();
+
+  const payWs = st.workspaces.find((w) => w.id === 'ws-pay-core');
+  const atlasWs = st.workspaces.find((w) => w.id === 'ws-atlas-api');
+  assert.strictEqual(payWs.gitRemote, atlasWs.gitRemote, 'shared monorepo remote');
+  assert.notStrictEqual(payWs.subpath, atlasWs.subpath, 'distinct monorepo subpath isolates workspaces');
+
+  TM.actions.grantDeviceSyncScope('dev-0001');
+  const res = TM.actions.runAutoBackupNow();
+  assert.strictEqual(res.syncedSkills, 1, 'fast-forward skill-verify-gate (baseRev===remoteRev) synced');
+  assert.strictEqual(res.skippedConflictedSkills, 1, 'diverged skill-config-safe (baseRev!==remoteRev) skipped');
+  const vGate = st.skills.find((s) => s.id === 'skill-verify-gate');
+  assert.strictEqual(vGate.remoteRev, 2);
+  assert.strictEqual(vGate.baseRev, 2);
+  const cfgSafe = st.skills.find((s) => s.id === 'skill-config-safe');
+  assert.strictEqual(cfgSafe.lastSyncConflict.status, 409);
+});
+
+test('10F. Legacy static global backup pairing token is retired from v0.0.1-r3 main UI on both Client Mini and Server', () => {
+  const { ctx } = createHarness();
+  const { TM, TMClientViews, TMServiceViews } = ctx;
+  const st = TM.getState();
+
+  const clientDeviceHtml = TMClientViews.render({ ...st, clientNav: 'settings', clientSettingsSub: 'device' });
+  const srvBackupHtml = TMServiceViews.render({ ...st, serverNav: 'settings', serverSettingsSub: 'backup' });
+  assert.strictEqual(clientDeviceHtml.includes('mini-bkp-token'), false, 'legacy static backup token input retired from Client UI');
+  assert.strictEqual(srvBackupHtml.includes('BKP-PAIR-9104-TM'), false, 'legacy static global pairing token retired from Server UI');
+  assert.ok(srvBackupHtml.includes('零知识 E2EE 盲存加密已生效'), 'Server sync tab clearly documents zero-knowledge E2EE');
 });
 
 console.log(`\nALL ${passed} AUTOMATED REPAIR VERIFICATION TESTS PASSED!`);

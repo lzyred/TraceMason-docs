@@ -136,8 +136,8 @@
       </div>
 
       <div class="callout" style="padding:8px 12px;font-size:12px">
-        <strong>${tr('', '服务端自动鉴权与协议转换', 'Auto Auth & Protocol Conversion')}${sep}</strong>
-        ${tr('', '客户端 CLI 携带 7 天临时网关 Key（tmk_）请求 8769 /proxy/{accountId} → Server 校验设备与授权后自动替换为加密库上游真实 Key，并按 OpenAI Responses / Anthropic Messages / Gemini 协议转换外发。', 'CLIs send 7-day device keys (tmk_) to 8769 /proxy/{accountId} → Server verifies grant, injects real upstream secret, and converts protocol automatically.')}
+        <strong>${tr('', '鉴权转换 vs 协议路由边界（单端口 8769）', 'Auth Conversion vs Protocol Layer (Single Port 8769)')}${sep}</strong>
+        ${tr('', '① 认证 100% 自动无损转换：校验 7 天 tmk_ 后剔除并注入上游真实密钥；② 同协议族原生无损透传（OpenAI Responses / Anthropic Messages / Gemini Generate），跨协议映射则走显式标注的兼容适配层。', '100% lossless auth conversion (tmk_ → real upstream secret); native passthrough for same-protocol pairs, explicit adapter for cross-protocol pairs.')}
       </div>
 
       <div class="sec-title">
@@ -241,10 +241,11 @@
             ? c.authorizedAccounts.map((id) => acctNameById.get(id) || id).join('、')
             : tr('', '无授权（0 个账号）', 'None (0 accounts)');
           const syncBadge = c.syncStatus === 'active'
-            ? `<span class="pill ok">Sync · ${tr('', '已开通', 'Active')}</span>`
+            ? `<span class="pill ok">Sync-Gen-${c.syncGen || 1} · ${tr('', '7天有效', '7d Active')}</span>`
             : c.syncStatus === 'revoked'
               ? `<span class="pill danger">Sync · ${tr('', '已吊销', 'Revoked')}</span>`
               : (c.syncEnabled ? `<span class="pill blue">Sync · ${tr('', '激活即开通', 'Auto on Activate')}</span>` : `<span class="pill muted">Sync · ${tr('', '未授权', 'Off')}</span>`);
+          const statusLabel = c.status === 'active' ? tr('', '已配对 · 活跃', 'Paired · Active') : tr(c.status, c.status, c.status);
 
           let codeNote = '';
           if (c.status === 'revoked' || c.codeInvalidated) codeNote = tr('', '激活码已作废', 'Code invalidated');
@@ -257,14 +258,14 @@
               <div class="row-title">
                 <strong>${esc(c.name)}</strong>
                 <code>${esc(c.id)}</code>
-                <span class="pill ${c.status === 'active' ? 'ok' : c.status === 'revoked' ? 'danger' : 'warn'}">${statusIcon}${tr(c.status, c.status, c.status)}</span>
+                <span class="pill ${c.status === 'active' ? 'ok' : c.status === 'revoked' ? 'danger' : 'warn'}">${statusIcon}${esc(statusLabel)}</span>
                 <span class="pill ${c.authorizedAccounts.length ? 'blue' : 'muted'}">${tr('', '授权', 'Scope')}${sep}${c.authorizedAccounts.length} ${tr('', '个账号', 'accts')}</span>
-                ${c.status === 'active' ? `<span class="pill muted">Gen-${c.currentGen}${c.pendingGen ? ` → Gen-${c.pendingGen}` : ''}</span>` : ''}
+                ${c.status === 'active' ? `<span class="pill muted">Gateway Gen-${c.currentGen}${c.pendingGen ? ` → Gen-${c.pendingGen}` : ''}</span>` : ''}
                 ${syncBadge}
               </div>
               <div class="row-sub">
                 ${tr('', '授权范围', 'Accounts')}${sep}<strong>${esc(scopeLabel)}</strong> · ${codeNote}
-                ${c.status === 'active' ? ` · ${tr('', '会话', 'Session')}${sep}<span style="color:${sessionExpired ? 'var(--red)' : 'var(--green)'}">${sessionExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')}</span> · Key${sep}<span style="color:${keyExpired ? 'var(--red)' : 'var(--green)'}">${activeKey ? (keyExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')) : '—'}</span>` : ''}
+                ${c.status === 'active' ? ` · ${tr('', '心跳', 'Heartbeat')}${sep}<code>${esc(c.lastHeartbeatAtMs ? global.TMFormatShortTime(c.lastHeartbeatAtMs) : '—')}</code> · ${tr('', '会话', 'Session')}${sep}<span style="color:${sessionExpired ? 'var(--red)' : 'var(--green)'}">${sessionExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')}</span> · Key${sep}<span style="color:${keyExpired ? 'var(--red)' : 'var(--green)'}">${activeKey ? (keyExpired ? tr('', '已到期', 'Expired') : tr('', '有效', 'Valid')) : '—'}</span>` : ''}
                 ${pendingToolList.length ? ` · <span style="color:var(--amber)">⚠ ${tr('', '轮换待办', 'Rotation pending')}${sep}${esc(pendingToolList.join(', '))}</span>` : ''}
               </div>
             </div>
@@ -278,74 +279,93 @@
     `;
   }
 
-  // --- 8. Server Settings (Read-only Info + 5-Way Endpoint/Credential Distinction + Return Path) ---
+  // --- 8. Server Settings (Single Port 8769, Mandatory Admin Auth + CIDR Allowlist, Zero-Knowledge E2EE Sync Governance) ---
   function renderSettings(state) {
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
     const sub = state.serverSettingsSub;
+    const auth = state.serverAuth || { adminUser: 'admin', authMethod: 'Passkey + Password', adminCidrMode: 'loopback_only', allowedCidrs: ['127.0.0.1/32', '::1/128'] };
 
     return `
       <div class="heading">
         <div>
           <h1>${tr('navSettings')}</h1>
-          <p>${tr('', '只读服务监听信息、五类入口与凭据边界说明，以及管理员备份配对凭据', 'Read-only listener info, endpoint/credential boundaries, and admin backup pairing token')}</p>
+          <p>${tr('', '单一端口（8769）安全监听、强制管理员鉴权与 CIDR 策略、以及 E2EE 同步设备治理', 'Single-port 8769 listener, mandatory admin auth & CIDR allowlist, and E2EE sync governance')}</p>
         </div>
         ${state.returnServerNavAfterSettings ? `<button type="button" class="btn btn-sm" data-act="return-server-settings">← ${tr('', '返回原页面', 'Back')}</button>` : ''}
       </div>
       <div class="seg" role="tablist">
-        <button type="button" role="tab" aria-selected="${sub === 'info'}" class="${sub === 'info' ? 'active' : ''}" data-act="server-nav" data-nav="settings" data-sub="info">${tr('setSrvInfo')}</button>
-        <button type="button" role="tab" aria-selected="${sub === 'backup'}" class="${sub === 'backup' ? 'active' : ''}" data-act="server-nav" data-nav="settings" data-sub="backup">${tr('setSrvBackup')}</button>
+        <button type="button" role="tab" aria-selected="${sub === 'info'}" class="${sub === 'info' ? 'active' : ''}" data-act="server-nav" data-nav="settings" data-sub="info">${tr('', '单端口与管理安全', 'Single-Port & Security')}</button>
+        <button type="button" role="tab" aria-selected="${sub === 'backup'}" class="${sub === 'backup' ? 'active' : ''}" data-act="server-nav" data-nav="settings" data-sub="backup">${tr('', '同步凭据与 E2EE 治理', 'Sync & E2EE Governance')}</button>
       </div>
 
       ${sub === 'info' ? `
         <div class="panel panel-pad" style="margin-bottom:12px">
-          <div style="margin-bottom:6px"><strong>${tr('', '服务版本', 'Version')}${sep}</strong><code>${esc(state.serverInfo.version)}</code></div>
-          <div style="margin-bottom:6px"><strong>${tr('', '管理控制台入口（仅本机回环）', 'Admin Console (Loopback)')}${sep}</strong><code>${esc(state.serverInfo.adminListen)}</code></div>
-          <div style="margin-bottom:6px"><strong>${tr('', '兼容模型网关（本机回环）', 'Compat Gateway')}${sep}</strong><code>${esc(state.serverInfo.gatewayListen)}</code></div>
-          <div><strong>${tr('', '设备接入入口（供 Client Mini 与 CLI 连接）', 'Device Endpoint')}${sep}</strong><code>${esc(state.serverInfo.deviceListen)}</code></div>
+          <div class="row-between" style="margin-bottom:8px">
+            <strong>${tr('', '单一端口服务拓扑（已废除旧 8766 / 8768 冗余端口）', 'Single-Port Topology (8766 / 8768 Retired)')}</strong>
+            <span class="pill ok">✓ Docker EXPOSE 8769</span>
+          </div>
+          <div style="margin-bottom:6px"><strong>${tr('', '服务版本与实例名', 'Version & Name')}${sep}</strong><code>${esc(state.serverInfo.version)}</code> · ${esc(state.serverInfo.serverName || 'TraceMason Server')}</div>
+          <div style="margin-bottom:6px"><strong>${tr('', '唯一监听入口', 'Single Listener')}${sep}</strong><code>${esc(state.serverInfo.singleListen || 'https://0.0.0.0:8769')}</code></div>
+          <div style="margin-bottom:6px"><strong>${tr('', 'TLS 证书指纹（供客户端桥接 Pinning）', 'TLS Fingerprint')}${sep}</strong><code>${esc(state.serverInfo.certFingerprint || 'sha256:9f84:b210:44a1:c31e')}</code></div>
+          <div style="font-size:12px;color:var(--text-3)">${esc(state.serverInfo.retiredPorts || '')}</div>
         </div>
 
-        <div class="sec-title"><span>${tr('', '入口与凭据边界速查（v0.0.1-r2：一次激活双 Scope 隔离，8769 统一承载异机设备通道）', 'Endpoint & Credential Boundaries (v0.0.1-r2)')}</span></div>
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div class="row-between" style="margin-bottom:8px">
+            <div>
+              <strong>${tr('', '强制管理员鉴权与 /admin/* CIDR 白名单', 'Mandatory Admin Auth & /admin/* CIDR Policy')}</strong>
+              <div style="font-size:12px;color:var(--text-3);margin-top:2px">${tr('', '登录主体', 'Admin')}${sep}<code>${esc(auth.adminUser)}</code> (${esc(auth.authMethod)}) · ${tr('', '拒绝零密码管理口', 'Zero-password admin forbidden')}</div>
+            </div>
+            <button type="button" class="btn btn-sm" data-act="toggle-admin-lock">${tr('', '🔒 锁定管理会话（演练鉴权）', '🔒 Lock Admin Session')}</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <span style="font-size:12px;font-weight:600;color:var(--text-2)">/admin/* ${tr('', '来源白名单', 'CIDR Allowlist')}${sep}</span>
+            <div class="seg" style="margin:0">
+              <button type="button" class="${auth.adminCidrMode === 'loopback_only' ? 'active' : ''}" data-act="set-cidr-mode" data-mode="loopback_only">${tr('', '仅本机回环 (127.0.0.1)', 'Loopback Only')}</button>
+              <button type="button" class="${auth.adminCidrMode === 'lan_vpn' ? 'active' : ''}" data-act="set-cidr-mode" data-mode="lan_vpn">${tr('', '允许内网 / Tailscale CIDR', 'Allow LAN / Tailscale')}</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-3)">${tr('', '当前生效 CIDR', 'Active CIDRs')}${sep}${auth.allowedCidrs.map((c) => `<code>${esc(c)}</code>`).join(' · ')}</div>
+        </div>
+
+        <div class="sec-title"><span>${tr('', '单端口 8769 四域路径与凭据隔离表', 'Single-Port 8769 Path & Scope Boundaries')}</span></div>
         <div class="panel">
           <table class="kv-table">
-            <tr><th>${tr('', '上游账号 API Key', 'Upstream Account Key')}</th><td>${tr('', '仅存于 Server 加密库（AES-GCM）；用于 Provider 测试与服务端自动转换代转发，永不下发给客户端。', 'Stored only on Server vault; injected transparently during proxy forwarding, never sent to Client Mini.')}</td></tr>
-            <tr><th>${tr('', '设备 7 天临时网关 Key (gateway)', '7-Day Device Gateway Key')}</th><td>${tr('', '一次性激活码核销后自动下发，自动装配到授权 CLI 托管线路；调用 8769 /proxy/{accountId} 时由 Server 自动转换认证与协议，到期前 24 小时平滑轮换。', 'Issued on activation & auto-provisioned to authorized CLIs; Server converts auth/protocol at 8769 /proxy/{accountId}.')}</td></tr>
-            <tr><th>${tr('', '设备同步凭据 (sync)', 'Device Sync Credential')}</th><td>${tr('', '与网关 Key 独立作用域、可独立吊销；统一走 8769 HTTPS /sync/* 支持异机多设备自动增量备份会话与技能，绝不可调用 /proxy/*。', 'Scoped exclusively to 8769 HTTPS /sync/* for multi-device session & skill auto-backup; independently revocable.')}</td></tr>
-            <tr><th>${tr('', '管理控制台 (8766 回环)', 'Admin Console (8766 Loopback)')}</th><td>${tr('', '仅限本机管理员运维（/admin/*）；Client Mini 隐私探针与设备诊断统一走 8769 /device/verifications，绝不越界访问 8766。', 'Strictly loopback admin-only; Client Mini privacy probes route through 8769 /device/verifications.')}</td></tr>
+            <tr><th><code>/admin/*</code></th><td>${tr('', '强制 Passkey/密码登录 + HttpOnly Cookie + CSRF + 上述 CIDR 白名单；管理上游账号、设备授权与独立吊销。', 'Mandatory Passkey/Password + CSRF + CIDR allowlist.')}</td></tr>
+            <tr><th><code>/device/*</code></th><td>${tr('', '仅凭 30 天滑动设备会话（tms_）；承载激活、心跳、静默轮换与隐私验证探针（/device/verifications）。', '30d sliding device session (tms_) for enrollment, heartbeat, silent rotation & probes.')}</td></tr>
+            <tr><th><code>/proxy/{id}/*</code></th><td>${tr('', '仅凭 7 天网关 Key（tmk_）；Fail-Closed 隐私检查 + 100% 认证自动转换 + 同协议透传/跨协议适配。', '7d gateway key (tmk_) with privacy check & automatic upstream auth conversion.')}</td></tr>
+            <tr><th><code>/sync/*</code></th><td>${tr('', '仅凭 7 天独立同步 Key（tmsync_）；仅传输客户端 E2EE 盲密文 CAS 分块，可单独吊销且永不访问 /proxy/*。', '7d independent sync key (tmsync_) transferring client E2EE blind ciphertext only.')}</td></tr>
           </table>
         </div>` : `
         ${(() => {
           const syncDevices = state.clients.filter((c) => c.syncStatus === 'active' || c.syncStatus === 'revoked');
           return `
-            <div class="sec-title" style="margin-top:0"><span>${tr('', '已签发同步凭据的客户端设备（支持逐设备独立吊销）', 'Paired Sync Devices (Independent Revocation)')} (${syncDevices.length})</span></div>
-            <div class="panel" style="margin-bottom:12px">
+            <div class="callout ok" style="margin-bottom:12px">
+              <strong>🔒 ${tr('', '零知识 E2EE 盲存加密已生效（旧静态共享配对码已彻底废除）', 'Zero-Knowledge E2EE Active (Legacy Static Pairing Token Retired)')}</strong>
+              <div style="font-size:12px;margin-top:3px">${tr('', '服务端 CAS 仓库仅存储客户端 XChaCha20-Poly1305 加密后的密文块，管理员无法解密任何会话原文；所有同步凭据按设备独立签发、7 天静默轮换并支持逐台吊销。', 'Server CAS stores client-encrypted XChaCha20-Poly1305 chunks only; per-device 7d rotating sync tokens replace legacy static tokens.')}</div>
+            </div>
+            <div class="sec-title" style="margin-top:0"><span>${tr('', '已签发同步凭据的客户端设备（7 天静默轮换 · 支持逐台独立吊销）', 'Paired Sync Devices (7d Rotation · Independent Revocation)')} (${syncDevices.length})</span></div>
+            <div class="panel">
               ${syncDevices.length ? syncDevices.map((c) => `
                 <div class="list-row">
                   <div class="row-body">
                     <div class="row-title">
                       <strong>${esc(c.name)}</strong>
                       <code>${esc(c.id)}</code>
-                      <span class="pill ${c.syncStatus === 'active' ? 'ok' : 'danger'}">${c.syncStatus === 'active' ? tr('', '✓ 同步有效', '✓ Sync Active') : tr('', '✕ 同步已吊销', '✕ Sync Revoked')}</span>
+                      <span class="pill ${c.syncStatus === 'active' ? 'ok' : 'danger'}">${c.syncStatus === 'active' ? `✓ Sync-Gen-${c.syncGen || 1} ${tr('', '有效', 'Active')}` : tr('', '✕ 同步已吊销', '✕ Sync Revoked')}</span>
                       ${c.syncTokenMasked ? `<code>${esc(c.syncTokenMasked)}</code>` : ''}
                     </div>
                     <div class="row-sub">
-                      ${tr('', '通道', 'Channel')}${sep}<code>8769 /sync/*</code> ·
-                      ${tr('', '签发时间', 'Issued')}${sep}${esc(c.syncIssuedAtMs ? global.TMFormatTime(c.syncIssuedAtMs) : '—')} ·
+                      ${tr('', '通道', 'Channel')}${sep}<code>8769 /sync/* (E2EE)</code> ·
+                      ${tr('', '7 天到期', '7d Expires')}${sep}${esc(c.syncExpiresAtMs ? global.TMFormatTime(c.syncExpiresAtMs) : '—')} ·
                       ${tr('', '网关转发状态', 'Gateway Status')}${sep}${tr(c.status, c.status, c.status)}
                     </div>
                   </div>
                   <div class="row">
                     ${c.syncStatus === 'active' && c.status !== 'revoked' ? `<button type="button" class="btn btn-sm btn-danger" data-act="revoke-client-sync" data-id="${c.id}">${tr('', '吊销同步凭据', 'Revoke Sync')}</button>` : ''}
                   </div>
-                </div>`).join('') : `<div class="panel-pad" style="color:var(--text-3)">${tr('', '暂无已开通同步凭据的设备；在「客户端管理」激活新设备即可自动签发。', 'No active sync devices yet; activating a device in Clients auto-issues its sync credential.')}</div>`}
-            </div>
-            <div class="panel panel-pad">
-              <div class="row-between" style="margin-bottom:8px">
-                <strong>${tr('', '兼容模式：手工备份配对凭据', 'Compatibility: Manual Backup Pairing Token')}</strong>
-                <button type="button" class="btn btn-sm btn-primary" data-act="copy-text" data-copy="${esc(state.backupPairing.serverToken)}">${tr('copy')}</button>
-              </div>
-              <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">${tr('', 'v0.0.1-r2 新设备激活已自动开通同步作用域；如需手工补配旧版客户端，可复制下方凭据录入 Client Mini「设置 → 设备与服务器 → 备份服务配对」。此凭据不用于模型转发鉴权。', 'New v0.0.1-r2 activations auto-grant sync scope; copy below only for legacy manual pairing.')}</div>
-              <div class="code-box">${esc(state.backupPairing.serverToken)}</div>
+                </div>`).join('') : `<div class="panel-pad" style="color:var(--text-3)">${tr('', '暂无已开通同步凭据的设备；在「客户端管理」激活新设备即可自动签发 7 天独立同步凭据。', 'No active sync devices yet; activating a device auto-issues its 7d sync credential.')}</div>`}
             </div>`;
         })()}`}
     `;
@@ -356,8 +376,18 @@
       const tr = global.TM.tr;
       const nav = state.serverNav;
       const failedCount = state.serverAccounts.filter((a) => a.lastTest && (a.lastTest.status === 'fail' || a.lastTest.status === 'local_error')).length;
+      const pairedActiveCount = state.clients.filter((c) => c.status === 'active').length;
+      const locked = !!(state.serverAuth && state.serverAuth.sessionLocked);
       let body = '';
-      if (nav === 'providers') body = renderProviders(state);
+      if (locked) {
+        body = `
+          <div class="panel panel-pad" style="max-width:460px;margin:48px auto;text-align:center">
+            <div style="font-size:28px;margin-bottom:8px">🔒</div>
+            <h2 style="margin:0 0 6px;font-size:17px">${tr('', '管理员鉴权门禁（单端口 8769 /admin/*）', 'Admin Auth Gate (Single Port 8769)')}</h2>
+            <p style="font-size:12.5px;color:var(--text-3);margin:0 0 14px">${tr('', '首次部署已强制初始化管理员凭据（Passkey / 密码 + CSRF），拒绝无鉴权回环访问。', 'Mandatory Passkey / Password authentication required for /admin/*.')}</p>
+            <button type="button" class="btn btn-primary" data-act="toggle-admin-lock">${tr('', '使用 Passkey / 密码登录解锁', 'Authenticate & Unlock Console')}</button>
+          </div>`;
+      } else if (nav === 'providers') body = renderProviders(state);
       else if (nav === 'gateway') body = renderGateway(state);
       else if (nav === 'clients') body = renderClients(state);
       else body = renderSettings(state);
@@ -369,14 +399,21 @@
             <div class="nav-sec">${tr('navServerAdmin')}</div>
             <button type="button" class="nav-item ${nav === 'providers' ? 'active' : ''}" data-act="server-nav" data-nav="providers">${ICONS.providers} ${tr('navProviders')} ${failedCount ? `<span class="nav-badge alert num">${failedCount}</span>` : ''}</button>
             <button type="button" class="nav-item ${nav === 'gateway' ? 'active' : ''}" data-act="server-nav" data-nav="gateway">${ICONS.gateway} ${tr('navGateway')} <span class="nav-badge num">${state.gatewayAudits.length}</span></button>
-            <button type="button" class="nav-item ${nav === 'clients' ? 'active' : ''}" data-act="server-nav" data-nav="clients">${ICONS.clients} ${tr('navClients')}</button>
+            <button type="button" class="nav-item ${nav === 'clients' ? 'active' : ''}" data-act="server-nav" data-nav="clients">${ICONS.clients} ${tr('navClients')} <span class="nav-badge num">${pairedActiveCount}</span></button>
             <div class="side-bottom">
               <button type="button" class="nav-item ${nav === 'settings' ? 'active' : ''}" data-act="server-nav" data-nav="settings" data-sub="info">${ICONS.settings} ${tr('navSettings')}</button>
-              <div class="device-pill"><i class="dot-live"></i><span>127.0.0.1:8766</span></div>
+              <div class="device-pill"><i class="dot-live"></i><span>:8769 · ${pairedActiveCount} ${tr('', '台已配对', 'paired')}</span></div>
             </div>
           </aside>
           <section class="work">
-            <header class="work-head"><span>TraceMason Server</span><span>${esc(state.appVersion)}</span></header>
+            <header class="work-head">
+              <div class="row" style="gap:8px">
+                <strong>TraceMason Server</strong>
+                <span class="pill ok">🔒 ${tr('', '管理员已登录', 'Admin Authed')}</span>
+                <span class="pill blue">● ${pairedActiveCount} ${tr('', '台设备已配对', 'Devices Paired')}</span>
+              </div>
+              <span>https://0.0.0.0:8769</span>
+            </header>
             <main class="work-main" data-scroll-key="srv-main"><div class="work-wrap">${body}</div></main>
           </section>
         </div>

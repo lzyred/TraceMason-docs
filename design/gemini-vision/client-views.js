@@ -53,6 +53,8 @@
     const verifyIsStale = tool.lastVerify && tool.lastVerify.configRevision !== tool.configRevision;
     const boundDev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId && c.status === 'active') : null;
     const autoManagedCount = boundDev ? boundDev.authorizedAccounts.length : 0;
+    const bridgeMode = (state.bridgeConfig && state.bridgeConfig.mode) || 'local_bridge';
+    const bridgeListen = (state.bridgeConfig && state.bridgeConfig.localListen) || 'http://127.0.0.1:18769';
 
     return `
       <div class="heading">
@@ -67,6 +69,19 @@
           <button type="button" class="btn btn-sm" data-act="open-import" data-tool="${tool.id}">${tr('importRoutes')}${importCount ? ` (${importCount})` : ''}</button>
           <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}">${tr('addRoute')}</button>
           ${tool.restorePoints.length ? `<button type="button" class="btn btn-sm" data-act="restore-snapshot" data-tool="${tool.id}">${tr('restorePrev')} (${tool.restorePoints.length})</button>` : ''}
+        </div>
+      </div>
+
+      <div class="sync-strip" style="margin-bottom:10px">
+        <div class="row" style="font-size:12px">
+          <span class="pill ${bridgeMode === 'local_bridge' ? 'ok' : 'blue'}">${bridgeMode === 'local_bridge' ? tr('', '● 模式 A · Mini 本机回环桥接（推荐）', '● Mode A · Mini Local Bridge') : tr('', '● 模式 B · 正规 TLS 直连 Server', '● Mode B · Direct Trusted-TLS')}</span>
+          <span style="color:var(--text-3)">${bridgeMode === 'local_bridge'
+            ? tr('', `CLI 连 ${bridgeListen}/bridge/${tool.id} · 零自签证书坑 · 内存热切 7 天凭据`, `CLI connects ${bridgeListen}/bridge/${tool.id} · Zero self-signed cert issues`)
+            : tr('', 'CLI 直连远端正规 CA HTTPS 8769 · 退出 Mini 仍可用', 'CLI connects trusted CA HTTPS 8769 directly')}</span>
+        </div>
+        <div class="seg" style="margin:0" role="tablist" aria-label="${tr('', '切换托管链路模式', 'Switch CLI transport mode')}">
+          <button type="button" role="tab" aria-selected="${bridgeMode === 'local_bridge'}" class="${bridgeMode === 'local_bridge' ? 'active' : ''}" data-act="set-bridge-mode" data-mode="local_bridge">${tr('', '本机桥接', 'Bridge')}</button>
+          <button type="button" role="tab" aria-selected="${bridgeMode === 'direct_tls'}" class="${bridgeMode === 'direct_tls' ? 'active' : ''}" data-act="set-bridge-mode" data-mode="direct_tls">${tr('', '正规 TLS 直连', 'Direct TLS')}</button>
         </div>
       </div>
 
@@ -186,7 +201,7 @@
                   ${missingCred ? `<span class="pill danger">✕ ${tr('missingCredBadge')}</span>` : ''}
                 </div>
                 <div class="row-sub">
-                  <code>${esc(r.model)}</code> · <span class="trunc" style="max-width:340px" title="${esc(r.baseUrl)}"><code>${esc(r.baseUrl)}</code></span>${authModeBadge(r.authMode) ? ` · ${esc(authModeBadge(r.authMode))}` : ''}${r.mode === 'managed' ? ` · ${tr('', '服务端自动转换上游鉴权与协议', 'Server auto-converts auth & protocol')}` : ''}
+                  <code>${esc(r.model)}</code> · <span class="trunc" style="max-width:340px" title="${esc(r.baseUrl)}"><code>${esc(r.mode === 'managed' && bridgeMode === 'local_bridge' ? `${bridgeListen}/bridge/${tool.id} → ${r.accountId}` : r.baseUrl)}</code></span>${authModeBadge(r.authMode) ? ` · ${esc(authModeBadge(r.authMode))}` : ''}${r.mode === 'managed' ? ` · ${tr('', '认证自动转换 · 同协议原生透传', 'Auto auth · Native passthrough')}` : ''}
                 </div>
               </div>
               <div class="row">
@@ -288,8 +303,9 @@
                 <div style="font-size:15.5px;font-weight:700" class="trunc" title="${esc(active.title)}">${esc(active.title)}</div>
                 <div style="font-size:11.5px;color:var(--text-3);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
                   <span class="pill blue">${esc(active.workspaceName || active.project)}${active.gitBranch ? ` @ ${esc(active.gitBranch)}` : ''}</span>
+                  ${active.workspaceRepoKind === 'monorepo' ? `<span class="pill purple">Monorepo · ${esc(active.workspaceSubpath)}</span>` : ''}
                   <span>${esc(active.tool)}</span>
-                  ${active.gitRemote ? `<span>· <code>${esc(active.gitRemote)}</code></span>` : ''}
+                  ${active.gitRemote ? `<span>· <code>${esc(active.gitRemote)}${active.workspaceSubpath && active.workspaceSubpath !== '.' ? `::${esc(active.workspaceSubpath)}` : ''}</code></span>` : ''}
                   <span>· ${tr('', '本机映射', 'Local')}${sep}<code class="trunc" style="max-width:200px" title="${esc(active.dir)}">${esc(active.dir)}</code></span>
                   <button type="button" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:11px" data-act="open-ws-map" data-ws="${esc(active.workspaceId || `ws-${active.project}`)}">${tr('', '路径映射', 'Map Path')}</button>
                 </div>
@@ -303,13 +319,16 @@
 
             <div class="sync-strip">
               <div class="row">
-                ${active.lastBackupConflict
+                ${active.privacyScanBlocked
+                  ? `<span style="color:var(--red);font-weight:600">🛡 ${tr('', '本地隐私预检已拦停上传', 'Held by Local Privacy Scan')}</span>`
+                  : active.lastBackupConflict
                   ? `<span style="color:var(--red);font-weight:600">✕ HTTP 409 ${tr('', '同步冲突', 'Sync Conflict')}</span>`
                   : active.hasUnsavedLocalChanges
                     ? `<span style="color:var(--amber);font-weight:600">⚠ ${tr('', '本地有未备份修改', 'Unsaved local changes')}</span>`
                     : active.cloud
                       ? `<span style="color:var(--green);font-weight:600">✓ ${tr('', '已同步', 'Synced')}</span><span style="color:var(--text-3)">${latestBackup ? `${esc(latestBackup.time)} · v${active.remoteLatestVersion}` : ''}</span>`
                       : `<span style="color:var(--text-3)">○ ${tr('', '仅本机保存（未备份）', 'Local only')}</span>`}
+                ${state.e2ee && state.e2ee.enabled ? `<span class="pill ok">🔒 E2EE ${tr('', '盲存', 'Blind')}</span>` : ''}
                 ${active.restoredFromVersion ? `<span class="pill purple">${tr('', `恢复自 v${active.restoredFromVersion}`, `Restored v${active.restoredFromVersion}`)}</span>` : ''}
               </div>
               <div class="row">
@@ -318,6 +337,12 @@
                 ${active.backupVersions.length > 0 ? `<button type="button" class="btn btn-sm btn-ghost" data-act="toggle-sess-history">${tr('', `历史版本 (${active.backupVersions.length})`, `History (${active.backupVersions.length})`)} ${showVersionDrawerArea ? '▴' : '▾'}</button>` : ''}
               </div>
             </div>
+
+            ${active.privacyScanBlocked ? `
+              <div class="callout danger">
+                <strong>🛡 ${tr('', '出机前本地隐私扫描已拦截自动备份', 'Pre-Upload Local Privacy Scan Held Backup')}</strong>${sep}
+                ${tr('', '检测到会话正文疑似包含明文密钥片段（如 sk-live-*）。为防止“前门网关拦密、后门备份泄密”，已暂停自动上传；请脱敏或排除此工作区后再同步。', 'Potential raw secret detected in local transcript. Auto-backup paused until redacted or excluded.')}
+              </div>` : ''}
 
             ${active.lastBackupConflict ? `
               <div class="callout danger">
@@ -490,8 +515,9 @@
                   <div style="font-size:15.5px;font-weight:700">${esc(sk.name)}</div>
                   <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">${esc(sk.summary || '')}</div>
                   <div style="font-size:11.5px;color:var(--text-3);margin-top:3px">
-                    ${tr('', '本机', 'Local')} <strong>${esc(sk.localVer)}</strong> · ${tr('', '远端', 'Remote')} <strong>${esc(sk.remoteVer)}</strong> ·
-                    <span class="trunc" style="max-width:260px" title="${esc(sk.dir)}"><code>${esc(sk.dir)}</code></span>
+                    ${tr('', '本机', 'Local')} <strong>${esc(sk.localVer)}</strong> (base r${sk.baseRev ?? sk.localRev ?? 1}) · ${tr('', '远端', 'Remote')} <strong>${esc(sk.remoteVer)}</strong> (r${sk.remoteRev ?? 1}) ·
+                    <span class="pill ${(sk.baseRev ?? sk.localRev ?? 1) === (sk.remoteRev ?? 1) && !sk.nameConflict ? 'ok' : 'danger'}" style="font-size:10.5px">${(sk.baseRev ?? sk.localRev ?? 1) === (sk.remoteRev ?? 1) && !sk.nameConflict ? tr('', '✓ 基线一致(可快进)', '✓ Fast-Forward Ready') : tr('', '✕ 409 分叉冲突', '✕ 409 Diverged')}</span> ·
+                    <span class="trunc" style="max-width:220px" title="${esc(sk.dir)}"><code>${esc(sk.dir)}</code></span>
                   </div>
                 </div>
                 <div class="row">
@@ -614,60 +640,71 @@
         <div class="grid grid-2">
           <div class="panel panel-pad">
             <div class="row-between" style="margin-bottom:8px">
-              <strong>${tr('', '1. 统一设备激活、双 Scope 凭据与会话续期', '1. Unified Activation, Dual Scopes & Session')}</strong>
-              <span class="pill ${dev && dev.status === 'active' ? (sessionExpired ? 'danger' : 'ok') : 'warn'}">${dev ? (sessionExpired ? `✕ ${tr('', '会话已到期', 'Session Expired')}` : `✓ ${tr(dev.status, dev.status, dev.status)}`) : tr('', '○ 未绑定', '○ Unbound')}</span>
+              <strong>${tr('', '1. 统一单端口设备入网与双 Scope 凭据', '1. Unified Single-Port Enrollment & Dual Scopes')}</strong>
+              <span class="pill ${dev && dev.status === 'active' ? (sessionExpired ? 'danger' : 'ok') : 'warn'}">${dev ? (sessionExpired ? `✕ ${tr('', '会话已到期', 'Session Expired')}` : `✓ ${tr('', '已配对 · 活跃', 'Paired · Active')}`) : tr('', '○ 未配对', '○ Unpaired')}</span>
             </div>
             ${dev ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.7">
-              ${esc(dev.name)} (<code>${esc(dev.id)}</code> · rev ${dev.revision})<br/>
-              ${tr('', '设备会话到期（管身份/续领/确认）', 'Device Session')}${sep}<code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code>
+              ${esc(dev.name)} (<code>${esc(dev.id)}</code> · rev ${dev.revision}) · ${tr('', '证书锁定', 'Cert Pinned')}${sep}<code>${esc((state.bridgeConfig && state.bridgeConfig.serverCertFingerprint) || 'sha256:pinned')}</code><br/>
+              ${tr('', '最近心跳', 'Last Heartbeat')}${sep}<code>${esc(dev.lastHeartbeatAtMs ? global.TMFormatTime(dev.lastHeartbeatAtMs) : '—')}</code><br/>
+              ${tr('', '设备会话 (tms_ · 30天滑动续期)', 'Device Session (30d)')}${sep}<code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code>
               <span class="pill ${sessionExpired ? 'danger' : 'ok'}">${sessionExpired ? tr('', '✕ 已到期', '✕ Expired') : tr('', '✓ 有效', '✓ Valid')}</span><br/>
-              ${tr('', '7 天网关 Key（服务端自动转上游认证）', '7-Day Gateway Key')}${sep}<code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code>
+              ${tr('', '网关 Key (tmk_ · 7天)', 'Gateway Key (7d)')}${sep}<code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code>
               ${activeKey ? `<span class="pill ${keyExpired ? 'danger' : 'ok'}">Gen-${activeKey.gen} · ${keyExpired ? tr('', '✕ 已到期', '✕ Expired') : tr('', '✓ 有效', '✓ Valid')}</span>` : ''}<br/>
-              ${tr('', '同步作用域 (8769 /sync/*)', 'Sync Scope (8769)')}${sep}
-              <span class="pill ${dev.syncStatus === 'active' ? 'ok' : dev.syncStatus === 'revoked' ? 'danger' : 'warn'}">${dev.syncStatus === 'active' ? `✓ ${esc(dev.syncTokenMasked || '已开通')}` : dev.syncStatus === 'revoked' ? tr('', '✕ 已独立吊销', '✕ Revoked') : tr('', '○ 待开通/配对', '○ Pending')}</span>
+              ${tr('', '同步 Key (tmsync_ · 同享 7天静默轮换)', 'Sync Key (7d)')}${sep}
+              <span class="pill ${dev.syncStatus === 'active' ? 'ok' : dev.syncStatus === 'revoked' ? 'danger' : 'warn'}">${dev.syncStatus === 'active' ? `✓ Sync-Gen-${dev.syncGen || 1} (${esc(dev.syncTokenMasked || '已开通')})` : dev.syncStatus === 'revoked' ? tr('', '✕ 已独立吊销', '✕ Revoked') : tr('', '○ 待一键开通', '○ Pending Grant')}</span>
             </div>
             <div class="row" style="margin-bottom:10px">
+              ${dev.status === 'active' && !sessionExpired ? `<button type="button" class="btn btn-sm" data-act="send-heartbeat" data-dev="${dev.id}">${tr('', '同步心跳', 'Heartbeat')}</button>` : ''}
               ${dev.status === 'active' && !sessionExpired ? `<button type="button" class="btn btn-sm" data-act="refresh-device-session" data-dev="${dev.id}">${tr('', '平滑续期 30 天', 'Sliding Refresh 30d')}</button>` : ''}
+              ${dev.status === 'active' && !sessionExpired && !state.backupPairing.miniPaired ? `<button type="button" class="btn btn-sm btn-primary" data-act="grant-sync-scope" data-dev="${dev.id}">${tr('', '一键开通同步 Scope', 'Grant Sync Scope')}</button>` : ''}
               ${dev.status === 'active' && !sessionExpired && dev.authorizedAccounts.length > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-act="apply-all-managed">${tr('', '⚡ 一键接管已安装 CLI', '⚡ Apply All Managed')}</button>` : ''}
-            </div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '输入管理员签发的一次性激活码，一次完成设备绑定、7 天临时网关 Key 签发、授权托管路由拉取及同步作用域开通。', 'Enter the one-time activation code to atomically issue Gateway + Sync scopes and auto-provision routes.')}</div>`}
+            </div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '输入管理员签发的一次性激活码（已废除旧静态全局备份码），一次完成单端口 8769 入网、双 Scope 签发与自动下发受管路由。', 'Enter one-time activation code (legacy static backup token retired) to enroll on single port 8769 with dual scopes.')}</div>`}
             <div class="row">
-              <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入一次性激活码（统一开通 Gateway + Sync）', 'Enter one-time code (Gateway + Sync)')}" value="" />
-              <button type="button" class="btn btn-primary btn-sm" data-act="mini-activate">${tr('', '激活绑定', 'Activate')}</button>
+              <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '输入一次性激活码（单端口 8769 一次开通全部权限）', 'Enter one-time code (single-port 8769)')}" value="" />
+              <button type="button" class="btn btn-primary btn-sm" data-act="mini-activate">${tr('', '激活配对', 'Activate & Pair')}</button>
             </div>
           </div>
 
           <div class="panel panel-pad">
-            <div class="row-between" style="margin-bottom:8px">
-              <strong>${tr('', '2. 备份服务配对（8769 统一通道）', '2. Backup Sync Pairing (Unified 8769)')}</strong>
-              <span class="pill ${state.backupPairing.miniPaired ? 'ok' : 'warn'}">${state.backupPairing.miniPaired ? tr('', '✓ 已开通同步', '✓ Sync Active') : tr('', '○ 未配对', '○ Unpaired')}</span>
-            </div>
-            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.6">
-              ${tr('', '新设备经上方一次性激活即自动获取同步凭据并直连 8769 /sync/*；已激活设备也可一键补签，或手工录入兼容配对凭据。', 'New activations auto-issue scoped sync credentials over 8769 /sync/*; existing devices can grant in 1 click or enter legacy token.')}${state.backupPairing.lastSync ? ` · ${esc(state.backupPairing.lastSync)}` : ''}
-            </div>
-            ${dev && dev.status === 'active' && !sessionExpired && !state.backupPairing.miniPaired ? `
-              <div style="margin-bottom:8px">
-                <button type="button" class="btn btn-sm btn-primary" data-act="grant-sync-scope" data-dev="${dev.id}">${tr('', '通过 8769 会话一键开通同步', 'Grant Sync Over 8769 Session')}</button>
-              </div>` : ''}
-            <div class="row">
-              <input id="mini-bkp-token" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '兼容模式：手工输入备份配对凭据', 'Legacy: enter backup pairing token')}" value="" />
-              <button type="button" class="btn btn-sm" data-act="mini-pair-backup">${tr('', '配对', 'Pair')}</button>
-            </div>
+            ${(() => {
+              const bc = state.bridgeConfig || { mode: 'local_bridge', localListen: 'http://127.0.0.1:18769', serverCertFingerprint: 'sha256:pinned' };
+              return `
+                <div class="row-between" style="margin-bottom:8px">
+                  <strong>${tr('', '2. CLI 托管链路模式与静默热切', '2. CLI Transport Mode & Silent Hot-Swap')}</strong>
+                  <span class="pill ${bc.mode === 'local_bridge' ? 'ok' : 'blue'}">${bc.mode === 'local_bridge' ? tr('', '✓ 本机回环桥接', '✓ Local Bridge') : tr('', '正规 TLS 直连', 'Direct TLS')}</span>
+                </div>
+                <div class="seg" role="tablist" style="margin-bottom:8px">
+                  <button type="button" role="tab" aria-selected="${bc.mode === 'local_bridge'}" class="${bc.mode === 'local_bridge' ? 'active' : ''}" data-act="set-bridge-mode" data-mode="local_bridge">${tr('', '模式 A：Mini 本机桥接（推荐）', 'Mode A: Local Bridge')}</button>
+                  <button type="button" role="tab" aria-selected="${bc.mode === 'direct_tls'}" class="${bc.mode === 'direct_tls' ? 'active' : ''}" data-act="set-bridge-mode" data-mode="direct_tls">${tr('', '模式 B：正规 TLS 直连', 'Mode B: Direct TLS')}</button>
+                </div>
+                <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.65">
+                  ${bc.mode === 'local_bridge'
+                    ? tr('', `三款 CLI 固定连接 <code>${esc(bc.localListen)}</code>，彻底告别外部 Node/Rust CLI 自签证书报错；7 天 <code>tmk_</code> 与 <code>tmsync_</code> 由 Mini 在内存/Keychain 静默热切，无需反复改写 CLI 文件。`, `CLIs connect ${esc(bc.localListen)} locally with zero self-signed cert issues; Mini hot-swaps 7-day tmk_ & tmsync_ silently in memory.`)
+                    : tr('', 'CLI 脱离 Mini 直连远端 8769（退出 Mini 后仍可用），要求远端配置正规 CA / Tailscale 证书，并沿用下方 86400s 安全文件轮换窗口。', 'CLIs connect Server 8769 directly (requires trusted CA cert) and use the 86400s file rotation window below.')}
+                </div>
+                ${dev && dev.status === 'active' && !sessionExpired && bc.mode === 'local_bridge' ? `
+                  <button type="button" class="btn btn-sm btn-primary" data-act="silent-rotate-all" data-dev="${dev.id}">${tr('', '⚡ 立即静默热切双 7 天凭据（0 次写磁盘）', '⚡ Silent Hot-Swap Dual 7d Keys (0 Disk Writes)')}</button>
+                ` : ''}
+              `;
+            })()}
           </div>
         </div>
 
         ${(() => {
           const ab = state.autoBackup || { enabled: true, includeSessions: true, includeSkills: true, triggerMode: 'idle_15s', conflictPolicy: 'preserve_branch', excludedWorkspaces: [] };
+          const e2 = state.e2ee || { enabled: true, cipherSuite: 'XChaCha20-Poly1305', keyFingerprint: 'e2ee-7a4c-91e2', preUploadPrivacyScan: true };
           const pend = global.TM.getAutoBackupPendingSummary ? global.TM.getAutoBackupPendingSummary() : { pendingSessionsCount: 0, pendingSkillsCount: 0, conflictedSkillsCount: 0, excludedSessionsCount: 0 };
           const excludedSet = new Set(ab.excludedWorkspaces || []);
           return `
             <div class="panel panel-pad">
               <div class="row-between" style="margin-bottom:10px">
                 <div>
-                  <strong>${tr('', '3. 本地会话与技能自动备份策略（FSEvents + 防抖队列）', '3. Local Session & Skill Auto-Backup Policy')}</strong>
+                  <strong>${tr('', '3. 客户端 E2EE 端到端加密与自动备份策略', '3. Client E2EE & Auto-Backup Policy')}</strong>
                   <div style="font-size:12px;color:var(--text-3);margin-top:2px">
+                    <span class="pill ${e2.enabled ? 'ok' : 'danger'}">${e2.enabled ? `🔒 E2EE ${esc(e2.cipherSuite)} (${esc(e2.keyFingerprint)})` : tr('', '⚠ E2EE 已关', '⚠ E2EE Off')}</span> ·
                     ${tr('', '待同步会话', 'Queued sessions')}${sep}<strong class="num">${pend.pendingSessionsCount}</strong> ·
                     ${tr('', '待同步技能', 'Queued skills')}${sep}<strong class="num">${pend.pendingSkillsCount}</strong>
-                    ${pend.conflictedSkillsCount ? ` · <span style="color:var(--amber)">${tr('', `同名冲突跳过 ${pend.conflictedSkillsCount}`, `${pend.conflictedSkillsCount} conflicts skipped`)}</span>` : ''}
+                    ${pend.conflictedSkillsCount ? ` · <span style="color:var(--amber)">${tr('', `409/同名冲突跳过 ${pend.conflictedSkillsCount}`, `${pend.conflictedSkillsCount} conflicts skipped`)}</span>` : ''}
                     ${pend.excludedSessionsCount ? ` · ${tr('', `工作区排除 ${pend.excludedSessionsCount}`, `${pend.excludedSessionsCount} excluded`)}` : ''}
                   </div>
                 </div>
@@ -679,14 +716,26 @@
               <div class="grid grid-2" style="margin-bottom:10px">
                 <div class="row" style="font-size:12.5px">
                   <label class="row" style="cursor:pointer">
+                    <button type="button" role="switch" aria-checked="${!!e2.enabled}" aria-label="${tr('', '客户端 E2EE 端到端加密', 'Toggle client E2EE')}" class="switch ${e2.enabled ? 'on' : ''}" data-act="toggle-e2ee"></button>
+                    <span><strong>${tr('', '客户端端到端加密（Server 仅盲存密文）', 'Client E2EE (Server stores blind ciphertext)')}</strong></span>
+                  </label>
+                </div>
+                <div class="row" style="font-size:12.5px">
+                  <label class="row" style="cursor:pointer">
+                    <button type="button" role="switch" aria-checked="${!!e2.preUploadPrivacyScan}" aria-label="${tr('', '上传前本地隐私扫描提醒', 'Toggle pre-upload privacy scan')}" class="switch ${e2.preUploadPrivacyScan ? 'on' : ''}" data-act="toggle-preupload-scan"></button>
+                    <span><strong>${tr('', '出机前本地隐私扫描（发现明文密钥拦停提醒）', 'Pre-upload local secret scan warning')}</strong></span>
+                  </label>
+                </div>
+                <div class="row" style="font-size:12.5px">
+                  <label class="row" style="cursor:pointer">
                     <button type="button" role="switch" aria-checked="${!!ab.includeSessions}" aria-label="${tr('', '自动备份会话', 'Auto-backup sessions')}" class="switch ${ab.includeSessions ? 'on' : ''}" data-act="toggle-ab-sessions"></button>
-                    <span>${tr('', '自动备份本地会话（按工作区增量）', 'Auto-backup local sessions')}</span>
+                    <span>${tr('', '自动备份本地会话（按 Monorepo 工作区增量）', 'Auto-backup local sessions')}</span>
                   </label>
                 </div>
                 <div class="row" style="font-size:12.5px">
                   <label class="row" style="cursor:pointer">
                     <button type="button" role="switch" aria-checked="${!!ab.includeSkills}" aria-label="${tr('', '自动备份技能', 'Auto-backup skills')}" class="switch ${ab.includeSkills ? 'on' : ''}" data-act="toggle-ab-skills"></button>
-                    <span>${tr('', '自动备份本地技能（冲突不覆写）', 'Auto-backup local skills')}</span>
+                    <span>${tr('', '自动备份本地技能（baseRev 乐观锁快进）', 'Auto-backup local skills (baseRev lock)')}</span>
                   </label>
                 </div>
               </div>
@@ -698,7 +747,7 @@
                   <option value="interval_5m" ${ab.triggerMode==='interval_5m'?'selected':''}>${tr('', '每 5 分钟后台增量', 'Every 5 minutes')}</option>
                   <option value="manual" ${ab.triggerMode==='manual'?'selected':''}>${tr('', '仅手工触发', 'Manual only')}</option>
                 </select>
-                <span class="pill blue">${tr('', '冲突策略：HTTP 409 自动保留本地副本并提醒', 'Conflict: Preserve local branch on 409')}</span>
+                <span class="pill blue">${tr('', '冲突策略：HTTP 409 自动保留本地分支并提醒', 'Conflict: Preserve local branch on 409')}</span>
               </div>
               <div class="row" style="font-size:12px;color:var(--text-2)">
                 <span style="font-weight:600">${tr('', '工作区排除名单（点击切换排除）', 'Exclude workspaces')}${sep}</span>
@@ -793,6 +842,9 @@
       else if (nav === 'skills') body = renderSkills(state);
       else body = renderSettings(state);
 
+      const pairing = global.TM.getClientPairingStatus ? global.TM.getClientPairingStatus() : { state: 'unpaired', tone: 'warn', dot: 'off', label: '未配对', shortLabel: '未配对' };
+      const bridgeLabel = (state.bridgeConfig && state.bridgeConfig.mode === 'direct_tls') ? tr('', '正规 TLS 直连', 'Direct TLS') : tr('', '本机桥接', 'Local Bridge');
+
       return `
         <div class="shell">
           <aside class="sidebar">
@@ -804,11 +856,22 @@
             <button type="button" class="nav-item ${nav === 'skills' ? 'active' : ''}" data-act="client-nav" data-nav="skills">${ICONS.spark} ${tr('navSkills')}</button>
             <div class="side-bottom">
               <button type="button" class="nav-item ${nav === 'settings' ? 'active' : ''}" data-act="client-nav" data-nav="settings" data-sub="general">${ICONS.settings} ${tr('navSettings')}</button>
-              <div class="device-pill"><i class="dot-live ${state.serverOffline ? 'off' : ''}"></i><span>${state.serverOffline ? tr('offline') : 'MacBook Pro'}</span></div>
+              <button type="button" class="nav-item" style="margin-top:4px;padding:6px 8px;background:var(--bg-subtle);border:1px solid var(--border)" data-act="client-nav" data-nav="settings" data-sub="device" title="${esc(pairing.label)}">
+                <i class="dot-live ${pairing.dot === 'on' ? '' : 'off'}"></i>
+                <span class="trunc" style="font-size:11px;font-weight:600;color:${pairing.tone === 'ok' ? 'var(--green)' : pairing.tone === 'danger' ? 'var(--red)' : 'var(--amber)'}">${esc(pairing.shortLabel)}</span>
+              </button>
             </div>
           </aside>
           <section class="work">
-            <header class="work-head"><span>TraceMason Client Mini</span><span class="trunc" title="${esc(state.miniServerUrl)}">${state.serverOffline ? tr('offline') : esc(state.miniServerUrl)}</span></header>
+            <header class="work-head">
+              <div class="row" style="gap:8px">
+                <strong>TraceMason Client Mini</strong>
+                <button type="button" class="pill ${pairing.tone}" style="border:0" data-act="client-nav" data-nav="settings" data-sub="device">${pairing.dot === 'on' ? '● ' : '○ '}${esc(pairing.label)}</button>
+                ${pairing.state === 'paired' ? `<span class="pill blue">${esc(bridgeLabel)}</span>` : ''}
+                ${state.e2ee && state.e2ee.enabled ? `<span class="pill ok">🔒 E2EE</span>` : ''}
+              </div>
+              <span class="trunc" title="${esc(state.miniServerUrl)}">${state.serverOffline ? tr('offline') : esc(state.miniServerUrl)}</span>
+            </header>
             <main class="work-main" data-scroll-key="client-main"><div class="work-wrap">${body}</div></main>
           </section>
         </div>

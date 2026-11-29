@@ -63,6 +63,7 @@
         <button type="button" class="btn btn-sm" data-act="sim-key-expired">仅 Key 到期</button>
         <button type="button" class="btn btn-sm" data-act="sim-retired-key">写入未到期已退役旧 Key</button>
         <button type="button" class="btn btn-sm" data-act="sim-other-dev-backup">另一设备抢先提交会话备份</button>
+        <button type="button" class="btn btn-sm" data-act="sim-secret-in-session">会话注入密钥(验隐私预检)</button>
         <button type="button" class="btn btn-sm" data-act="run-auto-backup">触发自动备份队列</button>
       </div>
       <div class="review-row">
@@ -589,9 +590,9 @@
       head = `${tr('', '工作区本机路径映射', 'Workspace Local Path Mapping')} · ${esc(ws ? ws.name : d.wsId)}`;
       body = ws ? `
         <div class="panel panel-pad" style="margin-bottom:12px">
-          <div style="margin-bottom:6px"><strong>${tr('', '规范工作区 ID', 'Canonical ID')}${sep}</strong><code>${esc(ws.id)}</code></div>
-          <div style="margin-bottom:6px"><strong>${tr('', 'Git 远端指纹', 'Git Remote')}${sep}</strong><code>${esc(ws.gitRemote)}</code> · branch <code>${esc(ws.branch)}</code></div>
-          <div style="font-size:12px;color:var(--text-3)">${tr('', '跨机同步会话通过规范工作区 ID 归一化，按本机映射路径精准续聊，避免按裸目录名冲突或错配。', 'Cross-machine sessions match by canonical workspace ID and resolve to your mapped local directory.')}</div>
+          <div style="margin-bottom:6px"><strong>${tr('', '规范工作区 ID', 'Canonical ID')}${sep}</strong><code>${esc(ws.id)}</code> ${ws.repoKind === 'monorepo' ? `<span class="pill purple">Monorepo</span>` : ''}</div>
+          <div style="margin-bottom:6px"><strong>${tr('', 'Git 远端 + 子路径指纹', 'Git Remote :: Subpath')}${sep}</strong><code>${esc(ws.gitRemote)}${ws.subpath && ws.subpath !== '.' ? `::${esc(ws.subpath)}` : ''}</code> · branch <code>${esc(ws.branch)}</code></div>
+          <div style="font-size:12px;color:var(--text-3)">${tr('', '跨机同步会话通过 (gitRemote, subpath) 规范工作区 ID 归一化，Monorepo 多子项目严格隔离并按本机映射路径精准续聊。', 'Normalized by (gitRemote, subpath) so monorepo packages stay isolated across machines.')}</div>
         </div>
         <div class="field"><label for="ws-local-path">${tr('', '本机工作区路径', 'Local Directory Path')}</label><input id="ws-local-path" data-autofocus class="input" value="${esc(ws.localPath)}" /></div>` : '';
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="save-ws-map" data-ws="${esc(d.wsId)}">${tr('save')}</button>`;
@@ -763,6 +764,14 @@
       case 'save-srv-url': actions.updateMiniServerUrl(document.getElementById('mini-srv-url')?.value); break;
       case 'query-device-identity': actions.queryDeviceIdentity(); break;
       case 'refresh-device-session': actions.refreshDeviceSession(el.dataset.dev); break;
+      case 'send-heartbeat': actions.sendDeviceHeartbeat(el.dataset.dev); break;
+      case 'set-bridge-mode': actions.setCliBridgeMode(el.dataset.mode); break;
+      case 'silent-rotate-all': actions.runSilentBridgeRotation(el.dataset.dev); break;
+      case 'toggle-e2ee': actions.toggleE2eeEnabled(); break;
+      case 'toggle-preupload-scan': actions.togglePreUploadPrivacyScan(); break;
+      case 'sim-secret-in-session': actions.simulateSecretInSelectedSession(); break;
+      case 'set-cidr-mode': actions.setAdminCidrMode(el.dataset.mode); break;
+      case 'toggle-admin-lock': actions.toggleAdminSessionLock(); break;
       case 'grant-sync-scope': actions.grantDeviceSyncScope(el.dataset.dev); break;
       case 'apply-all-managed': actions.applyAllManagedRoutes(); break;
       case 'run-auto-backup': actions.runAutoBackupNow(); break;

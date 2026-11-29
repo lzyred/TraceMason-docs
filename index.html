@@ -345,7 +345,7 @@
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
       <span>TraceMason v0.0.1</span>
-      <span id="active-ver-badge" class="pill current">v0.0.1-r2 当前版</span>
+      <span id="active-ver-badge" class="pill current">v0.0.1-r3 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -363,7 +363,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前最新版 v0.0.1-r2</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.1-r3</button>
   </div>
 
   <main class="portal-stage">
@@ -388,7 +388,7 @@
       <div class="container">
         <div class="hero-card">
           <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
-          <p>同一产品版本 <code>v0.0.1</code> 下的文档与原型通过修订号（<code>r1</code> → <code>r2</code>）进行不可变快照归档。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间同步切换对照。</p>
+          <p>同一产品版本 <code>v0.0.1</code> 下的文档与原型通过修订号（<code>r1</code> → <code>r2</code> → <code>r3</code>）不可变归档。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间同步切换三代版本对照。</p>
         </div>
 
         <div class="section-head">
@@ -398,57 +398,66 @@
         <div id="versions-list"></div>
 
         <div class="section-head">
-          <h2>v0.0.1-r2 vs v0.0.1-r1 核心变更对照矩阵</h2>
+          <h2>v0.0.1-r1 → v0.0.1-r2 → v0.0.1-r3 三代架构演进对照矩阵</h2>
         </div>
         <div style="overflow-x:auto">
           <table>
             <thead>
               <tr>
-                <th style="width:16%">演进维度</th>
-                <th style="width:36%">v0.0.1-r1（历史基线 · 8375b23）</th>
-                <th style="width:48%">v0.0.1-r2（当前 · 审查重构升级版）</th>
+                <th style="width:14%">演进维度</th>
+                <th style="width:24%">v0.0.1-r1（原始基线 · 8375b23）</th>
+                <th style="width:28%">v0.0.1-r2（初轮审查 · 06cb8c1）</th>
+                <th style="width:34%">v0.0.1-r3（当前定稿 · 逻辑清零版）</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>配对与凭据体验</strong></td>
-                <td>8769 设备激活 + 8766 备份配对两次独立手工操作；同步仅支持本机回环 8766</td>
-                <td><strong>一次激活签发双 Scope 凭据</strong>（7 天网关 Key + 独立可吊销 Sync 令牌），统一收敛至 <code>8769 HTTPS</code>（支持异机多设备），并支持 30 天会话平滑续期</td>
+                <td><strong>端口与管理安全</strong></td>
+                <td>8766(管理+同步) + 8768(本机代理) + 8769(设备)，零密码回环管理</td>
+                <td>仍保留 8766 + 8768 + 8769 三端口；仅把 /sync 迁到 8769</td>
+                <td><strong>单一端口 8769（生产反代 443）</strong>，彻底废除 8766/8768；首次启动强制 Passkey/密码登录 + 可选 CIDR 白名单</td>
               </tr>
               <tr>
-                <td><strong>CLI 接管与协议转换</strong></td>
-                <td>需逐一手动配置/切换各 CLI 托管线路</td>
-                <td>激活后<strong>自动拉取授权账号并生成托管线路</strong>，提供「⚡ 一键接管已安装 CLI」；网关接收临时 Key 后自动替换为加密库上游真实 Key 并按 OpenAI/Anthropic/Gemini 协议转换</td>
+                <td><strong>CLI 托管与证书体验</strong></td>
+                <td>直连 Server 端口，无自签证书处理，7 天轮换需手工步进重写 CLI 文件</td>
+                <td>新增一键接管，但仍默认 CLI 直连自签 8769 且保留 5 步人工考卷轮换</td>
+                <td><strong>主推 Mini 本机回环桥接（127.0.0.1:18769）</strong>，外部 CLI 零自签证书坑、内存静默热切 7 天凭据（0 次改文件）；同时保留可选正规 TLS 直连</td>
               </tr>
               <tr>
-                <td><strong>本地会话与技能自动备份</strong></td>
-                <td>纯手工逐条点击备份与同步，易遗漏</td>
-                <td>新增可配置<strong>自动备份策略</strong>（总开关、会话/技能分项、空闲 15s 防抖/保存即传/定时触发、工作区排除名单、HTTP 409 冲突自动保留本地分支）</td>
+                <td><strong>C/S 全局配对标识</strong></td>
+                <td>Mini 侧栏写死本机名，必须点进二级设置页才知道是否配对</td>
+                <td>仅设置页展示双 Scope，全局侧栏/顶栏仍未呈现实时配对态</td>
+                <td><strong>双端全局常驻状态胶囊</strong>（已配对/未配对/离线/已撤销/过期）+ Server 全局配对计数与最近心跳时间</td>
               </tr>
               <tr>
-                <td><strong>工作区识别与检索</strong></td>
-                <td>按目录末段名粗分项目，同名目录易混用，客户端全量线性扫描</td>
-                <td>按 <strong>Git Remote + 子路径规范化工作区 ID</strong> 归类并维护本机路径映射，配套客户端 <strong>SQLite FTS5 秒级全文索引</strong>（&lt;15ms）</td>
+                <td><strong>配对与凭据一致性</strong></td>
+                <td>设备激活 + 静态全局备份码两套独立配对</td>
+                <td>统一激活双 Scope，但界面仍残留旧静态共享码且 Sync 无过期轮换</td>
+                <td><strong>彻底废除旧静态全局配对码</strong>；<code>tmk_</code> 与 <code>tmsync_</code> 同享 7 天静默自动轮换，消除安全等级倒挂</td>
               </tr>
               <tr>
-                <td><strong>数据安全与端口边界</strong></td>
-                <td>Mini 隐私探针直连 8766 管理口；服务端备份对象明文落盘无 GC；同步设备无法列表查看与吊销</td>
-                <td>探针严格收口 <code>8769 /device/verifications</code>；明确 <strong>SQLite WAL + CAS 内容寻址 + 引用计数 GC + 可选 E2EE 扩展位</strong>；Server 设置页提供已配对同步设备清单与单设备吊销</td>
+                <td><strong>自动备份与隐私闭环</strong></td>
+                <td>纯手工逐条点备份，无加密</td>
+                <td>支持自动备份，但原始会话直传服务端存在“前门拦密、后门泄密”风险</td>
+                <td><strong>默认客户端 E2EE（XChaCha20-Poly1305）盲存</strong>（Server 管理员不可解密原文）+ <strong>出机前本地隐私扫描拦停提醒</strong></td>
               </tr>
               <tr>
-                <td><strong>服务端运维体验修复</strong></td>
-                <td>Provider 引用计数包含已撤销设备；客户端列表无状态筛选；网关 KPI 混计测试调用</td>
-                <td><code>引用设备</code> 排除已撤销设备；客户端管理支持状态筛选与活跃优先排序；模型网关 KPI 明确拆分「代理转发」与「Provider 账号测试」口径</td>
+                <td><strong>认证 vs 协议边界</strong></td>
+                <td>同协议直通</td>
+                <td>笼统表述“自动转换协议”，未区隔跨协议语义损耗</td>
+                <td>明确分层：<strong>100% 自动无损认证转换</strong> + <strong>同协议原生透传 / 显式标注的跨协议兼容适配器</strong></td>
               </tr>
               <tr>
-                <td><strong>技术栈与工程化演进</strong></td>
-                <td>零依赖原型级底座（stdlib HTTP + JSONL + 内联 HTML/JS + 裸 swiftc）</td>
-                <td>架构文档如实诊断当前原型级短板并固化生产级演进蓝图（FastAPI/ASGI + Pydantic、统一 DB + CAS、TypeScript SPA、SwiftPM + XCUITest + 正式签名公证）</td>
+                <td><strong>Skill 基线 &amp; Monorepo</strong></td>
+                <td>按裸目录名分组，Skill 仅靠“同名内容不同”判冲突</td>
+                <td>按 Git Remote 哈希分组（Monorepo 子目录混在一起），Skill 缺版本基线</td>
+                <td><strong>Monorepo 粒度 <code>(gitRemote, subpath)</code></strong> 隔离 + FTS5 索引；<strong>Skill/Session 统一 <code>baseRev + sha256</code> 乐观锁</strong>区分快进与 409 分叉</td>
               </tr>
               <tr>
-                <td><strong>文档治理与回归</strong></td>
-                <td>原型与架构分散在不同路径，无版本快照机制，14 项原型回归</td>
-                <td><strong>单一门户入口</strong>整合原型+架构+规范+版本切换，<code>versions/v0.0.1-r1</code> 不可变留档，原型自动化回归扩展至 20 项全绿</td>
+                <td><strong>回归锁定与门户</strong></td>
+                <td>14 项契约回归，文档分散</td>
+                <td>20 项契约回归，双版本门户</td>
+                <td><strong>26 项契约回归全绿</strong> + 三代快照对照门户 + 全视口真机复验</td>
               </tr>
             </tbody>
           </table>
@@ -475,38 +484,52 @@
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
         release: 'v0.0.1',
-        current: 'v0.0.1-r2',
+        current: 'v0.0.1-r3',
         updatedAt: '2026-11-29',
         versions: [
           {
-            id: 'v0.0.1-r2',
-            label: 'v0.0.1-r2（当前 · 审查重构升级版）',
+            id: 'v0.0.1-r3',
+            label: 'v0.0.1-r3（当前 · 单端口/桥接/E2EE 架构定稿）',
             status: 'current',
             date: '2026-11-29',
             gitBase: 'HEAD',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
-            summary: '融入 2026-11-29 全面技术审查发现与产品便捷性反馈：统一一次激活双 Scope 凭据、自动下发受管 CLI 路由与一键接管、可配置本地会话/技能自动备份、规范 Git 工作区与 FTS5 索引、8769 统一设备通道与工程化生产级演进架构。',
+            summary: '清零 v0.0.1-r2 残余 8 处逻辑硬伤：单一端口 8769 + 强制管理登录/CIDR、Mini 本机回环桥接（零自签证书坑 + 内存静默热切）+ 可选正规 TLS 直连、默认 E2EE 盲存 + 出机前本地隐私扫描、双端全局已配对标识、废除旧静态共享码、Skill baseRev 乐观锁与 Monorepo 工作区粒度。',
             highlights: [
-              '一次设备激活自动签发 7 天网关 Key + 独立同步凭据，并自动下发授权托管线路',
-              '可配置自动备份策略（会话/技能开关、触发模式、工作区排除与 409 冲突保留）',
-              '规范 Git 工作区 ID + 本机路径映射 + 本地 FTS5 索引',
-              '修复已撤销设备污染引用计数、网关 KPI 口径分离、同步设备单机吊销与 8769 探针收口'
+              '单端口 8769 + 强制管理员 Passkey/密码 + 可选 CIDR 白名单（废除 8766/8768）',
+              'Mini 本机回环桥接为主（零证书坑 + 静默热切 7 天凭据）+ 可选正规 TLS 直连',
+              '客户端 E2EE 盲存 + 出机前本地隐私预检，堵死“前门拦密、后门泄密”',
+              'C/S 双端全局已配对与心跳标识 + 统一 tmk_/tmsync_ 7 天轮换 + Monorepo 工作区'
+            ]
+          },
+          {
+            id: 'v0.0.1-r2',
+            label: 'v0.0.1-r2（历史快照 · 06cb8c1 审查初版）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: '06cb8c1',
+            prototypeUrl: 'versions/v0.0.1-r2/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r2/architecture.html',
+            summary: '初轮审查升级快照：引入一次激活双 Scope、自动下发路由、可配置自动备份与 FTS5；保留作三代演进对照。',
+            highlights: [
+              '一次设备激活双 Scope（旧静态备份码仍并存）',
+              '/sync/* 迁入 8769（仍保留 8766/8768 三端口）',
+              '可配置自动备份与 FTS5 索引（尚未开启 E2EE 盲存）'
             ]
           },
           {
             id: 'v0.0.1-r1',
-            label: 'v0.0.1-r1（历史基线快照 · 8375b23）',
+            label: 'v0.0.1-r1（原始基线快照 · 8375b23）',
             status: 'archived',
             date: '2026-11-28',
             gitBase: '8375b23',
             prototypeUrl: 'versions/v0.0.1-r1/design/gemini-vision/index.html',
             architectureUrl: 'versions/v0.0.1-r1/architecture.html',
-            summary: '原始 v0.0.1 交付基线：完成 8 页日常 UI 原型与 6 份专题规格，采用双独立配对流程（8769 设备激活 + 8766 备份手工配对）、手工逐条备份与零依赖原型架构。',
+            summary: '原始 v0.0.1 交付基线：8 页日常 UI 原型、独立双配对流程、手工逐条备份与零依赖原型架构。',
             highlights: [
-              '8 页日常 UI 原型基线（Client Mini 4 页 + Server 4 页）与 14 项核心契约回归',
-              '独立双配对模型（8769 设备入口与 8766 回环备份域分离）',
-              '三款 CLI 接管、7 天轮换窗口（86401s/86400s）、隐私三路径与手工分块同步契约'
+              '8 页日常 UI 原型基线与 14 项核心契约回归',
+              '独立双配对模型（8769 设备入口与 8766 回环备份域分离）'
             ]
           }
         ],
@@ -555,7 +578,7 @@
       function renderVersionSelect() {
         const sel = document.getElementById('ver-select');
         sel.innerHTML = manifest.versions.map((v) => {
-          const shortLabel = `${v.id} · ${v.status === 'current' ? '当前升级版' : '历史快照'}`;
+          const shortLabel = `${v.id} · ${v.status === 'current' ? '当前定稿' : '历史快照'}`;
           return `<option value="${esc(v.id)}" title="${esc(v.label)}" ${v.id === currentVerId ? 'selected' : ''}>${esc(shortLabel)}</option>`;
         }).join('');
       }
@@ -622,7 +645,7 @@
         const ver = getActiveVersion();
         const isCurrent = ver.status === 'current';
         const badge = document.getElementById('active-ver-badge');
-        badge.textContent = isCurrent ? `${ver.id} 当前版` : `${ver.id} 历史快照`;
+        badge.textContent = isCurrent ? `${ver.id} 当前定稿` : `${ver.id} 历史快照`;
         badge.className = `pill ${isCurrent ? 'current' : 'archived'}`;
 
         const banner = document.getElementById('archive-banner');

@@ -84,15 +84,22 @@
   }
 
   const WORKSPACE_META = {
-    'pay-core': { id: 'ws-pay-core', name: 'pay-core', gitRemote: 'github.com/acme/pay-core', branch: 'main', localPath: '~/Projects/pay-core', mapped: true },
-    'atlas-api': { id: 'ws-atlas-api', name: 'atlas-api', gitRemote: 'github.com/acme/atlas-api', branch: 'release/2.4', localPath: '~/Projects/atlas-api', mapped: true },
-    'TraceMason-App': { id: 'ws-tm-app', name: 'TraceMason-App', gitRemote: 'github.com/tracemason/TraceMason-App', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-App', mapped: true },
-    'TraceMason-Service': { id: 'ws-tm-service', name: 'TraceMason-Service', gitRemote: 'github.com/tracemason/TraceMason-Service', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-Service', mapped: true },
+    'pay-core': { id: 'ws-pay-core', name: 'pay-core', gitRemote: 'github.com/acme/commerce-mono', subpath: 'packages/pay-core', repoKind: 'monorepo', branch: 'main', localPath: '~/Projects/commerce-mono/packages/pay-core', mapped: true },
+    'atlas-api': { id: 'ws-atlas-api', name: 'atlas-api', gitRemote: 'github.com/acme/commerce-mono', subpath: 'packages/atlas-api', repoKind: 'monorepo', branch: 'release/2.4', localPath: '~/Projects/commerce-mono/packages/atlas-api', mapped: true },
+    'TraceMason-App': { id: 'ws-tm-app', name: 'TraceMason-App', gitRemote: 'github.com/tracemason/TraceMason-App', subpath: '.', repoKind: 'git', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-App', mapped: true },
+    'TraceMason-Service': { id: 'ws-tm-service', name: 'TraceMason-Service', gitRemote: 'github.com/tracemason/TraceMason-Service', subpath: '.', repoKind: 'git', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-Service', mapped: true },
   };
 
   function wsFields(project) {
-    const ws = WORKSPACE_META[project] || { id: 'ws-' + project, name: project, gitRemote: `local/${project}`, branch: 'main', localPath: `~/Projects/${project}`, mapped: true };
-    return { workspaceId: ws.id, workspaceName: ws.name, gitRemote: ws.gitRemote, gitBranch: ws.branch };
+    const ws = WORKSPACE_META[project] || { id: 'ws-' + project, name: project, gitRemote: `local/${project}`, subpath: '.', repoKind: 'local', branch: 'main', localPath: `~/Projects/${project}`, mapped: true };
+    return {
+      workspaceId: ws.id,
+      workspaceName: ws.name,
+      gitRemote: ws.gitRemote,
+      workspaceSubpath: ws.subpath || '.',
+      workspaceRepoKind: ws.repoKind || 'git',
+      gitBranch: ws.branch,
+    };
   }
 
   function generateSessions() {
@@ -279,7 +286,7 @@
 
     return {
       appVersion: '0.0.1',
-      docRevision: 'v0.0.1-r2',
+      docRevision: 'v0.0.1-r3',
       surface: 'client',
       reviewBarOpen: false,
       dark: false,
@@ -339,10 +346,39 @@
       returnTargetAfterBackupPair: null,
       returnServerNavAfterSettings: null,
 
-      // Canonical Git Workspaces & Local Path Mapping (v0.0.1-r2)
+      // Canonical Git/Monorepo Workspaces & Local Path Mapping (v0.0.1-r3)
       workspaces: Object.values(WORKSPACE_META).map((w) => ({ ...w })),
 
-      // Configurable Auto-Backup Policy for Local Sessions & Skills (v0.0.1-r2)
+      // v0.0.1-r3 CLI Transport Mode: Local Loopback Bridge (Primary) + Direct Trusted-TLS (Optional)
+      bridgeConfig: {
+        mode: 'local_bridge', // 'local_bridge' | 'direct_tls'
+        localListen: 'http://127.0.0.1:18769',
+        serverCertFingerprint: 'sha256:9f84:b210:44a1:c31e',
+        certPinned: true,
+        autoSilentRotate: true,
+      },
+
+      // v0.0.1-r3 Client-Side E2EE + Pre-Upload Local Privacy Pre-Scan (Zero-Knowledge Sync)
+      e2ee: {
+        enabled: true,
+        cipherSuite: 'XChaCha20-Poly1305',
+        keyFingerprint: 'e2ee-7a4c-91e2',
+        recoveryKitBackedUp: true,
+        preUploadPrivacyScan: true,
+        lastBlockedSecrets: 0,
+      },
+
+      // v0.0.1-r3 Single-Port Mandatory Admin Auth & CIDR Allowlist
+      serverAuth: {
+        initialized: true,
+        adminUser: 'admin',
+        authMethod: 'Passkey + Password',
+        adminCidrMode: 'loopback_only', // 'loopback_only' | 'lan_vpn'
+        allowedCidrs: ['127.0.0.1/32', '::1/128'],
+        sessionLocked: false,
+      },
+
+      // Configurable Auto-Backup Policy for Local Sessions & Skills (v0.0.1-r3)
       autoBackup: {
         enabled: true,
         includeSessions: true,
@@ -555,8 +591,12 @@
           codeUsed: true,
           codeInvalidated: false,
           status: 'active',
+          pairedAtMs: simBaseMs - 6 * DAY - 2 * HOUR,
+          lastHeartbeatAtMs: simBaseMs - 30 * 1000,
           syncEnabled: true,
-          syncStatus: 'pending_pair', // Seeded pre-pair so Test 4 & legacy backup pairing redirect work; unified activation grants 'active' immediately!
+          syncStatus: 'pending_pair', // Seeded pre-pair so Test 4 & legacy flow work; unified activation/grant sets active + 7d syncExpiresAtMs!
+          syncGen: 0,
+          syncExpiresAtMs: null,
           syncTokenHash: null,
           syncTokenMasked: '',
           syncIssuedAtMs: null,
@@ -722,6 +762,9 @@
           localVer: 'v1.0',
           remoteVer: 'v1.1',
           localRev: 1,
+          baseRev: 1,
+          remoteRev: 1,
+          lastSyncConflict: null,
           localContent: vGateLocal,
           remoteContent: vGateRemote,
           localHash: shortHash(vGateLocal),
@@ -743,7 +786,10 @@
           source: 'both',
           localVer: 'v1.0-local',
           remoteVer: 'v1.0-remote',
-          localRev: 1,
+          localRev: 2,
+          baseRev: 1,
+          remoteRev: 2,
+          lastSyncConflict: { status: 409, baseRev: 1, remoteRev: 2 },
           localContent: cfgLocal,
           remoteContent: cfgRemote,
           localHash: shortHash(cfgLocal),
@@ -765,10 +811,11 @@
         '18:52:14 [AUDIT] req_id=REQ-1041 rule=secret.api_key disposition=blocked upstream_calls=0',
       ],
       serverInfo: {
-        version: '0.0.1 (r2)',
-        adminListen: 'http://127.0.0.1:8766 (仅管理员本机回环 /admin/*)',
-        gatewayListen: 'http://127.0.0.1:8768 (本机兼容转发口)',
-        deviceListen: 'https://0.0.0.0:8769 (HTTPS TLS 1.3 · 统一承载 /device/* + /proxy/* + /sync/*)',
+        version: '0.0.1 (r3)',
+        serverName: 'TraceMason Home-Server',
+        singleListen: 'https://0.0.0.0:8769 (唯一监听端口 · TLS 1.3 · 生产可反代 443)',
+        retiredPorts: '已废除旧 8766 / 8768 冗余端口，所有控制面与设备面收敛至单一端口',
+        certFingerprint: 'sha256:9f84:b210:44a1:c31e',
       },
     };
   };

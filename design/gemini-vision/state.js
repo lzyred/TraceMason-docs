@@ -8,7 +8,7 @@
   const PERSIST_KEYS = [
     'surface', 'dark', 'lang', 'serverOffline', 'simBaseMs', 'simOffsetMs',
     'clientNav', 'clientSettingsSub', 'selectedTool', 'serverNav', 'serverSettingsSub',
-    'clientFilterStatus', 'workspaces', 'autoBackup',
+    'clientFilterStatus', 'workspaces', 'bridgeConfig', 'e2ee', 'serverAuth', 'autoBackup',
     'scenarios', 'selectedSessionId', 'selectedSkillId', 'skillScanState',
     'metrics', 'reqSeq', 'deviceSeq', 'serverAccounts', 'tools', 'importCandidates',
     'miniClientId', 'miniServerUrl',
@@ -84,8 +84,12 @@
             codeUsed: !!cm.codeUsed,
             codeInvalidated: !!cm.codeInvalidated,
             status: cm.status || 'pending',
+            pairedAtMs: cm.pairedAtMs ?? null,
+            lastHeartbeatAtMs: cm.lastHeartbeatAtMs ?? null,
             syncEnabled: cm.syncEnabled !== false,
             syncStatus: cm.syncStatus || 'none',
+            syncGen: cm.syncGen || 0,
+            syncExpiresAtMs: cm.syncExpiresAtMs ?? null,
             syncTokenHash: cm.syncTokenHash || null,
             syncTokenMasked: cm.syncTokenMasked || '',
             syncIssuedAtMs: cm.syncIssuedAtMs ?? null,
@@ -249,8 +253,12 @@
         codeUsed: !!c.codeUsed,
         codeInvalidated: !!c.codeInvalidated,
         status: c.status,
+        pairedAtMs: c.pairedAtMs ?? null,
+        lastHeartbeatAtMs: c.lastHeartbeatAtMs ?? null,
         syncEnabled: c.syncEnabled !== false,
         syncStatus: c.syncStatus || 'none',
+        syncGen: c.syncGen || 0,
+        syncExpiresAtMs: c.syncExpiresAtMs ?? null,
         syncTokenHash: c.syncTokenHash || null,
         syncTokenMasked: c.syncTokenMasked || '',
         syncIssuedAtMs: c.syncIssuedAtMs ?? null,
@@ -545,21 +553,61 @@
     return provisionedCount;
   }
 
-  // v0.0.1-r2: Issue device-scoped sync credential (ONLY hash & masked value stored; NEVER raw secret in localStorage!)
+  // v0.0.1-r3: Issue device-scoped sync credential with 7-day expiry matching tmk_ (ONLY hash & masked value stored!)
   function issueSyncCredentialForDevice(dev) {
     if (!dev || dev.status !== 'active') return null;
     const now = getSimNowMs();
-    const rawSync = global.TMRandomToken('tmsync_', 24);
+    const nextSyncGen = (dev.syncGen || 0) + 1;
+    const rawSync = global.TMRandomToken(`tmsync_g${nextSyncGen}_`, 24);
     dev.syncEnabled = true;
     dev.syncStatus = 'active';
+    dev.syncGen = nextSyncGen;
+    dev.syncExpiresAtMs = now + 7 * DAY_MS;
     dev.syncTokenHash = global.TMSha256(rawSync);
-    dev.syncTokenMasked = `tmsync_****${rawSync.slice(-4)}`;
+    dev.syncTokenMasked = `tmsync_g${nextSyncGen}_****${rawSync.slice(-4)}`;
     dev.syncIssuedAtMs = now;
     if (dev.id === state.miniClientId) {
       state.backupPairing.miniPaired = true;
       state.backupPairing.lastSync = simHMS();
     }
-    return { masked: dev.syncTokenMasked, issuedAtMs: now };
+    return { masked: dev.syncTokenMasked, gen: nextSyncGen, issuedAtMs: now, expiresAtMs: dev.syncExpiresAtMs };
+  }
+
+  // v0.0.1-r3: Authoritative global C/S pairing status for persistent Client Mini chrome
+  function getClientPairingStatus() {
+    const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) || null : null;
+    const now = getSimNowMs();
+    const serverName = (state.serverInfo && state.serverInfo.serverName) || 'TraceMason Server';
+    if (!dev) {
+      return { state: 'unpaired', tone: 'warn', dot: 'off', label: tr('', '未配对 · 点击连接 Server', 'Unpaired · Connect Server'), shortLabel: tr('', '未配对', 'Unpaired'), dev: null, serverName };
+    }
+    if (dev.status === 'revoked') {
+      return { state: 'revoked', tone: 'danger', dot: 'off', label: tr('', `已撤销 · ${dev.id}`, `Revoked · ${dev.id}`), shortLabel: tr('', '凭据已撤销', 'Revoked'), dev, serverName };
+    }
+    if (dev.status !== 'active') {
+      return { state: 'pending', tone: 'warn', dot: 'off', label: tr('', `待激活 · ${dev.id}`, `Pending · ${dev.id}`), shortLabel: tr('', '待激活', 'Pending'), dev, serverName };
+    }
+    const sessionExpired = !dev.sessionExpiresAtMs || now >= dev.sessionExpiresAtMs;
+    if (sessionExpired) {
+      return { state: 'expired', tone: 'danger', dot: 'off', label: tr('', `会话已到期 · ${dev.id}`, `Session Expired · ${dev.id}`), shortLabel: tr('', '会话到期', 'Expired'), dev, serverName };
+    }
+    if (state.serverOffline) {
+      return { state: 'offline', tone: 'warn', dot: 'off', label: tr('', `已配对（离线）· ${dev.id}`, `Paired (Offline) · ${dev.id}`), shortLabel: tr('', '已配对 · 离线', 'Paired · Offline'), dev, serverName };
+    }
+    return {
+      state: 'paired',
+      tone: 'ok',
+      dot: 'on',
+      label: tr('', `已配对 · ${dev.name} (${dev.id})`, `Paired · ${dev.name} (${dev.id})`),
+      shortLabel: tr('', `已配对 · ${dev.id}`, `Paired · ${dev.id}`),
+      dev,
+      serverName,
+    };
+  }
+
+  function hasHighRiskSecretInSession(sess) {
+    const pat = /(sk-(?:live|proj|ant)-[A-Za-z0-9]{6,}|AKIA[0-9A-Z]{8,}|BEGIN [A-Z ]*PRIVATE KEY)/i;
+    return (sess.messages || []).some((m) => pat.test(m.text || ''));
   }
 
   function getAutoBackupPendingSummary() {
@@ -1624,6 +1672,133 @@
       return applied;
     },
 
+    // --- 4B. v0.0.1-r3 Bridge Mode, Silent Dual-Scope Rotation, Heartbeat, E2EE & Single-Port Admin Auth ---
+    setCliBridgeMode(mode) {
+      const next = mode === 'direct_tls' ? 'direct_tls' : 'local_bridge';
+      state.bridgeConfig = { ...(state.bridgeConfig || {}), mode: next };
+      const bridgeBase = (state.bridgeConfig.localListen || 'http://127.0.0.1:18769').replace(/\/+$/, '');
+      const srvBase = (state.miniServerUrl || 'https://127.0.0.1:8769').replace(/\/+$/, '');
+      Object.values(state.tools).forEach((tool) => {
+        tool.routes.forEach((r) => {
+          if (r.mode === 'managed' && r.accountId) {
+            r.transportMode = next;
+            r.effectiveCliEndpoint = next === 'local_bridge' ? `${bridgeBase}/bridge/${tool.id}` : `${srvBase}/proxy/${r.accountId}`;
+          }
+        });
+      });
+      logDiag(`[BRIDGE] mode=${next}`);
+      toast(next === 'local_bridge'
+        ? tr('', '已切换为「Mini 本机回环桥接」（零自签证书坑，支持内存静默热切 7 天凭据）', 'Switched to Mini Local Loopback Bridge (zero self-signed cert issues, silent hot-swap)')
+        : tr('', '已切换为「正规 TLS 直连 Server」（退出 Mini 后 CLI 仍可用，需受信任 CA 证书）', 'Switched to Direct Trusted-TLS mode (requires trusted CA cert on Server)'));
+      emit();
+    },
+    runSilentBridgeRotation(devId) {
+      const targetId = devId || state.miniClientId;
+      const dev = state.clients.find((c) => c.id === targetId);
+      const check = validateDeviceSession(dev);
+      if (!check.ok) {
+        toast(`${check.code} · ${check.reason}`);
+        return { ok: false, code: check.code };
+      }
+      if ((state.bridgeConfig && state.bridgeConfig.mode) !== 'local_bridge') {
+        toast(tr('', '当前为直连模式，请使用下方 7 天文件轮换窗口流程或切回本机桥接模式', 'Direct mode active — use file rotation below or switch to Local Bridge mode'));
+        return { ok: false, code: 'direct_mode' };
+      }
+      const oldGen = dev.currentGen;
+      (dev.generations || []).forEach((g) => { if (g.status === 'active') g.status = 'retired'; });
+      const nextKey = issueGenerationOnServer(dev, false, null);
+      dev.currentGen = nextKey.gen;
+      dev.pendingGen = null;
+      dev.pendingOpId = null;
+      dev.toolRotations = {};
+      dev.lastHeartbeatAtMs = getSimNowMs();
+
+      // Update liveConfig memory binding WITHOUT incrementing CLI disk writes!
+      Object.values(state.tools).forEach((tool) => {
+        if (tool.liveConfig && tool.liveConfig.mode === 'managed' && (tool.liveConfig.deviceId || state.miniClientId) === dev.id) {
+          tool.liveConfig.gatewayKeyGen = nextKey.gen;
+          tool.liveConfig.gatewayKeyHash = nextKey.keyHash;
+          tool.liveConfig.token = nextKey.tokenMasked;
+        }
+        tool.routes.forEach((r) => {
+          if (r.mode === 'managed' && r.deviceId === dev.id) {
+            r.gatewayKeyGen = nextKey.gen;
+            r.gatewayKeyHash = nextKey.keyHash;
+            r.token = nextKey.tokenMasked;
+          }
+        });
+      });
+
+      let rotatedSyncGen = null;
+      if (dev.syncStatus === 'active') {
+        const sRes = issueSyncCredentialForDevice(dev);
+        rotatedSyncGen = sRes ? sRes.gen : null;
+      }
+      logDiag(`[SILENT_ROTATE] dev=${dev.id} tmk=${oldGen}->${nextKey.gen} sync_gen=${rotatedSyncGen ?? 'none'} disk_writes=0`);
+      toast(tr(
+        '',
+        `⚡ 桥接静默热切完成：tmk_ 已升至 Gen-${nextKey.gen}${rotatedSyncGen ? `，tmsync_ 同步升至 Sync-Gen-${rotatedSyncGen}` : ''}（0 次改写 CLI 磁盘文件，零中断）`,
+        `Silent bridge hot-swap: tmk_ Gen-${nextKey.gen}${rotatedSyncGen ? ` + tmsync_ Gen-${rotatedSyncGen}` : ''} (0 CLI disk writes)`
+      ));
+      emit();
+      return { ok: true, gatewayGen: nextKey.gen, syncGen: rotatedSyncGen, diskWrites: 0 };
+    },
+    sendDeviceHeartbeat(devId) {
+      const targetId = devId || state.miniClientId;
+      const dev = state.clients.find((c) => c.id === targetId);
+      const check = validateDeviceSession(dev);
+      if (!check.ok) {
+        toast(`${check.code} · ${check.reason}`);
+        return { ok: false, code: check.code };
+      }
+      dev.lastHeartbeatAtMs = getSimNowMs();
+      toast(tr('', `已同步双向心跳（${dev.id} · ${global.TMFormatTime(dev.lastHeartbeatAtMs)}）`, `Heartbeat synced (${dev.id})`));
+      emit();
+      return { ok: true, lastHeartbeatAtMs: dev.lastHeartbeatAtMs };
+    },
+    toggleE2eeEnabled() {
+      state.e2ee = { ...(state.e2ee || {}), enabled: !(state.e2ee && state.e2ee.enabled) };
+      toast(state.e2ee.enabled
+        ? tr('', '已开启客户端端到端加密（E2EE · Server 仅盲存密文）', 'Client-side E2EE enabled (Server stores blind ciphertext only)')
+        : tr('', '已关闭端到端加密（警告：建议使用默认 E2EE 防止服务端接触会话原文）', 'E2EE disabled (warning: keeping E2EE enabled is strongly recommended)'));
+      emit();
+    },
+    togglePreUploadPrivacyScan() {
+      state.e2ee = { ...(state.e2ee || {}), preUploadPrivacyScan: !(state.e2ee && state.e2ee.preUploadPrivacyScan) };
+      toast(state.e2ee.preUploadPrivacyScan
+        ? tr('', '已开启出机前本地隐私扫描提醒', 'Pre-upload local privacy scan enabled')
+        : tr('', '已暂停出机前本地隐私扫描提醒', 'Pre-upload local privacy scan paused'));
+      emit();
+    },
+    simulateSecretInSelectedSession() {
+      const s = state.sessions.find((x) => x.id === state.selectedSessionId);
+      if (!s || !s.local) return;
+      s.messages.push({ id: `m-sec-${Date.now().toString().slice(-4)}`, role: 'user', time: simHMS().slice(0, 5), text: '本地报错贴了测试密钥 sk-live-99887766aabbccdd（用于验证出机前隐私预检拦截）' });
+      s.hasUnsavedLocalChanges = true;
+      s.privacyScanBlocked = false;
+      toast(tr('', `已在会话 ${s.id} 注入疑似密钥样本，触发自动备份将演示本地隐私预检拦截`, `Injected test secret into ${s.id} to verify pre-upload privacy scan`));
+      emit();
+    },
+    setAdminCidrMode(mode) {
+      const next = mode === 'lan_vpn' ? 'lan_vpn' : 'loopback_only';
+      state.serverAuth = {
+        ...(state.serverAuth || {}),
+        adminCidrMode: next,
+        allowedCidrs: next === 'lan_vpn' ? ['127.0.0.1/32', '::1/128', '192.168.0.0/16', '100.64.0.0/10 (Tailscale)'] : ['127.0.0.1/32', '::1/128'],
+      };
+      toast(next === 'lan_vpn'
+        ? tr('', '单端口 /admin/* 已放行内网与 Tailscale CIDR（仍强制管理员登录）', '/admin/* CIDR expanded to LAN & Tailscale (admin login still mandatory)')
+        : tr('', '单端口 /admin/* 已收紧为仅本机回环 CIDR', '/admin/* CIDR restricted to loopback only'));
+      emit();
+    },
+    toggleAdminSessionLock() {
+      state.serverAuth = { ...(state.serverAuth || {}), sessionLocked: !(state.serverAuth && state.serverAuth.sessionLocked) };
+      toast(state.serverAuth.sessionLocked
+        ? tr('', '已锁定管理员会话（演示单端口 /admin/* 强制鉴权门禁）', 'Admin session locked (demonstrating mandatory /admin/* auth gate)')
+        : tr('', '管理员 Passkey / 密码鉴权通过，已解锁控制台', 'Admin authenticated via Passkey / password'));
+      emit();
+    },
+
     // Repair #2: Atomic Activation Verified Strictly By SHA-256 Digest + Unified Clock (now >= expires => rejected!)
     activateMiniDevice(codeInput) {
       if (state.serverOffline) { toast(tr('', '当前离线，无法连接 Server 激活', 'Offline — cannot activate')); return; }
@@ -1655,7 +1830,10 @@
         activeMatch.activationCode = '';
         activeMatch.codeUsed = true;
         activeMatch.status = 'active';
+        activeMatch.pairedAtMs = now;
+        activeMatch.lastHeartbeatAtMs = now;
         activeMatch.revision = (activeMatch.revision || 1) + 1;
+        state.serverNoticeDot = true;
         activeMatch.sessionExpiresAtMs = now + 30 * DAY_MS;
         (activeMatch.generations || []).forEach((g) => { if (g.status !== 'retired') g.status = 'retired'; });
         const firstKey = issueGenerationOnServer(activeMatch, false);
@@ -2063,13 +2241,22 @@
       const devName = state.clients.find((c) => c.id === state.miniClientId)?.name || 'MacBook Pro';
       let syncedSessions = 0;
       let conflicts = 0;
+      let privacyBlocked = 0;
       let syncedSkills = 0;
       let skippedConflictedSkills = 0;
+      const e2eeOn = !!(state.e2ee && state.e2ee.enabled);
+      const scanOn = !!(state.e2ee && state.e2ee.preUploadPrivacyScan);
 
       if (ab.includeSessions) {
         for (const s of state.sessions) {
           const wsId = s.workspaceId || `ws-${s.project}`;
           if (!s.local || !s.hasUnsavedLocalChanges || excluded.has(wsId)) continue;
+          if (scanOn && hasHighRiskSecretInSession(s)) {
+            s.privacyScanBlocked = true;
+            privacyBlocked += 1;
+            continue;
+          }
+          s.privacyScanBlocked = false;
           const payloadHash = global.TMMessageHash(s.messages);
           const expectedBase = s.lastSeenRemoteVersion || 0;
           const latest = s.backupVersions.length ? s.backupVersions[s.backupVersions.length - 1] : null;
@@ -2081,7 +2268,8 @@
             s.lastSeenRemoteVersion = serverVersion;
             s.hasUnsavedLocalChanges = false;
             s.lastBackupConflict = null;
-            s.lastBackupReceipt = { rev: serverVersion, idempotent: true, base: expectedBase, time: simHMS() };
+            s.e2eeEncrypted = e2eeOn;
+            s.lastBackupReceipt = { rev: serverVersion, idempotent: true, base: expectedBase, e2ee: e2eeOn, time: simHMS() };
             syncedSessions += 1;
           } else if (expectedBase !== serverVersion) {
             s.lastBackupConflict = {
@@ -2096,7 +2284,7 @@
             const nextRev = serverVersion + 1;
             s.backupVersions.push({
               rev: nextRev, time: simYMDHM(), device: devName,
-              msgCount: s.messages.length, contentHash: payloadHash,
+              msgCount: s.messages.length, contentHash: payloadHash, e2ee: e2eeOn,
               messages: JSON.parse(JSON.stringify(s.messages)),
             });
             s.cloud = true;
@@ -2104,7 +2292,8 @@
             s.lastSeenRemoteVersion = nextRev;
             s.hasUnsavedLocalChanges = false;
             s.lastBackupConflict = null;
-            s.lastBackupReceipt = { rev: nextRev, idempotent: false, base: expectedBase, time: simHMS() };
+            s.e2eeEncrypted = e2eeOn;
+            s.lastBackupReceipt = { rev: nextRev, idempotent: false, base: expectedBase, e2ee: e2eeOn, time: simHMS() };
             syncedSessions += 1;
           }
         }
@@ -2112,14 +2301,22 @@
 
       if (ab.includeSkills) {
         for (const sk of state.skills) {
-          if (sk.nameConflict) {
+          const baseRev = sk.baseRev ?? sk.localRev ?? 1;
+          const remoteRev = sk.remoteRev ?? 1;
+          if (sk.nameConflict || baseRev !== remoteRev) {
+            sk.lastSyncConflict = { status: 409, baseRev, remoteRev };
             skippedConflictedSkills += 1;
             continue;
           }
           if (sk.localHash !== sk.remoteHash) {
+            const nextRemoteRev = remoteRev + 1;
             sk.remoteVer = sk.localVer;
             sk.remoteContent = sk.localContent;
             sk.remoteHash = global.TMHash(sk.remoteContent);
+            sk.remoteRev = nextRemoteRev;
+            sk.baseRev = nextRemoteRev;
+            sk.lastSyncConflict = null;
+            sk.e2eeEncrypted = e2eeOn;
             sk.source = 'both';
             sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
             syncedSkills += 1;
@@ -2127,18 +2324,19 @@
         }
       }
 
+      if (state.e2ee) state.e2ee.lastBlockedSecrets = privacyBlocked;
       const summary = tr(
         '',
-        `本次增量同步：会话 +${syncedSessions}${conflicts ? `（409 冲突保留 ${conflicts} 条）` : ''}，技能 +${syncedSkills}${skippedConflictedSkills ? `（同名冲突跳过 ${skippedConflictedSkills} 条）` : ''}`,
-        `Auto-backup: +${syncedSessions} sessions${conflicts ? ` (${conflicts} 409 conflicts preserved)` : ''}, +${syncedSkills} skills${skippedConflictedSkills ? ` (${skippedConflictedSkills} conflicts skipped)` : ''}`
+        `本次${e2eeOn ? ' E2EE 盲密文' : ''}增量同步：会话 +${syncedSessions}${conflicts ? `（409 冲突保留 ${conflicts}）` : ''}${privacyBlocked ? `（隐私预检拦停 ${privacyBlocked}）` : ''}，技能 +${syncedSkills}${skippedConflictedSkills ? `（409/同名冲突跳过 ${skippedConflictedSkills}）` : ''}`,
+        `Auto-backup (${e2eeOn ? 'E2EE' : 'plain'}): +${syncedSessions} sessions${conflicts ? ` (${conflicts} 409)` : ''}${privacyBlocked ? ` (${privacyBlocked} privacy-held)` : ''}, +${syncedSkills} skills${skippedConflictedSkills ? ` (${skippedConflictedSkills} conflicts skipped)` : ''}`
       );
       state.autoBackup.lastAutoRunAt = simHMS();
       state.autoBackup.lastAutoSummary = summary;
       state.backupPairing.lastSync = simHMS();
-      logDiag(`[AUTOBACKUP] sessions=${syncedSessions} conflicts=${conflicts} skills=${syncedSkills} skipped=${skippedConflictedSkills}`);
+      logDiag(`[AUTOBACKUP] e2ee=${e2eeOn} sessions=${syncedSessions} conflicts=${conflicts} privacy_blocked=${privacyBlocked} skills=${syncedSkills} skipped=${skippedConflictedSkills}`);
       toast(summary);
       emit();
-      return { ok: true, syncedSessions, conflicts, syncedSkills, skippedConflictedSkills };
+      return { ok: true, e2ee: e2eeOn, syncedSessions, conflicts, privacyBlocked, syncedSkills, skippedConflictedSkills };
     },
 
     // --- 6. Sessions (Repair #4: Monotonic Server Version, Idempotency & HTTP 409 Optimistic Concurrency) ---
@@ -2572,6 +2770,7 @@
     getManagedToolIds,
     getRotationEligibility,
     getAutoBackupPendingSummary,
+    getClientPairingStatus,
     syncAutoProvisionedRoutesForDevice,
     findActiveGeneration,
     findPendingGeneration,
