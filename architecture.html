@@ -462,7 +462,7 @@
     <section id="sec-session-arch" class="card">
       <h2>6. Session 全生命周期架构：懒加载、多级缓存、倒序排列与三模式删除 <small>v0.0.1-r4 新增核心章</small></h2>
       <p class="lead">
-        覆盖两大 Session 域：<strong>AI 编码会话（Codex / Claude Code / Gemini CLI 本地与云端 E2EE 会话）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。
+        覆盖两大 Session 域：<strong>AI 编码会话（Codex / Claude Code / Gemini CLI / Antigravity 四工具统一扫描分类的本地与云端 E2EE 会话）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。技能与命令中心同步接入统一库（<code>~/.tracemason/skills</code>）、四工具原生技能/命令/扩展目录（含 Codex <code>.system</code>、Claude <code>commands/*.md</code>、Gemini <code>commands/*.toml</code> 与 <code>extensions/*/skills</code>、Antigravity <code>builtin/skills</code>）及通用 <code>~/.agents/skills</code>，按来源自动分类与去重展示。
       </p>
 
       <h3>6.1 AI 会话三级缓存与懒加载流水线（Lazy Loading + Multi-Tier Cache）</h3>
