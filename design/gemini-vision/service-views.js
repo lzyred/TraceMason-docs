@@ -67,7 +67,8 @@
       <div class="panel">
         ${state.serverAccounts.map((a) => {
           const st = getAccountStatus(tr, a);
-          const refCount = state.clients.filter((c) => c.authorizedAccounts.includes(a.id)).length;
+          // v0.0.1-r2 Fix: Exclude revoked devices from active reference count!
+          const refCount = state.clients.filter((c) => c.status !== 'revoked' && c.authorizedAccounts.includes(a.id)).length;
           return `<div class="list-row ${st.failed ? 'failed-row' : ''}">
             <div class="row-body">
               <div class="row-title">
@@ -127,11 +128,16 @@
         ${state.returnToolAfterAudit ? `<button type="button" class="btn btn-sm btn-primary" data-act="return-to-tool">← ${tr('backToTool')}</button>` : ''}
       </div>
 
-      <div class="grid grid-4" style="margin-bottom:12px">
-        <div class="kpi"><div class="kpi-label">${tr('', '网关受理', 'Attempts')}</div><div class="kpi-val">${m.gatewayAttempts}</div></div>
-        <div class="kpi"><div class="kpi-label">${tr('', '已转发上游', 'Forwarded')}</div><div class="kpi-val">${m.gatewayForwarded}</div></div>
-        <div class="kpi"><div class="kpi-label">${tr('', '上游响应（含测试）', 'Upstream Responses')}</div><div class="kpi-val">${m.gatewayUpstreamResponses}</div></div>
+      <div class="grid grid-4" style="margin-bottom:10px">
+        <div class="kpi"><div class="kpi-label">${tr('', '网关代理受理', 'Proxy Attempts')}</div><div class="kpi-val">${m.gatewayAttempts}</div><div class="kpi-sub">${tr('', '不含客户端直连', 'Excludes direct calls')}</div></div>
+        <div class="kpi"><div class="kpi-label">${tr('', '代理转发上游', 'Proxy Forwarded')}</div><div class="kpi-val">${m.gatewayForwarded}</div><div class="kpi-sub">${tr('', '自动转上游鉴权与协议', 'Auto auth & protocol')}</div></div>
         <div class="kpi"><div class="kpi-label">${tr('', '策略阻断', 'Blocked')}</div><div class="kpi-val">${m.gatewayLocalBlocked}</div><div class="kpi-sub">${esc(blockVerifyLabel)}</div></div>
+        <div class="kpi"><div class="kpi-label">${tr('', 'Provider 账号测试（独立口径）', 'Provider Tests (Separate)')}</div><div class="kpi-val">${m.providerTestCalls ?? 0}</div><div class="kpi-sub">${tr('', `总上游响应含测试：${m.gatewayUpstreamResponses}`, `Total upstream incl. tests: ${m.gatewayUpstreamResponses}`)}</div></div>
+      </div>
+
+      <div class="callout" style="padding:8px 12px;font-size:12px">
+        <strong>${tr('', '服务端自动鉴权与协议转换', 'Auto Auth & Protocol Conversion')}${sep}</strong>
+        ${tr('', '客户端 CLI 携带 7 天临时网关 Key（tmk_）请求 8769 /proxy/{accountId} → Server 校验设备与授权后自动替换为加密库上游真实 Key，并按 OpenAI Responses / Anthropic Messages / Gemini 协议转换外发。', 'CLIs send 7-day device keys (tmk_) to 8769 /proxy/{accountId} → Server verifies grant, injects real upstream secret, and converts protocol automatically.')}
       </div>
 
       <div class="sec-title">
@@ -188,24 +194,43 @@
     `;
   }
 
-  // --- 7. Client Devices (Scan Order: Name -> Status -> Authorization Scope; Per-Device Management & Revoke Confirm) ---
+  // --- 7. Client Devices (Scan Order: Name -> Status -> Authorization Scope; Filterable + Active-First + Dual Scope Gateway/Sync) ---
   function renderClients(state) {
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
     const now = global.TM.getSimNowMs();
     const acctNameById = new Map(state.serverAccounts.map((a) => [a.id, a.name]));
+    const filter = state.clientFilterStatus || 'all';
+    const orderRank = { active: 0, pending: 1, revoked: 2 };
+    const counts = {
+      all: state.clients.length,
+      active: state.clients.filter((c) => c.status === 'active').length,
+      pending: state.clients.filter((c) => c.status === 'pending').length,
+      revoked: state.clients.filter((c) => c.status === 'revoked').length,
+    };
+    const visibleClients = state.clients
+      .filter((c) => filter === 'all' || c.status === filter)
+      .slice()
+      .sort((a, b) => (orderRank[a.status] ?? 9) - (orderRank[b.status] ?? 9));
 
     return `
       <div class="heading">
         <div>
-          <h1>${tr('navClients')} <span class="pill num">${state.clients.length}</span></h1>
-          <p>${tr('', '按设备名称、状态与授权范围浏览；同名设备以唯一 ID 严格隔离，撤销前确认影响范围', 'Scan by name, status & authorized scope; same-named devices isolated by unique ID')}</p>
+          <h1>${tr('navClients')} <span class="pill num">${visibleClients.length} / ${state.clients.length}</span></h1>
+          <p>${tr('', '按设备名称、状态与双作用域（Gateway + Sync）浏览；活跃设备优先置顶，已撤销设备可按筛选归档且不计入账号引用', 'Active devices first; dual Gateway + Sync scopes; revoked devices archived and excluded from provider ref counts')}</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-act="open-create-client">＋ ${tr('', '创建设备并签发激活码', 'Create Device')}</button>
       </div>
 
+      <div class="seg" role="tablist" aria-label="${tr('', '按设备状态筛选', 'Filter devices by status')}">
+        <button type="button" role="tab" aria-selected="${filter === 'all'}" class="${filter === 'all' ? 'active' : ''}" data-act="client-filter" data-status="all">${tr('', '全部', 'All')} (${counts.all})</button>
+        <button type="button" role="tab" aria-selected="${filter === 'active'}" class="${filter === 'active' ? 'active' : ''}" data-act="client-filter" data-status="active">${tr('active')} (${counts.active})</button>
+        <button type="button" role="tab" aria-selected="${filter === 'pending'}" class="${filter === 'pending' ? 'active' : ''}" data-act="client-filter" data-status="pending">${tr('pending')} (${counts.pending})</button>
+        <button type="button" role="tab" aria-selected="${filter === 'revoked'}" class="${filter === 'revoked' ? 'active' : ''}" data-act="client-filter" data-status="revoked">${tr('revoked')} (${counts.revoked})</button>
+      </div>
+
       <div class="panel">
-        ${state.clients.map((c) => {
+        ${visibleClients.length ? visibleClients.map((c) => {
           const pendingToolList = Object.entries(c.toolRotations || {}).filter(([, v]) => !(v.cliVerified && v.auditConfirmed)).map(([k, v]) => `${k}(${v.stage})`);
           const codeExpired = c.codeExpiresAtMs && now >= c.codeExpiresAtMs;
           const activeKey = global.TM.findActiveGeneration(c);
@@ -215,6 +240,11 @@
           const scopeLabel = c.authorizedAccounts.length
             ? c.authorizedAccounts.map((id) => acctNameById.get(id) || id).join('、')
             : tr('', '无授权（0 个账号）', 'None (0 accounts)');
+          const syncBadge = c.syncStatus === 'active'
+            ? `<span class="pill ok">Sync · ${tr('', '已开通', 'Active')}</span>`
+            : c.syncStatus === 'revoked'
+              ? `<span class="pill danger">Sync · ${tr('', '已吊销', 'Revoked')}</span>`
+              : (c.syncEnabled ? `<span class="pill blue">Sync · ${tr('', '激活即开通', 'Auto on Activate')}</span>` : `<span class="pill muted">Sync · ${tr('', '未授权', 'Off')}</span>`);
 
           let codeNote = '';
           if (c.status === 'revoked' || c.codeInvalidated) codeNote = tr('', '激活码已作废', 'Code invalidated');
@@ -222,7 +252,7 @@
           else if (c.activationCode) codeNote = `${tr('', '一次性激活码（仅当次显示）', 'One-time code')}${sep}<code>${esc(c.activationCode)}</code>${codeExpired ? ` (${tr('', '已到期', 'Expired')})` : ''}`;
           else if (c.activationCodeHash) codeNote = `${tr('', '激活码摘要已保存', 'Digest saved')} (<code>${esc(c.activationCodeHash.slice(0, 10))}…</code> · ${codeExpired ? tr('', '已到期', 'Expired') : tr('', '待核销', 'Pending')})`;
 
-          return `<div class="list-row">
+          return `<div class="list-row" style="${c.status === 'revoked' ? 'opacity:0.72' : ''}">
             <div class="row-body">
               <div class="row-title">
                 <strong>${esc(c.name)}</strong>
@@ -230,6 +260,7 @@
                 <span class="pill ${c.status === 'active' ? 'ok' : c.status === 'revoked' ? 'danger' : 'warn'}">${statusIcon}${tr(c.status, c.status, c.status)}</span>
                 <span class="pill ${c.authorizedAccounts.length ? 'blue' : 'muted'}">${tr('', '授权', 'Scope')}${sep}${c.authorizedAccounts.length} ${tr('', '个账号', 'accts')}</span>
                 ${c.status === 'active' ? `<span class="pill muted">Gen-${c.currentGen}${c.pendingGen ? ` → Gen-${c.pendingGen}` : ''}</span>` : ''}
+                ${syncBadge}
               </div>
               <div class="row-sub">
                 ${tr('', '授权范围', 'Accounts')}${sep}<strong>${esc(scopeLabel)}</strong> · ${codeNote}
@@ -242,7 +273,7 @@
               <button type="button" class="btn btn-sm btn-primary" data-act="open-client-detail" data-id="${c.id}">${tr('', '管理', 'Manage')}</button>
             </div>
           </div>`;
-        }).join('')}
+        }).join('') : `<div class="panel-pad" style="color:var(--text-3)">${tr('', '当前筛选状态下无设备。', 'No devices match this filter.')}</div>`}
       </div>
     `;
   }
@@ -274,22 +305,49 @@
           <div><strong>${tr('', '设备接入入口（供 Client Mini 与 CLI 连接）', 'Device Endpoint')}${sep}</strong><code>${esc(state.serverInfo.deviceListen)}</code></div>
         </div>
 
-        <div class="sec-title"><span>${tr('', '入口与凭据边界速查（严格隔离，客户端仅持有自身凭据）', 'Endpoint & Credential Boundaries')}</span></div>
+        <div class="sec-title"><span>${tr('', '入口与凭据边界速查（v0.0.1-r2：一次激活双 Scope 隔离，8769 统一承载异机设备通道）', 'Endpoint & Credential Boundaries (v0.0.1-r2)')}</span></div>
         <div class="panel">
           <table class="kv-table">
-            <tr><th>${tr('', '上游账号 API Key', 'Upstream Account Key')}</th><td>${tr('', '仅存于 Server 加密库；用于 Provider 单账号测试与代转发上游，永不下发给客户端。', 'Stored only on Server for provider testing & forwarding; never sent to Client Mini.')}</td></tr>
-            <tr><th>${tr('', '设备 7 天临时网关 Key', '7-Day Device Gateway Key')}</th><td>${tr('', '由管理员通过一次性激活码绑定后签发给 Client Mini，并写入所选 CLI；按到期前 24 小时窗口轮换。', 'Issued to bound Client Mini for CLI managed routes; rotated within 24h window.')}</td></tr>
-            <tr><th>${tr('', '备份服务配对凭据', 'Backup Pairing Token')}</th><td>${tr('', '独立于设备激活与模型网关，仅用于加密同步会话与技能；由管理员在「备份服务配对」页复制交付。', 'Separate from gateway auth; solely for session & skill sync.')}</td></tr>
+            <tr><th>${tr('', '上游账号 API Key', 'Upstream Account Key')}</th><td>${tr('', '仅存于 Server 加密库（AES-GCM）；用于 Provider 测试与服务端自动转换代转发，永不下发给客户端。', 'Stored only on Server vault; injected transparently during proxy forwarding, never sent to Client Mini.')}</td></tr>
+            <tr><th>${tr('', '设备 7 天临时网关 Key (gateway)', '7-Day Device Gateway Key')}</th><td>${tr('', '一次性激活码核销后自动下发，自动装配到授权 CLI 托管线路；调用 8769 /proxy/{accountId} 时由 Server 自动转换认证与协议，到期前 24 小时平滑轮换。', 'Issued on activation & auto-provisioned to authorized CLIs; Server converts auth/protocol at 8769 /proxy/{accountId}.')}</td></tr>
+            <tr><th>${tr('', '设备同步凭据 (sync)', 'Device Sync Credential')}</th><td>${tr('', '与网关 Key 独立作用域、可独立吊销；统一走 8769 HTTPS /sync/* 支持异机多设备自动增量备份会话与技能，绝不可调用 /proxy/*。', 'Scoped exclusively to 8769 HTTPS /sync/* for multi-device session & skill auto-backup; independently revocable.')}</td></tr>
+            <tr><th>${tr('', '管理控制台 (8766 回环)', 'Admin Console (8766 Loopback)')}</th><td>${tr('', '仅限本机管理员运维（/admin/*）；Client Mini 隐私探针与设备诊断统一走 8769 /device/verifications，绝不越界访问 8766。', 'Strictly loopback admin-only; Client Mini privacy probes route through 8769 /device/verifications.')}</td></tr>
           </table>
         </div>` : `
-        <div class="panel panel-pad">
-          <div class="row-between" style="margin-bottom:8px">
-            <strong>${tr('', '会话与技能共用备份配对凭据', 'Shared Session & Skill Backup Pairing Token')}</strong>
-            <button type="button" class="btn btn-sm btn-primary" data-act="copy-text" data-copy="${esc(state.backupPairing.serverToken)}">${tr('copy')}</button>
-          </div>
-          <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">${tr('', '请由管理员复制后手工录入客户端「设置 → 设备与服务器 → 备份服务配对」。此凭据不用于模型转发鉴权。', 'Copy and enter manually on Client Mini under Settings → Devices & Server → Backup Pairing.')}</div>
-          <div class="code-box">${esc(state.backupPairing.serverToken)}</div>
-        </div>`}
+        ${(() => {
+          const syncDevices = state.clients.filter((c) => c.syncStatus === 'active' || c.syncStatus === 'revoked');
+          return `
+            <div class="sec-title" style="margin-top:0"><span>${tr('', '已签发同步凭据的客户端设备（支持逐设备独立吊销）', 'Paired Sync Devices (Independent Revocation)')} (${syncDevices.length})</span></div>
+            <div class="panel" style="margin-bottom:12px">
+              ${syncDevices.length ? syncDevices.map((c) => `
+                <div class="list-row">
+                  <div class="row-body">
+                    <div class="row-title">
+                      <strong>${esc(c.name)}</strong>
+                      <code>${esc(c.id)}</code>
+                      <span class="pill ${c.syncStatus === 'active' ? 'ok' : 'danger'}">${c.syncStatus === 'active' ? tr('', '✓ 同步有效', '✓ Sync Active') : tr('', '✕ 同步已吊销', '✕ Sync Revoked')}</span>
+                      ${c.syncTokenMasked ? `<code>${esc(c.syncTokenMasked)}</code>` : ''}
+                    </div>
+                    <div class="row-sub">
+                      ${tr('', '通道', 'Channel')}${sep}<code>8769 /sync/*</code> ·
+                      ${tr('', '签发时间', 'Issued')}${sep}${esc(c.syncIssuedAtMs ? global.TMFormatTime(c.syncIssuedAtMs) : '—')} ·
+                      ${tr('', '网关转发状态', 'Gateway Status')}${sep}${tr(c.status, c.status, c.status)}
+                    </div>
+                  </div>
+                  <div class="row">
+                    ${c.syncStatus === 'active' && c.status !== 'revoked' ? `<button type="button" class="btn btn-sm btn-danger" data-act="revoke-client-sync" data-id="${c.id}">${tr('', '吊销同步凭据', 'Revoke Sync')}</button>` : ''}
+                  </div>
+                </div>`).join('') : `<div class="panel-pad" style="color:var(--text-3)">${tr('', '暂无已开通同步凭据的设备；在「客户端管理」激活新设备即可自动签发。', 'No active sync devices yet; activating a device in Clients auto-issues its sync credential.')}</div>`}
+            </div>
+            <div class="panel panel-pad">
+              <div class="row-between" style="margin-bottom:8px">
+                <strong>${tr('', '兼容模式：手工备份配对凭据', 'Compatibility: Manual Backup Pairing Token')}</strong>
+                <button type="button" class="btn btn-sm btn-primary" data-act="copy-text" data-copy="${esc(state.backupPairing.serverToken)}">${tr('copy')}</button>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">${tr('', 'v0.0.1-r2 新设备激活已自动开通同步作用域；如需手工补配旧版客户端，可复制下方凭据录入 Client Mini「设置 → 设备与服务器 → 备份服务配对」。此凭据不用于模型转发鉴权。', 'New v0.0.1-r2 activations auto-grant sync scope; copy below only for legacy manual pairing.')}</div>
+              <div class="code-box">${esc(state.backupPairing.serverToken)}</div>
+            </div>`;
+        })()}`}
     `;
   }
 

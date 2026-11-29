@@ -8,6 +8,7 @@
   const PERSIST_KEYS = [
     'surface', 'dark', 'lang', 'serverOffline', 'simBaseMs', 'simOffsetMs',
     'clientNav', 'clientSettingsSub', 'selectedTool', 'serverNav', 'serverSettingsSub',
+    'clientFilterStatus', 'workspaces', 'autoBackup',
     'scenarios', 'selectedSessionId', 'selectedSkillId', 'skillScanState',
     'metrics', 'reqSeq', 'deviceSeq', 'serverAccounts', 'tools', 'importCandidates',
     'miniClientId', 'miniServerUrl',
@@ -83,6 +84,11 @@
             codeUsed: !!cm.codeUsed,
             codeInvalidated: !!cm.codeInvalidated,
             status: cm.status || 'pending',
+            syncEnabled: cm.syncEnabled !== false,
+            syncStatus: cm.syncStatus || 'none',
+            syncTokenHash: cm.syncTokenHash || null,
+            syncTokenMasked: cm.syncTokenMasked || '',
+            syncIssuedAtMs: cm.syncIssuedAtMs ?? null,
             sessionExpiresAtMs: cm.sessionExpiresAtMs ?? null,
             currentGen: cm.currentGen || 0,
             pendingGen: cm.pendingGen ?? null,
@@ -243,6 +249,11 @@
         codeUsed: !!c.codeUsed,
         codeInvalidated: !!c.codeInvalidated,
         status: c.status,
+        syncEnabled: c.syncEnabled !== false,
+        syncStatus: c.syncStatus || 'none',
+        syncTokenHash: c.syncTokenHash || null,
+        syncTokenMasked: c.syncTokenMasked || '',
+        syncIssuedAtMs: c.syncIssuedAtMs ?? null,
         sessionExpiresAtMs: c.sessionExpiresAtMs ?? null,
         currentGen: c.currentGen || 0,
         pendingGen: c.pendingGen ?? null,
@@ -454,6 +465,117 @@
     if (!Array.isArray(dev.generations)) dev.generations = [];
     dev.generations.push(rec);
     return rec;
+  }
+
+  function protocolToToolId(protocol) {
+    if (protocol === 'messages') return 'claude';
+    if (protocol === 'gemini') return 'gemini';
+    return 'codex';
+  }
+
+  // v0.0.1-r2: Automatically materialize assigned Server Provider accounts as ready managed CLI routes
+  // (Uses device 7-day temporary gateway key; Server transparently replaces with upstream secret & converts protocol)
+  function syncAutoProvisionedRoutesForDevice(dev) {
+    if (!dev || dev.status !== 'active') return 0;
+    const activeKey = findActiveGeneration(dev);
+    const baseEndpoint = (state.miniServerUrl || 'https://127.0.0.1:8769').replace(/\/+$/, '');
+    const authSet = new Set(dev.authorizedAccounts || []);
+    let provisionedCount = 0;
+
+    // 1. Flag previously auto-provisioned managed routes whose grant was removed
+    Object.values(state.tools).forEach((tool) => {
+      tool.routes.forEach((r) => {
+        if (r.mode === 'managed' && r.accountId) {
+          if (authSet.has(r.accountId)) {
+            r.revokedGrant = false;
+            if (activeKey) {
+              r.deviceId = dev.id;
+              r.gatewayKeyGen = activeKey.gen;
+              r.gatewayKeyHash = activeKey.keyHash;
+              r.token = activeKey.tokenMasked;
+              r.hasCredential = true;
+            }
+          } else if (r.autoProvisioned || r.deviceId === dev.id) {
+            r.revokedGrant = true;
+          }
+        }
+      });
+    });
+
+    // 2. Ensure every authorized account has a ready managed route in its corresponding CLI tool
+    for (const acctId of dev.authorizedAccounts || []) {
+      const acct = state.serverAccounts.find((a) => a.id === acctId);
+      if (!acct) continue;
+      const toolId = protocolToToolId(acct.protocol);
+      const tool = state.tools[toolId];
+      if (!tool) continue;
+
+      let route = tool.routes.find((r) => r.mode === 'managed' && r.accountId === acct.id);
+      if (!route) {
+        route = {
+          id: `rt-auto-${acct.id}`,
+          name: `TraceMason 托管 · ${acct.name}`,
+          mode: 'managed',
+          authMode: toolId === 'codex' ? 'auth_json_key' : 'api_key',
+          accountId: acct.id,
+          baseUrl: `${baseEndpoint}/proxy/${acct.id}`,
+          model: acct.defaultModel,
+          token: activeKey ? activeKey.tokenMasked : '(unbound)',
+          hasCredential: !!activeKey,
+          deviceId: dev.id,
+          gatewayKeyGen: activeKey ? activeKey.gen : 0,
+          gatewayKeyHash: activeKey ? activeKey.keyHash : null,
+          autoProvisioned: true,
+          revokedGrant: false,
+        };
+        tool.routes.push(route);
+      } else {
+        route.baseUrl = `${baseEndpoint}/proxy/${acct.id}`;
+        route.model = route.model || acct.defaultModel;
+        route.deviceId = dev.id;
+        route.gatewayKeyGen = activeKey ? activeKey.gen : 0;
+        route.gatewayKeyHash = activeKey ? activeKey.keyHash : null;
+        route.token = activeKey ? activeKey.tokenMasked : route.token;
+        route.hasCredential = !!activeKey;
+        route.autoProvisioned = true;
+        route.revokedGrant = false;
+      }
+      provisionedCount += 1;
+    }
+    return provisionedCount;
+  }
+
+  // v0.0.1-r2: Issue device-scoped sync credential (ONLY hash & masked value stored; NEVER raw secret in localStorage!)
+  function issueSyncCredentialForDevice(dev) {
+    if (!dev || dev.status !== 'active') return null;
+    const now = getSimNowMs();
+    const rawSync = global.TMRandomToken('tmsync_', 24);
+    dev.syncEnabled = true;
+    dev.syncStatus = 'active';
+    dev.syncTokenHash = global.TMSha256(rawSync);
+    dev.syncTokenMasked = `tmsync_****${rawSync.slice(-4)}`;
+    dev.syncIssuedAtMs = now;
+    if (dev.id === state.miniClientId) {
+      state.backupPairing.miniPaired = true;
+      state.backupPairing.lastSync = simHMS();
+    }
+    return { masked: dev.syncTokenMasked, issuedAtMs: now };
+  }
+
+  function getAutoBackupPendingSummary() {
+    const ab = state.autoBackup || { enabled: false, includeSessions: true, includeSkills: true, excludedWorkspaces: [] };
+    const excluded = new Set(ab.excludedWorkspaces || []);
+    const pendingSessions = state.sessions.filter((s) => s.local && s.hasUnsavedLocalChanges && !excluded.has(s.workspaceId || `ws-${s.project}`));
+    const excludedSessions = state.sessions.filter((s) => s.local && s.hasUnsavedLocalChanges && excluded.has(s.workspaceId || `ws-${s.project}`));
+    const pendingSkills = state.skills.filter((sk) => sk.localHash !== sk.remoteHash && !sk.nameConflict);
+    const conflictedSkills = state.skills.filter((sk) => !!sk.nameConflict);
+    return {
+      pendingSessionsCount: pendingSessions.length,
+      excludedSessionsCount: excludedSessions.length,
+      pendingSkillsCount: pendingSkills.length,
+      conflictedSkillsCount: conflictedSkills.length,
+      totalEligible: (ab.includeSessions ? pendingSessions.length : 0) + (ab.includeSkills ? pendingSkills.length : 0),
+    };
   }
 
   function applyKeyToToolLiveConfig(tool, dev, keyRec) {
@@ -1234,6 +1356,7 @@
       // Credential exists => actually dispatch 1 request to upstream and record real HTTP status & latency!
       const reqId = nextReqId();
       state.metrics.gatewayUpstreamResponses += 1;
+      state.metrics.providerTestCalls = (state.metrics.providerTestCalls || 0) + 1;
       let result;
       if (mode === 'auth-401') {
         result = {
@@ -1268,11 +1391,12 @@
       emitDrawerPatch();
     },
 
-    // --- 4. Client Devices, One-Time Activation Digest & Per-Tool 7-Day Rotation (Repairs #1, #2, #3) ---
-    createClientDevice(name, accountIds) {
+    // --- 4. Client Devices, One-Time Activation Digest & Per-Tool 7-Day Rotation (Repairs #1, #2, #3 + v0.0.1-r2 Unified Dual-Scope) ---
+    createClientDevice(name, accountIds, opts) {
       const cleanName = (name || '').trim();
       if (!cleanName) { toast(tr('', '设备名称不能为空', 'Device name is required')); return; }
       const now = getSimNowMs();
+      const syncEnabled = !opts || opts.syncEnabled !== false;
       state.deviceSeq += 1;
       const devId = 'dev-' + String(state.deviceSeq).padStart(4, '0');
       const code = global.TMRandomToken('tma_', 24);
@@ -1289,6 +1413,11 @@
         codeUsed: false,
         codeInvalidated: false,
         status: 'pending',
+        syncEnabled,
+        syncStatus: 'none',
+        syncTokenHash: null,
+        syncTokenMasked: '',
+        syncIssuedAtMs: null,
         sessionExpiresAtMs: null,
         currentGen: 0,
         pendingGen: null,
@@ -1298,16 +1427,31 @@
         toolRotations: {},
       });
       state.drawer = null;
-      toast(tr('', `已创建设备 ${devId}，一次性激活码已生成（仅保存摘要，刷新后不再显示明文）`, `Created ${devId}; one-time code issued (digest persisted, plaintext shown once)`));
+      toast(tr('', `已创建设备 ${devId}，一次性激活码已生成（${syncEnabled ? '含 Gateway + Sync 双作用域' : '仅 Gateway 作用域'}，仅存摘要）`, `Created ${devId}; one-time code issued (${syncEnabled ? 'Gateway + Sync' : 'Gateway only'})`));
       emit();
     },
-    updateClientAccounts(devId, accountIds) {
+    updateClientAccounts(devId, accountIds, opts) {
       const dev = state.clients.find((c) => c.id === devId);
       if (!dev) return;
       dev.authorizedAccounts = [...accountIds];
+      if (opts && typeof opts.syncEnabled === 'boolean') {
+        dev.syncEnabled = opts.syncEnabled;
+        if (!dev.syncEnabled && dev.syncStatus === 'active') {
+          dev.syncStatus = 'revoked';
+          dev.syncTokenHash = null;
+          if (dev.id === state.miniClientId) state.backupPairing.miniPaired = false;
+        }
+      }
       dev.revision = (dev.revision || 1) + 1;
+      if (dev.id === state.miniClientId && dev.status === 'active') {
+        syncAutoProvisionedRoutesForDevice(dev);
+      }
       state.drawer = null;
       toast(tr('', `已更新设备「${dev.name}」授权账号（共 ${accountIds.length} 个，rev ${dev.revision}）`, `Updated authorized accounts for "${dev.name}" (rev ${dev.revision})`));
+      emit();
+    },
+    setClientFilterStatus(status) {
+      state.clientFilterStatus = status || 'all';
       emit();
     },
     reissueActivationCode(devId) {
@@ -1325,13 +1469,26 @@
       dev.codeUsed = false;
       dev.codeInvalidated = false;
       dev.status = 'pending';
+      dev.syncStatus = 'none';
+      dev.syncTokenHash = null;
       dev.sessionExpiresAtMs = null;
       dev.pendingGen = null;
       dev.pendingOpId = null;
       dev.toolRotations = {};
       (dev.generations || []).forEach((g) => { g.status = 'retired'; });
       dev.revision = (dev.revision || 1) + 1;
-      toast(tr('', `已重发一次性激活码（旧码、旧会话与旧代 Key 均已立即失效）`, `Reissued activation code (prior code, session & keys invalidated)`));
+      if (dev.id === state.miniClientId) state.backupPairing.miniPaired = false;
+      toast(tr('', `已重发一次性激活码（旧码、旧会话、旧代 Key 与旧同步令牌均已立即失效）`, `Reissued activation code (prior code, session, gateway & sync keys invalidated)`));
+      emit();
+    },
+    revokeClientSyncScope(devId) {
+      const dev = state.clients.find((c) => c.id === devId);
+      if (!dev || dev.status === 'revoked') return;
+      dev.syncStatus = 'revoked';
+      dev.syncTokenHash = null;
+      dev.revision = (dev.revision || 1) + 1;
+      if (dev.id === state.miniClientId) state.backupPairing.miniPaired = false;
+      toast(tr('', `已独立吊销设备「${dev.name}」的同步凭据（不影响当前 7 天网关 Key 转发）`, `Revoked sync token for "${dev.name}" (active CLI gateway key unaffected)`));
       emit();
     },
     revokeClientDevice(devId) {
@@ -1344,13 +1501,16 @@
       dev.activationCodeHash = null;
       dev.codeInvalidated = true;
       dev.status = 'revoked';
+      dev.syncStatus = 'revoked';
+      dev.syncTokenHash = null;
       dev.sessionExpiresAtMs = null;
       dev.pendingGen = null;
       dev.pendingOpId = null;
       dev.toolRotations = {};
       (dev.generations || []).forEach((g) => { g.status = 'retired'; });
       dev.revision = (dev.revision || 1) + 1;
-      toast(tr('', `已撤销设备「${dev.name}」，激活码、设备会话与全部网关 Key 立即失效`, `Revoked "${dev.name}" — code, session & all gateway keys invalidated`));
+      if (dev.id === state.miniClientId) state.backupPairing.miniPaired = false;
+      toast(tr('', `已撤销设备「${dev.name}」，激活码、设备会话、网关 Key 与同步凭据全部立即失效`, `Revoked "${dev.name}" — code, session, gateway & sync keys invalidated`));
       emit();
     },
     updateMiniServerUrl(url) {
@@ -1388,6 +1548,80 @@
       };
       toast(tr('', '设备会话有效，身份与授权列表已刷新', 'Device session valid; identity refreshed'));
       emit();
+    },
+
+    // v0.0.1-r2: 30-day sliding session renewal (keeps active 7-day gateway key intact!)
+    refreshDeviceSession(devId) {
+      const targetId = devId || state.miniClientId;
+      const dev = state.clients.find((c) => c.id === targetId);
+      const check = validateDeviceSession(dev);
+      if (!check.ok) {
+        state.lastDeviceIdentityCheck = { ok: false, code: check.code, time: simHMS(), message: check.reason };
+        toast(`${check.code} · ${check.reason}`);
+        emit();
+        return { ok: false, code: check.code };
+      }
+      const now = getSimNowMs();
+      dev.sessionExpiresAtMs = now + 30 * DAY_MS;
+      dev.revision = (dev.revision || 1) + 1;
+      state.lastDeviceIdentityCheck = {
+        ok: true,
+        code: '200',
+        time: simHMS(),
+        message: tr('', `设备会话已平滑续期 30 天至 ${global.TMFormatTime(dev.sessionExpiresAtMs)}（活动网关 Key Gen-${dev.currentGen} 零中断）`, `Device session sliding-renewed 30d to ${global.TMFormatTime(dev.sessionExpiresAtMs)} (Gen-${dev.currentGen} uninterrupted)`),
+      };
+      logDiag(`[SESSION_REFRESH] dev=${dev.id} new_exp=${global.TMFormatTime(dev.sessionExpiresAtMs)}`);
+      toast(tr('', '设备会话已平滑续期 30 天（不中断当前网关转发）', 'Device session extended by 30 days (zero downtime)'));
+      emit();
+      return { ok: true, sessionExpiresAtMs: dev.sessionExpiresAtMs };
+    },
+
+    // v0.0.1-r2: Grant device-scoped sync credential directly via active 8769 session (zero manual pairing copy!)
+    grantDeviceSyncScope(devId) {
+      const targetId = devId || state.miniClientId;
+      const dev = state.clients.find((c) => c.id === targetId);
+      const check = validateDeviceSession(dev);
+      if (!check.ok) {
+        toast(`${check.code} · ${check.reason}`);
+        return { ok: false, code: check.code };
+      }
+      issueSyncCredentialForDevice(dev);
+      if (state.returnTargetAfterBackupPair) {
+        const ret = state.returnTargetAfterBackupPair;
+        state.returnTargetAfterBackupPair = null;
+        state.clientNav = ret.nav;
+        if (ret.nav === 'sessions') state.selectedSessionId = ret.id;
+        if (ret.nav === 'skills') state.selectedSkillId = ret.id;
+      }
+      logDiag(`[SYNC_GRANT] dev=${dev.id} masked=${dev.syncTokenMasked}`);
+      toast(tr('', `已通过 8769 设备会话自动签发同步凭据 (${dev.syncTokenMasked})`, `Sync scope granted over 8769 device session (${dev.syncTokenMasked})`));
+      emit();
+      return { ok: true, masked: dev.syncTokenMasked };
+    },
+
+    // v0.0.1-r2: One-click apply all auto-provisioned managed routes across installed CLIs
+    applyAllManagedRoutes() {
+      const dev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) : null;
+      if (!dev || dev.status !== 'active') {
+        toast(tr('', '请先完成设备激活绑定后再一键接管托管线路', 'Activate & bind device before applying managed routes'));
+        return 0;
+      }
+      syncAutoProvisionedRoutesForDevice(dev);
+      const authSet = new Set(dev.authorizedAccounts || []);
+      let applied = 0;
+      for (const tool of Object.values(state.tools)) {
+        if (!tool.cliInstalled) continue;
+        const managed = tool.routes.find((r) => r.mode === 'managed' && r.accountId && authSet.has(r.accountId) && !r.revokedGrant);
+        if (!managed) continue;
+        actions.applyRouteSwitch(tool.id, managed.id);
+        applied += 1;
+      }
+      if (applied === 0) {
+        toast(tr('', '当前设备无已授权且已安装的可接管 CLI', 'No authorized & installed CLIs available to apply'));
+      } else {
+        toast(tr('', `已一键接管 ${applied} 款 CLI 至 Server 托管网关（临时 Key 已写入并完成回读）`, `Applied managed routes to ${applied} installed CLIs with verified readback`));
+      }
+      return applied;
     },
 
     // Repair #2: Atomic Activation Verified Strictly By SHA-256 Digest + Unified Clock (now >= expires => rejected!)
@@ -1434,7 +1668,23 @@
         state.lastDeviceIdentityCheck = null;
         state.lastRotationError = null;
         state.lastRotationReceipt = null;
-        toast(tr('', `设备「${activeMatch.name}」激活并核销成功，已签发 Gen-${firstKey.gen}（7 天有效）与 30 天设备会话`, `Device "${activeMatch.name}" activated atomically (Gen-${firstKey.gen} issued)`));
+
+        // v0.0.1-r2 Unified Single Pairing: atomically issue scoped sync credential (if enabled) & auto-provision assigned CLI routes!
+        let syncGranted = false;
+        if (activeMatch.syncEnabled !== false) {
+          issueSyncCredentialForDevice(activeMatch);
+          syncGranted = true;
+        } else {
+          activeMatch.syncStatus = 'none';
+          state.backupPairing.miniPaired = false;
+        }
+        const provisionedCount = syncAutoProvisionedRoutesForDevice(activeMatch);
+        logDiag(`[ENROLL] dev=${activeMatch.id} gen=${firstKey.gen} sync=${syncGranted} auto_routes=${provisionedCount}`);
+        toast(tr(
+          '',
+          `激活成功：已一次签发 Gen-${firstKey.gen} 网关 Key（7 天）、30 天设备会话${syncGranted ? '及 Sync 同步凭据' : ''}，并自动拉取 ${provisionedCount} 条授权托管线路`,
+          `Activated "${activeMatch.name}": issued Gen-${firstKey.gen} (7d), 30d session${syncGranted ? ' & sync token' : ''}; auto-provisioned ${provisionedCount} managed routes`
+        ));
         emit();
         return;
       }
@@ -1752,6 +2002,10 @@
       }
       state.backupPairing.miniPaired = true;
       state.backupPairing.lastSync = simHMS();
+      const boundDev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId) : null;
+      if (boundDev && boundDev.status === 'active') {
+        issueSyncCredentialForDevice(boundDev);
+      }
       if (state.returnTargetAfterBackupPair) {
         const ret = state.returnTargetAfterBackupPair;
         state.returnTargetAfterBackupPair = null;
@@ -1763,6 +2017,128 @@
         toast(tr('', '备份服务配对成功', 'Backup service paired'));
       }
       emit();
+    },
+
+    // --- 5B. v0.0.1-r2 Configurable Auto-Backup Policy & Canonical Workspace Mapping ---
+    updateAutoBackupConfig(patch) {
+      state.autoBackup = { ...(state.autoBackup || {}), ...(patch || {}) };
+      logDiag(`[AUTOBACKUP] cfg enabled=${state.autoBackup.enabled} sessions=${state.autoBackup.includeSessions} skills=${state.autoBackup.includeSkills} trigger=${state.autoBackup.triggerMode}`);
+      toast(tr('', '自动备份策略已更新', 'Auto-backup policy updated'));
+      emit();
+    },
+    toggleExcludedWorkspace(wsId) {
+      const ab = state.autoBackup || { excludedWorkspaces: [] };
+      const set = new Set(ab.excludedWorkspaces || []);
+      if (set.has(wsId)) set.delete(wsId);
+      else set.add(wsId);
+      ab.excludedWorkspaces = [...set];
+      state.autoBackup = ab;
+      toast(tr('', '工作区自动备份排除名单已更新', 'Workspace auto-backup exclusion updated'));
+      emit();
+    },
+    updateWorkspaceLocalPath(wsId, newPath) {
+      const clean = (newPath || '').trim();
+      if (!clean) { toast(tr('', '本机工作区路径不能为空', 'Local workspace path cannot be empty')); return; }
+      const ws = (state.workspaces || []).find((w) => w.id === wsId);
+      if (!ws) return;
+      ws.localPath = clean;
+      ws.mapped = true;
+      state.sessions.forEach((s) => {
+        if ((s.workspaceId || `ws-${s.project}`) === wsId) s.dir = clean;
+      });
+      toast(tr('', `工作区「${ws.name}」本机路径已映射至 ${clean}`, `Mapped workspace "${ws.name}" to ${clean}`));
+      emit();
+    },
+    runAutoBackupNow() {
+      if (state.serverOffline) {
+        toast(tr('', 'Server 当前离线，自动备份队列将在联网后重试', 'Server offline — auto-backup queue paused until online'));
+        return { ok: false, reason: 'offline', syncedSessions: 0, conflicts: 0, syncedSkills: 0, skippedConflictedSkills: 0 };
+      }
+      if (!state.backupPairing.miniPaired) {
+        toast(tr('', '尚未开通同步凭据，请先在「设置 → 设备与服务器」完成一键授权或配对', 'Sync credential not active — authorize in Settings → Devices & Server'));
+        return { ok: false, reason: 'unpaired', syncedSessions: 0, conflicts: 0, syncedSkills: 0, skippedConflictedSkills: 0 };
+      }
+      const ab = state.autoBackup || { enabled: true, includeSessions: true, includeSkills: true, excludedWorkspaces: [] };
+      const excluded = new Set(ab.excludedWorkspaces || []);
+      const devName = state.clients.find((c) => c.id === state.miniClientId)?.name || 'MacBook Pro';
+      let syncedSessions = 0;
+      let conflicts = 0;
+      let syncedSkills = 0;
+      let skippedConflictedSkills = 0;
+
+      if (ab.includeSessions) {
+        for (const s of state.sessions) {
+          const wsId = s.workspaceId || `ws-${s.project}`;
+          if (!s.local || !s.hasUnsavedLocalChanges || excluded.has(wsId)) continue;
+          const payloadHash = global.TMMessageHash(s.messages);
+          const expectedBase = s.lastSeenRemoteVersion || 0;
+          const latest = s.backupVersions.length ? s.backupVersions[s.backupVersions.length - 1] : null;
+          const serverVersion = latest ? latest.rev : 0;
+
+          if (latest && latest.contentHash === payloadHash) {
+            s.cloud = true;
+            s.remoteLatestVersion = serverVersion;
+            s.lastSeenRemoteVersion = serverVersion;
+            s.hasUnsavedLocalChanges = false;
+            s.lastBackupConflict = null;
+            s.lastBackupReceipt = { rev: serverVersion, idempotent: true, base: expectedBase, time: simHMS() };
+            syncedSessions += 1;
+          } else if (expectedBase !== serverVersion) {
+            s.lastBackupConflict = {
+              expectedBase,
+              actualRemoteLatest: serverVersion,
+              remoteDevice: latest ? latest.device : '另一台设备',
+              remoteTime: latest ? latest.time : '',
+              remoteMsgCount: latest ? latest.msgCount : 0,
+            };
+            conflicts += 1;
+          } else {
+            const nextRev = serverVersion + 1;
+            s.backupVersions.push({
+              rev: nextRev, time: simYMDHM(), device: devName,
+              msgCount: s.messages.length, contentHash: payloadHash,
+              messages: JSON.parse(JSON.stringify(s.messages)),
+            });
+            s.cloud = true;
+            s.remoteLatestVersion = nextRev;
+            s.lastSeenRemoteVersion = nextRev;
+            s.hasUnsavedLocalChanges = false;
+            s.lastBackupConflict = null;
+            s.lastBackupReceipt = { rev: nextRev, idempotent: false, base: expectedBase, time: simHMS() };
+            syncedSessions += 1;
+          }
+        }
+      }
+
+      if (ab.includeSkills) {
+        for (const sk of state.skills) {
+          if (sk.nameConflict) {
+            skippedConflictedSkills += 1;
+            continue;
+          }
+          if (sk.localHash !== sk.remoteHash) {
+            sk.remoteVer = sk.localVer;
+            sk.remoteContent = sk.localContent;
+            sk.remoteHash = global.TMHash(sk.remoteContent);
+            sk.source = 'both';
+            sk.comparedHashes = { localHash: sk.localHash, remoteHash: sk.remoteHash };
+            syncedSkills += 1;
+          }
+        }
+      }
+
+      const summary = tr(
+        '',
+        `本次增量同步：会话 +${syncedSessions}${conflicts ? `（409 冲突保留 ${conflicts} 条）` : ''}，技能 +${syncedSkills}${skippedConflictedSkills ? `（同名冲突跳过 ${skippedConflictedSkills} 条）` : ''}`,
+        `Auto-backup: +${syncedSessions} sessions${conflicts ? ` (${conflicts} 409 conflicts preserved)` : ''}, +${syncedSkills} skills${skippedConflictedSkills ? ` (${skippedConflictedSkills} conflicts skipped)` : ''}`
+      );
+      state.autoBackup.lastAutoRunAt = simHMS();
+      state.autoBackup.lastAutoSummary = summary;
+      state.backupPairing.lastSync = simHMS();
+      logDiag(`[AUTOBACKUP] sessions=${syncedSessions} conflicts=${conflicts} skills=${syncedSkills} skipped=${skippedConflictedSkills}`);
+      toast(summary);
+      emit();
+      return { ok: true, syncedSessions, conflicts, syncedSkills, skippedConflictedSkills };
     },
 
     // --- 6. Sessions (Repair #4: Monotonic Server Version, Idempotency & HTTP 409 Optimistic Concurrency) ---
@@ -2195,6 +2571,8 @@
     getManagedLiveTargets,
     getManagedToolIds,
     getRotationEligibility,
+    getAutoBackupPendingSummary,
+    syncAutoProvisionedRoutesForDevice,
     findActiveGeneration,
     findPendingGeneration,
     tr,

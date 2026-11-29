@@ -83,6 +83,18 @@
     return sha256Hex(JSON.stringify(messages || []));
   }
 
+  const WORKSPACE_META = {
+    'pay-core': { id: 'ws-pay-core', name: 'pay-core', gitRemote: 'github.com/acme/pay-core', branch: 'main', localPath: '~/Projects/pay-core', mapped: true },
+    'atlas-api': { id: 'ws-atlas-api', name: 'atlas-api', gitRemote: 'github.com/acme/atlas-api', branch: 'release/2.4', localPath: '~/Projects/atlas-api', mapped: true },
+    'TraceMason-App': { id: 'ws-tm-app', name: 'TraceMason-App', gitRemote: 'github.com/tracemason/TraceMason-App', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-App', mapped: true },
+    'TraceMason-Service': { id: 'ws-tm-service', name: 'TraceMason-Service', gitRemote: 'github.com/tracemason/TraceMason-Service', branch: 'v0.0.1', localPath: '~/Projects/TraceMason-Service', mapped: true },
+  };
+
+  function wsFields(project) {
+    const ws = WORKSPACE_META[project] || { id: 'ws-' + project, name: project, gitRemote: `local/${project}`, branch: 'main', localPath: `~/Projects/${project}`, mapped: true };
+    return { workspaceId: ws.id, workspaceName: ws.name, gitRemote: ws.gitRemote, gitBranch: ws.branch };
+  }
+
   function generateSessions() {
     const s1m1 = { id: 'm1', role: 'user', time: '19:06', text: '修复 auth.py 的时间戳重放漏洞，窗口收紧到 300 秒，并跑单测。' };
     const s1m2 = { id: 'm2', role: 'assistant', time: '19:09', text: '已修改 auth.py 的签名校验逻辑（核心关键字：HMAC-300s-window），任务已完成。' };
@@ -103,6 +115,7 @@
         title: '修复支付回调签名校验',
         tool: 'codex',
         project: 'pay-core',
+        ...wsFields('pay-core'),
         dir: '~/Projects/pay-core',
         device: 'MacBook Pro',
         time: '2026-11-26 19:15',
@@ -131,6 +144,7 @@
         title: '修复支付回调签名校验',
         tool: 'codex',
         project: 'atlas-api',
+        ...wsFields('atlas-api'),
         dir: '~/Projects/atlas-api',
         device: 'Mac mini',
         time: '2026-11-25 14:22',
@@ -155,6 +169,7 @@
         title: '重构路由配置原位写入',
         tool: 'claude',
         project: 'TraceMason-App',
+        ...wsFields('TraceMason-App'),
         dir: '~/Projects/TraceMason-App',
         device: 'MacBook Pro',
         time: '2026-11-26 16:40',
@@ -177,6 +192,7 @@
         title: '排查 Gemini 模型路径编码问题',
         tool: 'gemini',
         project: 'TraceMason-Service',
+        ...wsFields('TraceMason-Service'),
         dir: '~/Projects/TraceMason-Service',
         device: 'MacBook Pro',
         time: '2026-11-25 11:05',
@@ -213,6 +229,7 @@
         title: `${titles[i % titles.length]} #${i}`,
         tool: t,
         project: p,
+        ...wsFields(p),
         dir: `~/Projects/${p}`,
         device: i % 3 === 0 ? 'Mac mini' : 'MacBook Pro',
         time: `2026-11-${String(Math.max(1, 24 - Math.floor(i / 3))).padStart(2, '0')} 10:${String(i % 60).padStart(2, '0')}`,
@@ -262,6 +279,7 @@
 
     return {
       appVersion: '0.0.1',
+      docRevision: 'v0.0.1-r2',
       surface: 'client',
       reviewBarOpen: false,
       dark: false,
@@ -311,6 +329,7 @@
       skillFilterTool: 'all',
 
       // Server Audit Filters & Deep-link
+      clientFilterStatus: 'all',
       auditFilterAccount: 'all',
       auditFilterDevice: 'all',
       auditFilterDisposition: 'all',
@@ -320,6 +339,21 @@
       returnTargetAfterBackupPair: null,
       returnServerNavAfterSettings: null,
 
+      // Canonical Git Workspaces & Local Path Mapping (v0.0.1-r2)
+      workspaces: Object.values(WORKSPACE_META).map((w) => ({ ...w })),
+
+      // Configurable Auto-Backup Policy for Local Sessions & Skills (v0.0.1-r2)
+      autoBackup: {
+        enabled: true,
+        includeSessions: true,
+        includeSkills: true,
+        triggerMode: 'idle_15s', // 'idle_15s' | 'on_save' | 'interval_5m' | 'manual'
+        conflictPolicy: 'preserve_branch', // 'preserve_branch' | 'pause_notify'
+        excludedWorkspaces: [],
+        lastAutoRunAt: '',
+        lastAutoSummary: '',
+      },
+
       // Transient runtime-only fields (EXCLUDED from localStorage persistence!)
       drawer: null,
       clientNoticeDot: false,
@@ -328,16 +362,17 @@
       lastRotationError: null,
       lastRotationReceipt: null,
 
-      // Separated Metrics (Direct never mixed into Server Gateway!)
+      // Separated Metrics (Direct never mixed into Server Gateway; Proxy vs Provider Test cleanly split!)
       metrics: {
         clientDirectCalls: 4,
         gatewayAttempts: 6,
         gatewayForwarded: 5,
         gatewayUpstreamResponses: 5,
         gatewayLocalBlocked: 1,
+        providerTestCalls: 4,
       },
       reqSeq: 1043,
-      deviceSeq: 3,
+      deviceSeq: 4,
 
       // Server Upstream Accounts — Mixed healthy, failed, and untested default accounts (#daily-ui)
       serverAccounts: [
@@ -520,6 +555,11 @@
           codeUsed: true,
           codeInvalidated: false,
           status: 'active',
+          syncEnabled: true,
+          syncStatus: 'pending_pair', // Seeded pre-pair so Test 4 & legacy backup pairing redirect work; unified activation grants 'active' immediately!
+          syncTokenHash: null,
+          syncTokenMasked: '',
+          syncIssuedAtMs: null,
           sessionExpiresAtMs: simBaseMs + 30 * DAY,
           currentGen: 1,
           pendingGen: null,
@@ -551,6 +591,11 @@
           codeUsed: false,
           codeInvalidated: false,
           status: 'pending',
+          syncEnabled: true,
+          syncStatus: 'none',
+          syncTokenHash: null,
+          syncTokenMasked: '',
+          syncIssuedAtMs: null,
           sessionExpiresAtMs: null,
           currentGen: 0,
           pendingGen: null,
@@ -572,12 +617,53 @@
           codeUsed: false,
           codeInvalidated: false,
           status: 'pending',
+          syncEnabled: false,
+          syncStatus: 'none',
+          syncTokenHash: null,
+          syncTokenMasked: '',
+          syncIssuedAtMs: null,
           sessionExpiresAtMs: null,
           currentGen: 0,
           pendingGen: null,
           pendingOpId: null,
           rotationExpectedRevision: null,
           generations: [],
+          toolRotations: {},
+        },
+        {
+          id: 'dev-0004',
+          name: 'MacBook Air（已退役旧机）',
+          revision: 3,
+          authorizedAccounts: ['acct-a', 'acct-b'],
+          activationCode: '',
+          activationCodeHash: null,
+          usedCodeHashes: [sha256Hex('tma_seed_dev0004_redeemed')],
+          invalidatedCodeHashes: [],
+          codeExpiresAtMs: null,
+          codeUsed: true,
+          codeInvalidated: true,
+          status: 'revoked',
+          syncEnabled: true,
+          syncStatus: 'revoked',
+          syncTokenHash: null,
+          syncTokenMasked: 'tmsync_****9c4d',
+          syncIssuedAtMs: simBaseMs - 14 * DAY,
+          sessionExpiresAtMs: null,
+          currentGen: 1,
+          pendingGen: null,
+          pendingOpId: null,
+          rotationExpectedRevision: null,
+          generations: [
+            {
+              gen: 1,
+              keyHash: sha256Hex('tmk_seed_dev0004_revoked'),
+              tokenMasked: 'tmk_gen1_****44f0',
+              issuedAtMs: simBaseMs - 14 * DAY,
+              expiresAtMs: simBaseMs - 7 * DAY,
+              status: 'retired',
+              op: null,
+            },
+          ],
           toolRotations: {},
         },
       ],
@@ -679,10 +765,10 @@
         '18:52:14 [AUDIT] req_id=REQ-1041 rule=secret.api_key disposition=blocked upstream_calls=0',
       ],
       serverInfo: {
-        version: '0.0.1',
-        adminListen: 'http://127.0.0.1:8766 (回环)',
-        gatewayListen: 'http://127.0.0.1:8768 (回环)',
-        deviceListen: 'https://0.0.0.0:8769 (HTTPS TLS 1.3)',
+        version: '0.0.1 (r2)',
+        adminListen: 'http://127.0.0.1:8766 (仅管理员本机回环 /admin/*)',
+        gatewayListen: 'http://127.0.0.1:8768 (本机兼容转发口)',
+        deviceListen: 'https://0.0.0.0:8769 (HTTPS TLS 1.3 · 统一承载 /device/* + /proxy/* + /sync/*)',
       },
     };
   };

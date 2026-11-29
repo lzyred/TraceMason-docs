@@ -1,7 +1,754 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8">
-<title>TraceMason 0.0.1 双端原型</title>
-<meta http-equiv="refresh" content="0; url=design/gemini-vision/index.html">
-<a href="design/gemini-vision/index.html">打开 TraceMason 双端原型</a>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason v0.0.1 · 统一文档与原型门户</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #0f172a;
+      --primary-fg: #ffffff;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    code {
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #eef2f7;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+    button, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Unified Portal Navigation Bar */
+    .portal-bar {
+      min-height: 54px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 40;
+    }
+    .portal-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 750;
+      font-size: 14.5px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .portal-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #0f172a, #334155);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .portal-tabs {
+      display: inline-flex;
+      background: var(--subtle);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .portal-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .portal-tab:hover { color: var(--text); }
+    .portal-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .portal-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ver-select {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 32px;
+      line-height: 30px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 196px;
+    }
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--subtle); text-decoration: none; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    .btn-primary:hover { background: #1e293b; color: #fff; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.current { background: var(--green-soft); color: var(--green); }
+    .pill.archived { background: var(--amber-soft); color: var(--amber); }
+    .pill.blue { background: var(--accent-soft); color: var(--accent); }
+    .pill.purple { background: var(--purple-soft); color: var(--purple); }
+    .pill.muted { background: var(--subtle); color: var(--muted); }
+
+    /* Archive Notice Banner (only visible when viewing historical snapshot) */
+    .archive-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 18px;
+      background: var(--amber-soft);
+      border-bottom: 1px solid #fcd34d;
+      color: var(--amber);
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+    .archive-banner.show { display: flex; }
+
+    /* Main Content Stage */
+    .portal-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .frame-view {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+      display: none;
+    }
+    .frame-view.active { display: block; }
+
+    .scroll-view {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 22px 48px;
+    }
+    .scroll-view.active { display: block; }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    .hero-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 160%);
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.35);
+    }
+    .hero-card h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+    .hero-card p { margin: 0; font-size: 13.5px; color: #cbd5e1; max-width: 860px; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 18px 0 10px;
+    }
+    .section-head h2 { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -0.015em; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+    .spec-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .spec-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .spec-title { font-weight: 700; font-size: 14px; color: var(--text); }
+    .spec-path { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+
+    .ver-card {
+      border-left: 4px solid var(--border-strong);
+    }
+    .ver-card.current { border-left-color: var(--green); }
+    .ver-card.archived { border-left-color: var(--amber); }
+    .ver-card h3 { margin: 0; font-size: 15.5px; }
+    .ver-highlights { margin: 8px 0 12px; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+    .ver-highlights li { margin: 4px 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: var(--subtle); font-weight: 700; color: var(--text-2); font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+
+    .seg {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .seg button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Inline Spec Preview Drawer */
+    .preview-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: flex-end;
+      z-index: 90;
+    }
+    .preview-overlay.open { display: flex; }
+    .preview-sheet {
+      width: min(920px, 95vw);
+      height: 100%;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -16px 0 48px rgba(15, 23, 42, 0.22);
+    }
+    .preview-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+
+    @media (max-width: 1120px) {
+      .portal-bar { padding: 8px 12px; }
+      .portal-tabs { order: 3; width: 100%; overflow-x: auto; justify-content: flex-start; }
+      .ver-select { max-width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="portal-bar">
+    <div class="portal-brand">
+      <span class="portal-mark">Tm</span>
+      <span>TraceMason v0.0.1</span>
+      <span id="active-ver-badge" class="pill current">v0.0.1-r2 当前版</span>
+    </div>
+
+    <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
+      <button type="button" role="tab" class="portal-tab active" data-tab="prototype" aria-selected="true">① 产品交互原型</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="architecture" aria-selected="false">② 架构与工程设计</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="specs" aria-selected="false">③ 专题规范与验收</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="versions" aria-selected="false">④ 版本管理与变更</button>
+    </nav>
+
+    <div class="portal-right">
+      <select id="ver-select" class="ver-select" aria-label="切换文档与原型版本"></select>
+      <a id="open-external" class="btn" href="design/gemini-vision/index.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+  </header>
+
+  <div id="archive-banner" class="archive-banner" role="status">
+    <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前最新版 v0.0.1-r2</button>
+  </div>
+
+  <main class="portal-stage">
+    <iframe id="frame-prototype" class="frame-view active" title="TraceMason 产品交互原型"></iframe>
+    <iframe id="frame-architecture" class="frame-view" title="TraceMason 架构与工程设计"></iframe>
+
+    <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
+      <div class="container">
+        <div class="hero-card">
+          <h1>专题设计规范、源码映射与验收回执</h1>
+          <p>收录 TraceMason v0.0.1 全量专题设计规范、九项交付源码映射表及独立实机验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
+        </div>
+        <div class="section-head">
+          <h2>文档索引 <span id="specs-count" class="pill blue">0</span></h2>
+          <div id="spec-cat-filter" class="seg" role="tablist" aria-label="按文档分类筛选"></div>
+        </div>
+        <div id="specs-grid" class="grid grid-3"></div>
+      </div>
+    </section>
+
+    <section id="view-versions" class="scroll-view" aria-label="版本管理与变更日志">
+      <div class="container">
+        <div class="hero-card">
+          <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
+          <p>同一产品版本 <code>v0.0.1</code> 下的文档与原型通过修订号（<code>r1</code> → <code>r2</code>）进行不可变快照归档。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间同步切换对照。</p>
+        </div>
+
+        <div class="section-head">
+          <h2>版本注册表（Version Registry）</h2>
+          <a class="btn" href="versions/manifest.json" target="_blank" rel="noopener">查看 manifest.json ↗</a>
+        </div>
+        <div id="versions-list"></div>
+
+        <div class="section-head">
+          <h2>v0.0.1-r2 vs v0.0.1-r1 核心变更对照矩阵</h2>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:16%">演进维度</th>
+                <th style="width:36%">v0.0.1-r1（历史基线 · 8375b23）</th>
+                <th style="width:48%">v0.0.1-r2（当前 · 审查重构升级版）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>配对与凭据体验</strong></td>
+                <td>8769 设备激活 + 8766 备份配对两次独立手工操作；同步仅支持本机回环 8766</td>
+                <td><strong>一次激活签发双 Scope 凭据</strong>（7 天网关 Key + 独立可吊销 Sync 令牌），统一收敛至 <code>8769 HTTPS</code>（支持异机多设备），并支持 30 天会话平滑续期</td>
+              </tr>
+              <tr>
+                <td><strong>CLI 接管与协议转换</strong></td>
+                <td>需逐一手动配置/切换各 CLI 托管线路</td>
+                <td>激活后<strong>自动拉取授权账号并生成托管线路</strong>，提供「⚡ 一键接管已安装 CLI」；网关接收临时 Key 后自动替换为加密库上游真实 Key 并按 OpenAI/Anthropic/Gemini 协议转换</td>
+              </tr>
+              <tr>
+                <td><strong>本地会话与技能自动备份</strong></td>
+                <td>纯手工逐条点击备份与同步，易遗漏</td>
+                <td>新增可配置<strong>自动备份策略</strong>（总开关、会话/技能分项、空闲 15s 防抖/保存即传/定时触发、工作区排除名单、HTTP 409 冲突自动保留本地分支）</td>
+              </tr>
+              <tr>
+                <td><strong>工作区识别与检索</strong></td>
+                <td>按目录末段名粗分项目，同名目录易混用，客户端全量线性扫描</td>
+                <td>按 <strong>Git Remote + 子路径规范化工作区 ID</strong> 归类并维护本机路径映射，配套客户端 <strong>SQLite FTS5 秒级全文索引</strong>（&lt;15ms）</td>
+              </tr>
+              <tr>
+                <td><strong>数据安全与端口边界</strong></td>
+                <td>Mini 隐私探针直连 8766 管理口；服务端备份对象明文落盘无 GC；同步设备无法列表查看与吊销</td>
+                <td>探针严格收口 <code>8769 /device/verifications</code>；明确 <strong>SQLite WAL + CAS 内容寻址 + 引用计数 GC + 可选 E2EE 扩展位</strong>；Server 设置页提供已配对同步设备清单与单设备吊销</td>
+              </tr>
+              <tr>
+                <td><strong>服务端运维体验修复</strong></td>
+                <td>Provider 引用计数包含已撤销设备；客户端列表无状态筛选；网关 KPI 混计测试调用</td>
+                <td><code>引用设备</code> 排除已撤销设备；客户端管理支持状态筛选与活跃优先排序；模型网关 KPI 明确拆分「代理转发」与「Provider 账号测试」口径</td>
+              </tr>
+              <tr>
+                <td><strong>技术栈与工程化演进</strong></td>
+                <td>零依赖原型级底座（stdlib HTTP + JSONL + 内联 HTML/JS + 裸 swiftc）</td>
+                <td>架构文档如实诊断当前原型级短板并固化生产级演进蓝图（FastAPI/ASGI + Pydantic、统一 DB + CAS、TypeScript SPA、SwiftPM + XCUITest + 正式签名公证）</td>
+              </tr>
+              <tr>
+                <td><strong>文档治理与回归</strong></td>
+                <td>原型与架构分散在不同路径，无版本快照机制，14 项原型回归</td>
+                <td><strong>单一门户入口</strong>整合原型+架构+规范+版本切换，<code>versions/v0.0.1-r1</code> 不可变留档，原型自动化回归扩展至 20 项全绿</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="preview-overlay" class="preview-overlay" role="dialog" aria-modal="true" aria-label="文档预览">
+    <div class="preview-sheet">
+      <div class="preview-head">
+        <strong id="preview-title">文档预览</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="preview-open-new" class="btn" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
+          <button type="button" id="preview-close" class="btn btn-primary">关闭</button>
+        </div>
+      </div>
+      <iframe id="preview-frame" class="preview-frame" title="专题规范预览"></iframe>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FALLBACK_MANIFEST = {
+        product: 'TraceMason',
+        release: 'v0.0.1',
+        current: 'v0.0.1-r2',
+        updatedAt: '2026-11-29',
+        versions: [
+          {
+            id: 'v0.0.1-r2',
+            label: 'v0.0.1-r2（当前 · 审查重构升级版）',
+            status: 'current',
+            date: '2026-11-29',
+            gitBase: 'HEAD',
+            prototypeUrl: 'design/gemini-vision/index.html',
+            architectureUrl: 'architecture.html',
+            summary: '融入 2026-11-29 全面技术审查发现与产品便捷性反馈：统一一次激活双 Scope 凭据、自动下发受管 CLI 路由与一键接管、可配置本地会话/技能自动备份、规范 Git 工作区与 FTS5 索引、8769 统一设备通道与工程化生产级演进架构。',
+            highlights: [
+              '一次设备激活自动签发 7 天网关 Key + 独立同步凭据，并自动下发授权托管线路',
+              '可配置自动备份策略（会话/技能开关、触发模式、工作区排除与 409 冲突保留）',
+              '规范 Git 工作区 ID + 本机路径映射 + 本地 FTS5 索引',
+              '修复已撤销设备污染引用计数、网关 KPI 口径分离、同步设备单机吊销与 8769 探针收口'
+            ]
+          },
+          {
+            id: 'v0.0.1-r1',
+            label: 'v0.0.1-r1（历史基线快照 · 8375b23）',
+            status: 'archived',
+            date: '2026-11-28',
+            gitBase: '8375b23',
+            prototypeUrl: 'versions/v0.0.1-r1/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r1/architecture.html',
+            summary: '原始 v0.0.1 交付基线：完成 8 页日常 UI 原型与 6 份专题规格，采用双独立配对流程（8769 设备激活 + 8766 备份手工配对）、手工逐条备份与零依赖原型架构。',
+            highlights: [
+              '8 页日常 UI 原型基线（Client Mini 4 页 + Server 4 页）与 14 项核心契约回归',
+              '独立双配对模型（8769 设备入口与 8766 回环备份域分离）',
+              '三款 CLI 接管、7 天轮换窗口（86401s/86400s）、隐私三路径与手工分块同步契约'
+            ]
+          }
+        ],
+        specs: [
+          { title: '工作交接总览', url: 'handoff.html', category: '治理' },
+          { title: '九项功能源码映射与验收清单', url: 'delivery.html', category: '交付' },
+          { title: '部署拓扑与双端设置规范', url: 'deploy-settings-spec.html', category: '规范' },
+          { title: '设备身份、授权与旧配对迁移表', url: 'device-auth-spec.html', category: '规范' },
+          { title: '三款 CLI 接管对照表', url: 'cli-takeover.html', category: '规范' },
+          { title: '网关转发与隐私三路径规范', url: 'privacy-audit-spec.html', category: '规范' },
+          { title: '七天临时 Key 轮换状态表', url: 'rotation-spec.html', category: '规范' },
+          { title: '会话与技能同步冲突及历史契约', url: 'session-skill-sync-spec.html', category: '规范' },
+          { title: '最终开发验收复核总表', url: 'acceptance/batch4_sync_and_final_review.md', category: '验收' },
+          { title: '本机双端视觉与 Build 15 验收回执', url: 'acceptance/server-layout-review/index.html', category: '验收' }
+        ]
+      };
+
+      let manifest = FALLBACK_MANIFEST;
+      let currentTab = 'prototype';
+      let currentVerId = FALLBACK_MANIFEST.current;
+      let specCat = '全部';
+      const loadedFrames = { prototype: '', architecture: '' };
+
+      function esc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function parseHash() {
+        const raw = (location.hash || '').replace(/^#/, '');
+        const params = new URLSearchParams(raw);
+        const tab = params.get('tab');
+        const ver = params.get('ver');
+        if (['prototype', 'architecture', 'specs', 'versions'].includes(tab)) currentTab = tab;
+        if (ver && manifest.versions.some((v) => v.id === ver)) currentVerId = ver;
+      }
+
+      function syncHash() {
+        const next = `#tab=${encodeURIComponent(currentTab)}&ver=${encodeURIComponent(currentVerId)}`;
+        if (location.hash !== next) history.replaceState(null, '', next);
+      }
+
+      function getActiveVersion() {
+        return manifest.versions.find((v) => v.id === currentVerId) || manifest.versions[0];
+      }
+
+      function renderVersionSelect() {
+        const sel = document.getElementById('ver-select');
+        sel.innerHTML = manifest.versions.map((v) => {
+          const shortLabel = `${v.id} · ${v.status === 'current' ? '当前升级版' : '历史快照'}`;
+          return `<option value="${esc(v.id)}" title="${esc(v.label)}" ${v.id === currentVerId ? 'selected' : ''}>${esc(shortLabel)}</option>`;
+        }).join('');
+      }
+
+      function renderSpecs() {
+        const cats = ['全部', ...new Set(manifest.specs.map((s) => s.category))];
+        const filterEl = document.getElementById('spec-cat-filter');
+        filterEl.innerHTML = cats.map((c) => (
+          `<button type="button" role="tab" aria-selected="${specCat === c}" class="${specCat === c ? 'active' : ''}" data-spec-cat="${esc(c)}">${esc(c)}</button>`
+        )).join('');
+
+        const items = manifest.specs.filter((s) => specCat === '全部' || s.category === specCat);
+        document.getElementById('specs-count').textContent = `${items.length} 份`;
+        const grid = document.getElementById('specs-grid');
+        grid.innerHTML = items.map((s) => `
+          <div class="spec-card">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+                <span class="pill ${s.category === '验收' ? 'current' : s.category === '交付' ? 'purple' : 'blue'}">${esc(s.category)}</span>
+                <span class="pill muted">${s.url.endsWith('.md') ? 'Markdown' : 'HTML'}</span>
+              </div>
+              <div class="spec-title">${esc(s.title)}</div>
+              <div class="spec-path"><code>${esc(s.url)}</code></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary" data-preview-url="${esc(s.url)}" data-preview-title="${esc(s.title)}">页内预览</button>
+              <a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">新窗口打开 ↗</a>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderVersionsTab() {
+        const wrap = document.getElementById('versions-list');
+        wrap.innerHTML = manifest.versions.map((v) => {
+          const isCur = v.status === 'current';
+          const isSelected = v.id === currentVerId;
+          return `
+            <div class="card ver-card ${isCur ? 'current' : 'archived'}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <h3>${esc(v.label)}</h3>
+                  <span class="pill ${isCur ? 'current' : 'archived'}">${isCur ? '当前版本' : '历史冻结快照'}</span>
+                  ${isSelected ? '<span class="pill blue">● 当前门户已选中</span>' : ''}
+                  <span class="pill muted">${esc(v.date)} · git ${esc(v.gitBase)}</span>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-primary" data-jump-ver="${esc(v.id)}" data-jump-tab="prototype">查看此版原型</button>
+                  <button type="button" class="btn" data-jump-ver="${esc(v.id)}" data-jump-tab="architecture">查看此版架构</button>
+                </div>
+              </div>
+              <p style="margin:6px 0 0;color:var(--text-2);font-size:13px">${esc(v.summary)}</p>
+              <ul class="ver-highlights">
+                ${(v.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('')}
+              </ul>
+              <div style="font-size:12px;color:var(--muted)">
+                原型入口：<code>${esc(v.prototypeUrl)}</code> · 架构入口：<code>${esc(v.architectureUrl)}</code>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function applyView() {
+        const ver = getActiveVersion();
+        const isCurrent = ver.status === 'current';
+        const badge = document.getElementById('active-ver-badge');
+        badge.textContent = isCurrent ? `${ver.id} 当前版` : `${ver.id} 历史快照`;
+        badge.className = `pill ${isCurrent ? 'current' : 'archived'}`;
+
+        const banner = document.getElementById('archive-banner');
+        document.getElementById('archive-ver-name').textContent = ver.label;
+        banner.classList.toggle('show', !isCurrent);
+
+        document.querySelectorAll('.portal-tab').forEach((btn) => {
+          const on = btn.dataset.tab === currentTab;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        const frameProto = document.getElementById('frame-prototype');
+        const frameArch = document.getElementById('frame-architecture');
+        const viewSpecs = document.getElementById('view-specs');
+        const viewVers = document.getElementById('view-versions');
+
+        frameProto.classList.toggle('active', currentTab === 'prototype');
+        frameArch.classList.toggle('active', currentTab === 'architecture');
+        viewSpecs.classList.toggle('active', currentTab === 'specs');
+        viewVers.classList.toggle('active', currentTab === 'versions');
+
+        const extLink = document.getElementById('open-external');
+        if (currentTab === 'prototype') {
+          if (loadedFrames.prototype !== ver.prototypeUrl) {
+            frameProto.src = ver.prototypeUrl;
+            loadedFrames.prototype = ver.prototypeUrl;
+          }
+          extLink.href = ver.prototypeUrl;
+          extLink.style.display = 'inline-flex';
+        } else if (currentTab === 'architecture') {
+          if (loadedFrames.architecture !== ver.architectureUrl) {
+            frameArch.src = ver.architectureUrl;
+            loadedFrames.architecture = ver.architectureUrl;
+          }
+          extLink.href = ver.architectureUrl;
+          extLink.style.display = 'inline-flex';
+        } else if (currentTab === 'versions') {
+          renderVersionsTab();
+          extLink.href = 'versions/manifest.json';
+          extLink.style.display = 'inline-flex';
+        } else {
+          renderSpecs();
+          extLink.style.display = 'none';
+        }
+
+        renderVersionSelect();
+        syncHash();
+      }
+
+      document.addEventListener('click', (e) => {
+        const tabBtn = e.target.closest('.portal-tab');
+        if (tabBtn) {
+          currentTab = tabBtn.dataset.tab;
+          applyView();
+          return;
+        }
+        const catBtn = e.target.closest('[data-spec-cat]');
+        if (catBtn) {
+          specCat = catBtn.dataset.specCat;
+          renderSpecs();
+          return;
+        }
+        const jumpBtn = e.target.closest('[data-jump-ver]');
+        if (jumpBtn) {
+          currentVerId = jumpBtn.dataset.jumpVer;
+          currentTab = jumpBtn.dataset.jumpTab || 'prototype';
+          applyView();
+          return;
+        }
+        const prevBtn = e.target.closest('[data-preview-url]');
+        if (prevBtn) {
+          const url = prevBtn.dataset.previewUrl;
+          document.getElementById('preview-title').textContent = prevBtn.dataset.previewTitle || url;
+          document.getElementById('preview-open-new').href = url;
+          document.getElementById('preview-frame').src = url;
+          document.getElementById('preview-overlay').classList.add('open');
+          return;
+        }
+        if (e.target.id === 'btn-back-latest') {
+          currentVerId = manifest.current;
+          applyView();
+          return;
+        }
+        if (e.target.id === 'preview-close' || e.target.id === 'preview-overlay') {
+          document.getElementById('preview-overlay').classList.remove('open');
+          document.getElementById('preview-frame').src = 'about:blank';
+        }
+      });
+
+      document.getElementById('ver-select').addEventListener('change', (e) => {
+        currentVerId = e.target.value;
+        applyView();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const ov = document.getElementById('preview-overlay');
+          if (ov.classList.contains('open')) {
+            ov.classList.remove('open');
+            document.getElementById('preview-frame').src = 'about:blank';
+          }
+        }
+      });
+
+      window.addEventListener('hashchange', () => {
+        parseHash();
+        applyView();
+      });
+
+      fetch('versions/manifest.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : FALLBACK_MANIFEST))
+        .then((data) => {
+          if (data && Array.isArray(data.versions) && data.versions.length) {
+            manifest = data;
+            currentVerId = data.current || data.versions[0].id;
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          parseHash();
+          renderSpecs();
+          renderVersionsTab();
+          applyView();
+        });
+    })();
+  </script>
+</body>
 </html>

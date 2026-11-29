@@ -51,6 +51,8 @@
     const pendingDraft = global.TM.hasPendingDraft(tool);
     const importCount = state.importCandidates.filter((c) => c.tool === tool.id && !c.imported).length;
     const verifyIsStale = tool.lastVerify && tool.lastVerify.configRevision !== tool.configRevision;
+    const boundDev = state.miniClientId ? state.clients.find((c) => c.id === state.miniClientId && c.status === 'active') : null;
+    const autoManagedCount = boundDev ? boundDev.authorizedAccounts.length : 0;
 
     return `
       <div class="heading">
@@ -61,6 +63,7 @@
             </button>`).join('')}
         </div>
         <div class="row">
+          ${boundDev && autoManagedCount > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-act="apply-all-managed">${tr('', '⚡ 一键接管已安装 CLI', '⚡ Apply All Managed')}</button>` : ''}
           <button type="button" class="btn btn-sm" data-act="open-import" data-tool="${tool.id}">${tr('importRoutes')}${importCount ? ` (${importCount})` : ''}</button>
           <button type="button" class="btn btn-sm" data-act="open-route-editor" data-tool="${tool.id}">${tr('addRoute')}</button>
           ${tool.restorePoints.length ? `<button type="button" class="btn btn-sm" data-act="restore-snapshot" data-tool="${tool.id}">${tr('restorePrev')} (${tool.restorePoints.length})</button>` : ''}
@@ -177,11 +180,13 @@
                 <div class="row-title">
                   <span class="trunc" title="${esc(r.name)}">${esc(r.name)}</span>
                   <span class="pill ${r.mode === 'managed' ? 'purple' : 'muted'}">${r.mode === 'managed' ? tr('managedBadge') : tr('directBadge')}</span>
+                  ${r.autoProvisioned ? `<span class="pill blue">${tr('', '配对自动下发', 'Auto-Provisioned')}</span>` : ''}
+                  ${r.revokedGrant ? `<span class="pill danger">⚠ ${tr('', '账号授权已收回', 'Grant Revoked')}</span>` : ''}
                   ${curHasDraft ? `<span class="pill warn">⚠ ${tr('', '待应用', 'Draft')}</span>` : ''}
                   ${missingCred ? `<span class="pill danger">✕ ${tr('missingCredBadge')}</span>` : ''}
                 </div>
                 <div class="row-sub">
-                  <code>${esc(r.model)}</code> · <span class="trunc" style="max-width:340px" title="${esc(r.baseUrl)}"><code>${esc(r.baseUrl)}</code></span>${authModeBadge(r.authMode) ? ` · ${esc(authModeBadge(r.authMode))}` : ''}
+                  <code>${esc(r.model)}</code> · <span class="trunc" style="max-width:340px" title="${esc(r.baseUrl)}"><code>${esc(r.baseUrl)}</code></span>${authModeBadge(r.authMode) ? ` · ${esc(authModeBadge(r.authMode))}` : ''}${r.mode === 'managed' ? ` · ${tr('', '服务端自动转换上游鉴权与协议', 'Server auto-converts auth & protocol')}` : ''}
                 </div>
               </div>
               <div class="row">
@@ -217,25 +222,32 @@
     const active = list.find((s) => s.id === state.selectedSessionId) || null;
     const showVersionDrawerArea = active && (state.sessionHistoryOpen || active.lastBackupConflict || active.restoredFromVersion || active.hasUnsavedLocalChanges);
     const latestBackup = active && active.backupVersions.length ? active.backupVersions[active.backupVersions.length - 1] : null;
+    const ab = state.autoBackup || { enabled: false, includeSessions: true };
+    const abPending = global.TM.getAutoBackupPendingSummary ? global.TM.getAutoBackupPendingSummary() : { pendingSessionsCount: 0, totalEligible: 0 };
 
     return `
       <div class="heading" style="margin-bottom:8px">
         <div>
-          <h1>${tr('navSessions')} <span class="pill num">${list.length} / ${state.sessions.length}</span></h1>
-          <p>${state.serverOffline ? tr('', '离线模式 · 仅展示本机可用会话（仍可继续工作）', 'Offline — local sessions ready to resume') : tr('', '优先按消息正文、标题或项目检索最近会话', 'Search by message text, title, or project')}</p>
+          <h1>${tr('navSessions')} <span class="pill num">${list.length} / ${state.sessions.length}</span> <span class="pill blue">FTS5 ${tr('', '本地索引', 'Index')} · &lt;15ms</span></h1>
+          <p>${state.serverOffline ? tr('', '离线模式 · 仅展示本机可用会话（仍可继续工作）', 'Offline — local sessions ready to resume') : tr('', '按真实工作区（Git Repo 归一化 + 本机路径映射）归类，支持全文秒级检索与可配自动备份', 'Grouped by canonical Git workspace with local path mapping, FTS5 search & auto-backup')}</p>
+        </div>
+        <div class="row">
+          <span class="pill ${ab.enabled && state.backupPairing.miniPaired ? 'ok' : 'muted'}">${ab.enabled ? tr('', `● 自动备份已开 · 待传 ${abPending.pendingSessionsCount}`, `● Auto-Backup ON · ${abPending.pendingSessionsCount} queued`) : tr('', '○ 仅手动备份', '○ Manual Backup')}</span>
+          <button type="button" class="btn btn-sm" data-act="run-auto-backup">${tr('', '立即同步变更', 'Sync Pending')}</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-act="client-nav" data-nav="settings" data-sub="device">${tr('', '备份策略', 'Policy')}</button>
         </div>
       </div>
 
       <div class="filter-bar">
-        <input id="sess-search" class="input search-grow" placeholder="${tr('', '输入任意一句消息、标题或项目名快速定位...', 'Search message text, title, or project...')}" value="${esc(state.sessionQuery)}" />
+        <input id="sess-search" class="input search-grow" placeholder="${tr('', 'FTS5 全文检索：输入消息正文、标题或 Git 工作区名...', 'FTS5 search: message text, title, or Git workspace...')}" value="${esc(state.sessionQuery)}" />
         <select id="sf-tool" class="select" aria-label="${tr('', '按工具筛选', 'Filter by tool')}" style="width:108px">
           <option value="all">${tr('', '全部工具', 'All tools')}</option>
           <option value="codex" ${state.sessionFilterTool==='codex'?'selected':''}>Codex</option>
           <option value="claude" ${state.sessionFilterTool==='claude'?'selected':''}>Claude Code</option>
           <option value="gemini" ${state.sessionFilterTool==='gemini'?'selected':''}>Gemini CLI</option>
         </select>
-        <select id="sf-proj" class="select" aria-label="${tr('', '按项目筛选', 'Filter by project')}" style="width:124px">
-          <option value="all">${tr('', '全部项目', 'All projects')}</option>
+        <select id="sf-proj" class="select" aria-label="${tr('', '按工作区筛选', 'Filter by workspace')}" style="width:146px">
+          <option value="all">${tr('', '全部工作区 (Git)', 'All workspaces')}</option>
           ${projects.map((p) => `<option value="${esc(p)}" ${state.sessionFilterProject===p?'selected':''}>${esc(p)}</option>`).join('')}
         </select>
         <select id="sf-src" class="select" aria-label="${tr('', '按来源筛选', 'Filter by source')}" style="width:100px">
@@ -274,7 +286,13 @@
             <div class="row-between" style="padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:10px">
               <div style="min-width:0;flex:1">
                 <div style="font-size:15.5px;font-weight:700" class="trunc" title="${esc(active.title)}">${esc(active.title)}</div>
-                <div style="font-size:11.5px;color:var(--text-3)"><strong>${esc(active.project)}</strong> · ${esc(active.tool)} · <span class="trunc" style="max-width:240px" title="${esc(active.dir)}"><code>${esc(active.dir)}</code></span></div>
+                <div style="font-size:11.5px;color:var(--text-3);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
+                  <span class="pill blue">${esc(active.workspaceName || active.project)}${active.gitBranch ? ` @ ${esc(active.gitBranch)}` : ''}</span>
+                  <span>${esc(active.tool)}</span>
+                  ${active.gitRemote ? `<span>· <code>${esc(active.gitRemote)}</code></span>` : ''}
+                  <span>· ${tr('', '本机映射', 'Local')}${sep}<code class="trunc" style="max-width:200px" title="${esc(active.dir)}">${esc(active.dir)}</code></span>
+                  <button type="button" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:11px" data-act="open-ws-map" data-ws="${esc(active.workspaceId || `ws-${active.project}`)}">${tr('', '路径映射', 'Map Path')}</button>
+                </div>
               </div>
               <div class="row">
                 ${!active.local
@@ -402,11 +420,18 @@
     const localChangedAfterCompare = sk && sk.comparedHashes && sk.localHash !== sk.comparedHashes.localHash;
     const remoteChangedAfterCompare = sk && sk.comparedHashes && sk.remoteHash !== sk.comparedHashes.remoteHash;
 
+    const ab = state.autoBackup || { enabled: false, includeSkills: true };
+    const abPending = global.TM.getAutoBackupPendingSummary ? global.TM.getAutoBackupPendingSummary() : { pendingSkillsCount: 0, conflictedSkillsCount: 0 };
+
     return `
       <div class="heading" style="margin-bottom:8px">
         <div>
           <h1>${tr('navSkills')} <span class="pill num">${visibleSkills.length}</span></h1>
-          <p>${tr('', '优先展示技能用途、适用工具与发现状态；同步前清楚比较本机与远端差异', 'Purpose, applicable tools & discovery first; compare clearly before syncing')}</p>
+          <p>${tr('', '优先展示技能用途、适用工具与发现状态；支持配置自动备份（同名冲突自动保留待人工比较）', 'Purpose, applicable tools & discovery first; configurable auto-backup with conflict preservation')}</p>
+        </div>
+        <div class="row">
+          <span class="pill ${ab.enabled && ab.includeSkills && state.backupPairing.miniPaired ? 'ok' : 'muted'}">${ab.enabled && ab.includeSkills ? tr('', `● 技能自动备份 · 待传 ${abPending.pendingSkillsCount}`, `● Auto-Backup · ${abPending.pendingSkillsCount} queued`) : tr('', '○ 仅手动同步', '○ Manual Sync')}</span>
+          <button type="button" class="btn btn-sm" data-act="run-auto-backup">${tr('', '立即同步变更', 'Sync Pending')}</button>
         </div>
       </div>
 
@@ -589,34 +614,102 @@
         <div class="grid grid-2">
           <div class="panel panel-pad">
             <div class="row-between" style="margin-bottom:8px">
-              <strong>${tr('', '1. 网关设备激活与会话', '1. Device Activation & Session')}</strong>
+              <strong>${tr('', '1. 统一设备激活、双 Scope 凭据与会话续期', '1. Unified Activation, Dual Scopes & Session')}</strong>
               <span class="pill ${dev && dev.status === 'active' ? (sessionExpired ? 'danger' : 'ok') : 'warn'}">${dev ? (sessionExpired ? `✕ ${tr('', '会话已到期', 'Session Expired')}` : `✓ ${tr(dev.status, dev.status, dev.status)}`) : tr('', '○ 未绑定', '○ Unbound')}</span>
             </div>
             ${dev ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.7">
               ${esc(dev.name)} (<code>${esc(dev.id)}</code> · rev ${dev.revision})<br/>
               ${tr('', '设备会话到期（管身份/续领/确认）', 'Device Session')}${sep}<code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code>
               <span class="pill ${sessionExpired ? 'danger' : 'ok'}">${sessionExpired ? tr('', '✕ 已到期', '✕ Expired') : tr('', '✓ 有效', '✓ Valid')}</span><br/>
-              ${tr('', '7 天网关 Key 到期（管模型转发）', '7-Day Gateway Key')}${sep}<code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code>
-              ${activeKey ? `<span class="pill ${keyExpired ? 'danger' : 'ok'}">Gen-${activeKey.gen} · ${keyExpired ? tr('', '✕ 已到期', '✕ Expired') : tr('', '✓ 有效', '✓ Valid')}</span>` : ''}
-            </div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '请输入管理员签发的一次性激活码完成设备绑定。', 'Enter the one-time activation code issued by Server admin.')}</div>`}
+              ${tr('', '7 天网关 Key（服务端自动转上游认证）', '7-Day Gateway Key')}${sep}<code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code>
+              ${activeKey ? `<span class="pill ${keyExpired ? 'danger' : 'ok'}">Gen-${activeKey.gen} · ${keyExpired ? tr('', '✕ 已到期', '✕ Expired') : tr('', '✓ 有效', '✓ Valid')}</span>` : ''}<br/>
+              ${tr('', '同步作用域 (8769 /sync/*)', 'Sync Scope (8769)')}${sep}
+              <span class="pill ${dev.syncStatus === 'active' ? 'ok' : dev.syncStatus === 'revoked' ? 'danger' : 'warn'}">${dev.syncStatus === 'active' ? `✓ ${esc(dev.syncTokenMasked || '已开通')}` : dev.syncStatus === 'revoked' ? tr('', '✕ 已独立吊销', '✕ Revoked') : tr('', '○ 待开通/配对', '○ Pending')}</span>
+            </div>
+            <div class="row" style="margin-bottom:10px">
+              ${dev.status === 'active' && !sessionExpired ? `<button type="button" class="btn btn-sm" data-act="refresh-device-session" data-dev="${dev.id}">${tr('', '平滑续期 30 天', 'Sliding Refresh 30d')}</button>` : ''}
+              ${dev.status === 'active' && !sessionExpired && dev.authorizedAccounts.length > 0 ? `<button type="button" class="btn btn-sm btn-primary" data-act="apply-all-managed">${tr('', '⚡ 一键接管已安装 CLI', '⚡ Apply All Managed')}</button>` : ''}
+            </div>` : `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '输入管理员签发的一次性激活码，一次完成设备绑定、7 天临时网关 Key 签发、授权托管路由拉取及同步作用域开通。', 'Enter the one-time activation code to atomically issue Gateway + Sync scopes and auto-provision routes.')}</div>`}
             <div class="row">
-              <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入一次性激活码', 'Enter one-time code')}" value="" />
+              <input id="mini-act-code" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入一次性激活码（统一开通 Gateway + Sync）', 'Enter one-time code (Gateway + Sync)')}" value="" />
               <button type="button" class="btn btn-primary btn-sm" data-act="mini-activate">${tr('', '激活绑定', 'Activate')}</button>
             </div>
           </div>
 
           <div class="panel panel-pad">
             <div class="row-between" style="margin-bottom:8px">
-              <strong>${tr('', '2. 备份服务配对', '2. Backup Service Pairing')}</strong>
-              <span class="pill ${state.backupPairing.miniPaired ? 'ok' : 'warn'}">${state.backupPairing.miniPaired ? tr('', '✓ 已配对', '✓ Paired') : tr('', '○ 未配对', '○ Unpaired')}</span>
+              <strong>${tr('', '2. 备份服务配对（8769 统一通道）', '2. Backup Sync Pairing (Unified 8769)')}</strong>
+              <span class="pill ${state.backupPairing.miniPaired ? 'ok' : 'warn'}">${state.backupPairing.miniPaired ? tr('', '✓ 已开通同步', '✓ Sync Active') : tr('', '○ 未配对', '○ Unpaired')}</span>
             </div>
-            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${tr('', '独立于设备激活，供会话与技能同步使用。', 'Separate from device activation; used for session & skill backups.')}${state.backupPairing.lastSync ? ` · ${esc(state.backupPairing.lastSync)}` : ''}</div>
+            <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;line-height:1.6">
+              ${tr('', '新设备经上方一次性激活即自动获取同步凭据并直连 8769 /sync/*；已激活设备也可一键补签，或手工录入兼容配对凭据。', 'New activations auto-issue scoped sync credentials over 8769 /sync/*; existing devices can grant in 1 click or enter legacy token.')}${state.backupPairing.lastSync ? ` · ${esc(state.backupPairing.lastSync)}` : ''}
+            </div>
+            ${dev && dev.status === 'active' && !sessionExpired && !state.backupPairing.miniPaired ? `
+              <div style="margin-bottom:8px">
+                <button type="button" class="btn btn-sm btn-primary" data-act="grant-sync-scope" data-dev="${dev.id}">${tr('', '通过 8769 会话一键开通同步', 'Grant Sync Over 8769 Session')}</button>
+              </div>` : ''}
             <div class="row">
-              <input id="mini-bkp-token" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '手工输入备份配对凭据', 'Enter backup pairing token')}" value="" />
-              <button type="button" class="btn btn-primary btn-sm" data-act="mini-pair-backup">${tr('', '配对', 'Pair')}</button>
+              <input id="mini-bkp-token" type="password" autocomplete="off" class="input" style="flex:1" placeholder="${tr('', '兼容模式：手工输入备份配对凭据', 'Legacy: enter backup pairing token')}" value="" />
+              <button type="button" class="btn btn-sm" data-act="mini-pair-backup">${tr('', '配对', 'Pair')}</button>
             </div>
           </div>
         </div>
+
+        ${(() => {
+          const ab = state.autoBackup || { enabled: true, includeSessions: true, includeSkills: true, triggerMode: 'idle_15s', conflictPolicy: 'preserve_branch', excludedWorkspaces: [] };
+          const pend = global.TM.getAutoBackupPendingSummary ? global.TM.getAutoBackupPendingSummary() : { pendingSessionsCount: 0, pendingSkillsCount: 0, conflictedSkillsCount: 0, excludedSessionsCount: 0 };
+          const excludedSet = new Set(ab.excludedWorkspaces || []);
+          return `
+            <div class="panel panel-pad">
+              <div class="row-between" style="margin-bottom:10px">
+                <div>
+                  <strong>${tr('', '3. 本地会话与技能自动备份策略（FSEvents + 防抖队列）', '3. Local Session & Skill Auto-Backup Policy')}</strong>
+                  <div style="font-size:12px;color:var(--text-3);margin-top:2px">
+                    ${tr('', '待同步会话', 'Queued sessions')}${sep}<strong class="num">${pend.pendingSessionsCount}</strong> ·
+                    ${tr('', '待同步技能', 'Queued skills')}${sep}<strong class="num">${pend.pendingSkillsCount}</strong>
+                    ${pend.conflictedSkillsCount ? ` · <span style="color:var(--amber)">${tr('', `同名冲突跳过 ${pend.conflictedSkillsCount}`, `${pend.conflictedSkillsCount} conflicts skipped`)}</span>` : ''}
+                    ${pend.excludedSessionsCount ? ` · ${tr('', `工作区排除 ${pend.excludedSessionsCount}`, `${pend.excludedSessionsCount} excluded`)}` : ''}
+                  </div>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-sm btn-primary" data-act="run-auto-backup">${tr('', '立即执行增量同步', 'Run Incremental Sync')}</button>
+                  <button type="button" role="switch" aria-checked="${!!ab.enabled}" aria-label="${tr('', '自动备份总开关', 'Toggle auto-backup')}" class="switch ${ab.enabled ? 'on' : ''}" data-act="toggle-ab-enabled"></button>
+                </div>
+              </div>
+              <div class="grid grid-2" style="margin-bottom:10px">
+                <div class="row" style="font-size:12.5px">
+                  <label class="row" style="cursor:pointer">
+                    <button type="button" role="switch" aria-checked="${!!ab.includeSessions}" aria-label="${tr('', '自动备份会话', 'Auto-backup sessions')}" class="switch ${ab.includeSessions ? 'on' : ''}" data-act="toggle-ab-sessions"></button>
+                    <span>${tr('', '自动备份本地会话（按工作区增量）', 'Auto-backup local sessions')}</span>
+                  </label>
+                </div>
+                <div class="row" style="font-size:12.5px">
+                  <label class="row" style="cursor:pointer">
+                    <button type="button" role="switch" aria-checked="${!!ab.includeSkills}" aria-label="${tr('', '自动备份技能', 'Auto-backup skills')}" class="switch ${ab.includeSkills ? 'on' : ''}" data-act="toggle-ab-skills"></button>
+                    <span>${tr('', '自动备份本地技能（冲突不覆写）', 'Auto-backup local skills')}</span>
+                  </label>
+                </div>
+              </div>
+              <div class="row" style="margin-bottom:10px;font-size:12px">
+                <label for="ab-trigger" style="color:var(--text-2);font-weight:600">${tr('', '触发策略', 'Trigger')}${sep}</label>
+                <select id="ab-trigger" class="select" style="width:auto;min-width:190px">
+                  <option value="idle_15s" ${ab.triggerMode==='idle_15s'?'selected':''}>${tr('', '空闲 15 秒自动防抖上传（推荐）', 'Idle 15s debounce (Recommended)')}</option>
+                  <option value="on_save" ${ab.triggerMode==='on_save'?'selected':''}>${tr('', '文件落盘立即同步', 'Sync on save')}</option>
+                  <option value="interval_5m" ${ab.triggerMode==='interval_5m'?'selected':''}>${tr('', '每 5 分钟后台增量', 'Every 5 minutes')}</option>
+                  <option value="manual" ${ab.triggerMode==='manual'?'selected':''}>${tr('', '仅手工触发', 'Manual only')}</option>
+                </select>
+                <span class="pill blue">${tr('', '冲突策略：HTTP 409 自动保留本地副本并提醒', 'Conflict: Preserve local branch on 409')}</span>
+              </div>
+              <div class="row" style="font-size:12px;color:var(--text-2)">
+                <span style="font-weight:600">${tr('', '工作区排除名单（点击切换排除）', 'Exclude workspaces')}${sep}</span>
+                ${(state.workspaces || []).map((w) => {
+                  const ex = excludedSet.has(w.id);
+                  return `<button type="button" class="btn btn-sm ${ex ? 'btn-danger' : ''}" data-act="toggle-ab-exclude-ws" data-ws="${esc(w.id)}">${ex ? '✕ 已排除 ' : '✓ 同步 '}${esc(w.name)}</button>`;
+                }).join('')}
+              </div>
+              ${ab.lastAutoSummary ? `<div class="callout ok" style="margin-top:10px;margin-bottom:0;padding:7px 11px;font-size:12px">✓ [${esc(ab.lastAutoRunAt)}] ${esc(ab.lastAutoSummary)}</div>` : ''}
+            </div>`;
+        })()}
 
         ${dev && dev.status === 'active' ? `
           <div class="panel panel-pad">

@@ -63,6 +63,7 @@
         <button type="button" class="btn btn-sm" data-act="sim-key-expired">仅 Key 到期</button>
         <button type="button" class="btn btn-sm" data-act="sim-retired-key">写入未到期已退役旧 Key</button>
         <button type="button" class="btn btn-sm" data-act="sim-other-dev-backup">另一设备抢先提交会话备份</button>
+        <button type="button" class="btn btn-sm" data-act="run-auto-backup">触发自动备份队列</button>
       </div>
       <div class="review-row">
         <span class="review-tag">评审模拟栏</span>
@@ -324,6 +325,9 @@
       head = `${tr('privacyTest')} · ${esc(tool.name)}`;
       body = `
         <p style="margin-top:0;font-size:13px;color:var(--text-2)">${tr('', '选择虚构输入样本发送至托管网关，实际处置结果严格由服务端目标账号策略计算：', 'Send fictional payload; disposition is computed from target account policy:')}</p>
+        <div class="callout ok" style="font-size:12px;padding:7px 11px">
+          <strong>${tr('', '合规探针通道', 'Probe Transport')}${sep}</strong><code>https://127.0.0.1:8769/device/verifications</code>（${tr('', '使用设备会话鉴权，绝不越界访问 8766 管理口，兼容 Codex auth.json', 'Device session auth on 8769 — never touches 8766 admin port')}）
+        </div>
         ${acct ? `<div class="callout">${tr('', '磁盘生效目标账号', 'Live Target')}: <strong>${esc(acct.name)}</strong> · ${tr('', '秘密策略', 'Secret')}: <strong>${esc(acct.secretPolicy)}</strong> · ${tr('', '身份策略', 'Identity')}: <strong>${esc(acct.identityPolicy)}</strong></div>` : ''}
         <div class="grid" style="gap:10px">
           <div class="panel panel-pad"><div class="row-between"><div><strong>${tr('', '样本 1：普通无敏感文本', 'Sample 1: Normal Text')}</strong><div class="row-sub">${tr('', '不含邮箱或密钥', 'No sensitive tokens')}</div></div><button type="button" class="btn btn-sm btn-primary" data-act="run-privacy-sample" data-tool="${tool.id}" data-payload="normal">${tr('', '发送样本', 'Send')}</button></div></div>
@@ -370,7 +374,8 @@
 
     else if (d.type === 'server-account-detail') {
       const a = state.serverAccounts.find((x) => x.id === d.accountId);
-      const refs = state.clients.filter((c) => c.authorizedAccounts.includes(a.id));
+      const refs = state.clients.filter((c) => c.status !== 'revoked' && c.authorizedAccounts.includes(a.id));
+      const revokedRefs = state.clients.filter((c) => c.status === 'revoked' && c.authorizedAccounts.includes(a.id));
       head = `${tr('', '账号详情', 'Account Details')} · ${esc(a.name)}`;
       body = `
         <div class="panel panel-pad" style="margin-bottom:12px">
@@ -378,7 +383,7 @@
           <div style="margin-bottom:6px"><strong>${tr('', '协议与根地址', 'Protocol & URL')}${sep}</strong><code>${esc(a.protocol)}</code> · <code>${esc(a.baseUrl)}</code></div>
           <div style="margin-bottom:6px"><strong>${tr('', '默认模型（预填源）', 'Default Model')}${sep}</strong><code>${esc(a.defaultModel)}</code></div>
           <div style="margin-bottom:6px"><strong>${tr('', '隐私策略', 'Privacy Policy')}${sep}</strong>${tr('', '秘密', 'Secret')} <strong>${esc(a.secretPolicy)}</strong> · ${tr('', '身份', 'Identity')} <strong>${esc(a.identityPolicy)}</strong></div>
-          <div><strong>${tr('', '授权引用设备', 'Authorized Devices')} (${refs.length})${sep}</strong>${refs.length ? refs.map((c) => `${esc(c.name)} (<code>${esc(c.id)}</code>)`).join('、') : tr('', '无', 'None')}</div>
+          <div><strong>${tr('', '有效引用设备（排除已撤销）', 'Active Authorized Devices')} (${refs.length})${sep}</strong>${refs.length ? refs.map((c) => `${esc(c.name)} (<code>${esc(c.id)}</code>)`).join('、') : tr('', '无', 'None')}${revokedRefs.length ? `<div style="font-size:11.5px;color:var(--text-3);margin-top:4px">${tr('', `已排除 ${revokedRefs.length} 台历史已撤销设备`, `${revokedRefs.length} revoked legacy devices excluded`)}</div>` : ''}</div>
         </div>`;
       foot = `
         <button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>
@@ -453,7 +458,8 @@
           <div style="margin-bottom:6px"><strong>${tr('', '授权账号范围', 'Authorized Accounts')}${sep}</strong>${dev.authorizedAccounts.length ? dev.authorizedAccounts.map((id) => esc(acctNameById.get(id) || id)).join('、') : tr('', '无授权（0 个账号）', 'None (0 accounts)')}</div>
           ${dev.status === 'active' ? `
             <div style="margin-bottom:6px"><strong>${tr('', '设备会话到期', 'Session Expires')}${sep}</strong><code>${esc(global.TMFormatTime(dev.sessionExpiresAtMs))}</code></div>
-            <div><strong>${tr('', '当前 7 天网关 Key', 'Active Gateway Key')}${sep}</strong>Gen-${dev.currentGen} · ${tr('', '到期', 'Expires')} <code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code></div>` : ''}
+            <div style="margin-bottom:6px"><strong>${tr('', '当前 7 天网关 Key', 'Active Gateway Key')}${sep}</strong>Gen-${dev.currentGen} · ${tr('', '到期', 'Expires')} <code>${esc(activeKey ? global.TMFormatTime(activeKey.expiresAtMs) : '—')}</code></div>` : ''}
+          <div><strong>${tr('', '同步作用域 (8769 /sync/*)', 'Sync Scope (8769)')}${sep}</strong><span class="pill ${dev.syncStatus === 'active' ? 'ok' : dev.syncStatus === 'revoked' ? 'danger' : 'muted'}">${dev.syncStatus === 'active' ? `✓ ${esc(dev.syncTokenMasked || '已开通')}` : dev.syncStatus === 'revoked' ? tr('', '✕ 已吊销', '✕ Revoked') : (dev.syncEnabled ? tr('', '激活时自动开通', 'Auto on Activate') : tr('', '未授权', 'Disabled'))}</span></div>
           ${dev.activationCode && !dev.codeUsed && !dev.codeInvalidated ? `
             <div class="callout ok" style="margin-top:10px;margin-bottom:0">
               <div class="row-between">
@@ -469,6 +475,7 @@
       foot = `
         <button type="button" class="btn" data-act="close-drawer">${tr('close')}</button>
         <button type="button" class="btn" data-act="open-edit-client" data-id="${dev.id}">${tr('', '编辑授权', 'Edit Access')}</button>
+        ${dev.status === 'active' && dev.syncStatus === 'active' ? `<button type="button" class="btn btn-danger" data-act="revoke-client-sync" data-id="${dev.id}">${tr('', '仅吊销同步凭据', 'Revoke Sync Only')}</button>` : ''}
         ${dev.status !== 'revoked' ? `<button type="button" class="btn" data-act="reissue-code" data-id="${dev.id}">${tr('', '重发激活码', 'Reissue Code')}</button>` : ''}
         ${dev.status !== 'revoked' ? `<button type="button" class="btn btn-danger" data-act="open-confirm-revoke" data-id="${dev.id}">${tr('', '撤销此设备', 'Revoke Device')}</button>` : ''}`;
     }
@@ -497,8 +504,14 @@
       head = dev ? `${tr('', '编辑设备授权', 'Edit Device Access')} · ${esc(dev.name)} (${esc(dev.id)})` : tr('', '创建客户端设备', 'Create Client Device');
       body = `
         ${!dev ? `<div class="field"><label for="cc-name">${tr('', '设备名称（服务端自动分配唯一 ID 并生成高熵一次性激活码）', 'Device Name')}</label><input id="cc-name" data-autofocus class="input" value="" placeholder="${tr('', '例如：MacBook Air', 'e.g. MacBook Air')}" /></div>` : ''}
-        <div class="field"><label>${tr('', '授权账号（可留空为零授权）', 'Authorized Accounts (0 allowed)')}</label>
+        <div class="field"><label>${tr('', '授权账号（激活后客户端自动下发对应托管线路）', 'Authorized Accounts (Auto-provisioned on activation)')}</label>
           ${state.serverAccounts.map((a) => `<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" class="cc-acct" value="${a.id}" ${dev ? (dev.authorizedAccounts.includes(a.id) ? 'checked' : '') : ''} /> ${esc(a.name)}</label>`).join('')}
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:600">
+            <input type="checkbox" id="cc-sync" ${!dev || dev.syncEnabled !== false ? 'checked' : ''} />
+            ${tr('', '激活时一并签发会话与技能同步作用域（8769 /sync/*，可事后独立吊销）', 'Auto-grant Sync Scope (8769 /sync/*) on activation')}
+          </label>
         </div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="${dev ? 'do-edit-client' : 'do-create-client'}" data-id="${dev ? dev.id : ''}">${tr('save')}</button>`;
     }
@@ -569,6 +582,19 @@
       head = d.direction === 'pull' ? tr('', '确认从远端覆盖本机技能', 'Confirm Restore From Remote') : tr('', '确认将本机技能上传至远端', 'Confirm Upload To Remote');
       body = `<p style="margin-top:0">${esc(sk.name)} (<code>${esc(sk.dir)}</code>)</p><div class="callout warn">${tr('', `已绑定比较快照（本地 ${d.expectedLocalHash} / 远端 ${d.expectedRemoteHash}）。确认时若任一侧发生变化将自动中止。`, `Bound to compare digests (local ${d.expectedLocalHash} / remote ${d.expectedRemoteHash}).`)}</div>`;
       foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="confirm-skill-sync" data-id="${sk.id}" data-dir="${d.direction}" data-lhash="${esc(d.expectedLocalHash)}" data-rhash="${esc(d.expectedRemoteHash)}">${tr('', '确认覆盖', 'Confirm')}</button>`;
+    }
+
+    else if (d.type === 'workspace-map') {
+      const ws = (state.workspaces || []).find((w) => w.id === d.wsId);
+      head = `${tr('', '工作区本机路径映射', 'Workspace Local Path Mapping')} · ${esc(ws ? ws.name : d.wsId)}`;
+      body = ws ? `
+        <div class="panel panel-pad" style="margin-bottom:12px">
+          <div style="margin-bottom:6px"><strong>${tr('', '规范工作区 ID', 'Canonical ID')}${sep}</strong><code>${esc(ws.id)}</code></div>
+          <div style="margin-bottom:6px"><strong>${tr('', 'Git 远端指纹', 'Git Remote')}${sep}</strong><code>${esc(ws.gitRemote)}</code> · branch <code>${esc(ws.branch)}</code></div>
+          <div style="font-size:12px;color:var(--text-3)">${tr('', '跨机同步会话通过规范工作区 ID 归一化，按本机映射路径精准续聊，避免按裸目录名冲突或错配。', 'Cross-machine sessions match by canonical workspace ID and resolve to your mapped local directory.')}</div>
+        </div>
+        <div class="field"><label for="ws-local-path">${tr('', '本机工作区路径', 'Local Directory Path')}</label><input id="ws-local-path" data-autofocus class="input" value="${esc(ws.localPath)}" /></div>` : '';
+      foot = `<button type="button" class="btn" data-act="close-drawer">${tr('cancel')}</button><button type="button" class="btn btn-primary" data-act="save-ws-map" data-ws="${esc(d.wsId)}">${tr('save')}</button>`;
     }
 
     else if (d.type === 'manual-copy') {
@@ -736,6 +762,16 @@
       case 'rescan-skill-tool': actions.rescanSkillTool(el.dataset.skill, el.dataset.tool); break;
       case 'save-srv-url': actions.updateMiniServerUrl(document.getElementById('mini-srv-url')?.value); break;
       case 'query-device-identity': actions.queryDeviceIdentity(); break;
+      case 'refresh-device-session': actions.refreshDeviceSession(el.dataset.dev); break;
+      case 'grant-sync-scope': actions.grantDeviceSyncScope(el.dataset.dev); break;
+      case 'apply-all-managed': actions.applyAllManagedRoutes(); break;
+      case 'run-auto-backup': actions.runAutoBackupNow(); break;
+      case 'toggle-ab-enabled': actions.updateAutoBackupConfig({ enabled: !(state.autoBackup && state.autoBackup.enabled) }); break;
+      case 'toggle-ab-sessions': actions.updateAutoBackupConfig({ includeSessions: !(state.autoBackup && state.autoBackup.includeSessions) }); break;
+      case 'toggle-ab-skills': actions.updateAutoBackupConfig({ includeSkills: !(state.autoBackup && state.autoBackup.includeSkills) }); break;
+      case 'toggle-ab-exclude-ws': actions.toggleExcludedWorkspace(el.dataset.ws); break;
+      case 'open-ws-map': actions.openDrawer({ type: 'workspace-map', wsId: el.dataset.ws, dirty: false }); break;
+      case 'save-ws-map': actions.updateWorkspaceLocalPath(el.dataset.ws, document.getElementById('ws-local-path')?.value); actions.closeDrawer(); break;
       case 'unbind-mini': actions.unbindMiniDevice(); break;
       case 'mini-activate': actions.activateMiniDevice(document.getElementById('mini-act-code')?.value); break;
       case 'mini-pair-backup': actions.completeBackupPairing(document.getElementById('mini-bkp-token')?.value); break;
@@ -787,14 +823,18 @@
       case 'open-confirm-revoke': actions.openDrawer({ type: 'confirm-revoke-client', devId: el.dataset.id }); break;
       case 'open-create-client': actions.openDrawer({ type: 'create-client', dirty: false }); break;
       case 'open-edit-client': actions.openDrawer({ type: 'edit-client', devId: el.dataset.id, dirty: false }); break;
+      case 'client-filter': actions.setClientFilterStatus(el.dataset.status); break;
+      case 'revoke-client-sync': actions.revokeClientSyncScope(el.dataset.id); if (state.drawer && state.drawer.type === 'client-detail') actions.openDrawer({ type: 'client-detail', devId: el.dataset.id }); break;
       case 'do-create-client': {
         const accts = [...document.querySelectorAll('.cc-acct:checked')].map((x) => x.value);
-        actions.createClientDevice(document.getElementById('cc-name')?.value, accts);
+        const syncEnabled = document.getElementById('cc-sync')?.checked !== false;
+        actions.createClientDevice(document.getElementById('cc-name')?.value, accts, { syncEnabled });
         break;
       }
       case 'do-edit-client': {
         const accts = [...document.querySelectorAll('.cc-acct:checked')].map((x) => x.value);
-        actions.updateClientAccounts(el.dataset.id, accts);
+        const syncEnabled = document.getElementById('cc-sync')?.checked !== false;
+        actions.updateClientAccounts(el.dataset.id, accts, { syncEnabled });
         break;
       }
       case 'reissue-code': actions.reissueActivationCode(el.dataset.id); actions.openDrawer({ type: 'client-detail', devId: el.dataset.id }); break;
@@ -812,6 +852,7 @@
     const { actions } = global.TM;
     const state = global.TM.getState();
     if (id === 'lang-select') actions.setLang(e.target.value);
+    else if (id === 'ab-trigger') actions.updateAutoBackupConfig({ triggerMode: e.target.value });
     else if (id === 'sf-tool') { state.sessionFilterTool = e.target.value; render(); }
     else if (id === 'sf-proj') { state.sessionFilterProject = e.target.value; render(); }
     else if (id === 'sf-src') { state.sessionFilterSource = e.target.value; render(); }

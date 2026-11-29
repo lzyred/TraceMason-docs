@@ -624,4 +624,167 @@ test('8. Daily-UI defaults: mixed Providers (healthy/failed/untested), failed re
   assert.ok(provHtml.length > 300);
 });
 
+// =========================================================================
+// v0.0.1-r2 UPGRADES: Unified Single Pairing, Auto-Provisioning, Sync Isolation,
+// Audit Fixes, Auto-Backup Engine, Canonical Git Workspaces & Sliding Session Refresh
+// =========================================================================
+test('9A. Unified single activation atomically issues Gateway + Sync scopes (zero plaintext persisted), auto-provisions routes, and supports 1-click applyAllManagedRoutes', () => {
+  const sharedStore = new Map();
+  const h1 = createHarness(sharedStore);
+  const { TM } = h1.ctx;
+
+  TM.actions.createClientDevice('MacBook Pro M4', ['acct-a', 'acct-b', 'acct-c'], { syncEnabled: true });
+  const created = TM.getState().clients[0];
+  const rawCode = created.activationCode;
+  TM.actions.activateMiniDevice(rawCode);
+
+  const st = TM.getState();
+  assert.strictEqual(st.miniClientId, created.id);
+  assert.strictEqual(created.status, 'active');
+  assert.strictEqual(created.syncStatus, 'active', 'sync scope auto-activated in single step');
+  assert.ok(created.syncTokenHash && created.syncTokenHash.length === 64, 'sync token SHA-256 digest stored');
+  assert.ok(created.syncTokenMasked && created.syncTokenMasked.startsWith('tmsync_****'), 'masked sync preview stored');
+  assert.strictEqual(st.backupPairing.miniPaired, true, 'backup sync immediately paired without second manual pairing');
+
+  // Verify NO plaintext activation code or raw sync token leaked into localStorage!
+  const rawJson = sharedStore.get('tracemason_v001_clean_state_v4');
+  assert.strictEqual(rawJson.includes(rawCode), false, 'raw activation code absent from localStorage');
+  assert.strictEqual(/tmsync_[A-Za-z0-9_-]{12,}/.test(rawJson), false, 'raw sync token absent from localStorage');
+
+  // Verify assigned Provider accounts auto-provisioned into managed CLI routes!
+  for (const [tid, acctId] of [['codex', 'acct-a'], ['claude', 'acct-b'], ['gemini', 'acct-c']]) {
+    const rt = st.tools[tid].routes.find((r) => r.mode === 'managed' && r.accountId === acctId);
+    assert.ok(rt && rt.autoProvisioned === true, `${tid} auto-provisioned route for ${acctId}`);
+    assert.strictEqual(rt.deviceId, created.id);
+    assert.strictEqual(rt.gatewayKeyGen, 1);
+  }
+
+  // One-click apply all managed routes across installed CLIs!
+  const applied = TM.actions.applyAllManagedRoutes();
+  assert.strictEqual(applied, 3, 'all 3 installed CLIs switched to managed routes in 1 click');
+  assert.strictEqual(JSON.stringify(TM.getManagedToolIds(created.id).sort()), JSON.stringify(['claude', 'codex', 'gemini']));
+
+  // Removing acct-b grant flags claude managed route without silently deleting it
+  TM.actions.updateClientAccounts(created.id, ['acct-a', 'acct-c']);
+  const claudeManaged = st.tools.claude.routes.find((r) => r.mode === 'managed' && r.accountId === 'acct-b');
+  assert.strictEqual(claudeManaged.revokedGrant, true, 'removed grant clearly flagged on managed route');
+});
+
+test('9B. Independent Sync Scope revocation blocks backup sync WITHOUT breaking active CLI gateway forwarding', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+
+  TM.actions.createClientDevice('Split Scope Mac', ['acct-a'], { syncEnabled: true });
+  const dev = TM.getState().clients[0];
+  TM.actions.activateMiniDevice(dev.activationCode);
+  TM.actions.applyAllManagedRoutes();
+  assert.strictEqual(TM.getState().backupPairing.miniPaired, true);
+
+  // Independently revoke ONLY sync scope!
+  TM.actions.revokeClientSyncScope(dev.id);
+  assert.strictEqual(dev.status, 'active', 'device stays active');
+  assert.strictEqual(dev.syncStatus, 'revoked', 'sync scope revoked');
+  assert.strictEqual(TM.getState().backupPairing.miniPaired, false, 'backup sync blocked');
+
+  // Auto-backup now refuses to run
+  const abRes = TM.actions.runAutoBackupNow();
+  assert.strictEqual(abRes.ok, false);
+  assert.strictEqual(abRes.reason, 'unpaired');
+
+  // Active 7-day gateway key CLI forwarding MUST STILL SUCCEED!
+  const beforeUp = TM.getState().metrics.gatewayUpstreamResponses;
+  TM.actions.runCliVerify('codex', 'normal');
+  assert.strictEqual(TM.getState().tools.codex.lastVerify.ok, true);
+  assert.strictEqual(TM.getState().metrics.gatewayUpstreamResponses, beforeUp + 1);
+});
+
+test('9C. Audit fixes: Provider refCount excludes revoked devices, Client status filter works, Gateway separates Proxy vs Provider Test KPI', () => {
+  const { ctx } = createHarness();
+  const { TM, TMServiceViews } = ctx;
+  const st = TM.getState();
+
+  // Seeded dev-0004 is revoked with ['acct-a', 'acct-b']; active dev-0001 has ['acct-a', 'acct-b', 'acct-c']
+  const revokedDev = st.clients.find((c) => c.id === 'dev-0004');
+  assert.strictEqual(revokedDev.status, 'revoked');
+  const provHtml = TMServiceViews.render({ ...st, serverNav: 'providers' });
+  // acct-a is referenced by dev-0001 (active) + dev-0004 (revoked) => MUST display 引用设备：1 (NOT 2!)
+  const acctASection = provHtml.slice(provHtml.indexOf('OpenAI 生产账号'), provHtml.indexOf('Anthropic 预发账号'));
+  assert.ok(acctASection.includes('引用设备：1'), 'Provider refCount MUST exclude revoked devices');
+
+  // Client status filter works
+  TM.actions.setClientFilterStatus('revoked');
+  const revokedOnlyHtml = TMServiceViews.render({ ...TM.getState(), serverNav: 'clients' });
+  assert.ok(revokedOnlyHtml.includes('dev-0004'));
+  assert.strictEqual(revokedOnlyHtml.includes('dev-0001'), false);
+
+  // Gateway KPI splits Proxy Forwarded vs Provider Test Calls
+  const testsBefore = st.metrics.providerTestCalls;
+  TM.actions.openAccountTestDrawer('acct-a');
+  TM.actions.runServerAccountTest('acct-a', 'gpt-5.2-codex', 'ping');
+  assert.strictEqual(st.metrics.providerTestCalls, testsBefore + 1);
+  const gwHtml = TMServiceViews.render({ ...st, serverNav: 'gateway' });
+  assert.ok(gwHtml.includes('Provider 账号测试（独立口径）'));
+});
+
+test('9D. Configurable Auto-Backup Engine respects workspace exclusions, skips conflicted skills, and preserves local branch on HTTP 409', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+
+  // Grant sync scope over active 8769 session (no manual token copy needed!)
+  const grant = TM.actions.grantDeviceSyncScope('dev-0001');
+  assert.strictEqual(grant.ok, true);
+  assert.strictEqual(TM.getState().backupPairing.miniPaired, true);
+
+  // Exclude TraceMason-App workspace so sess-claude-01 (unsaved local) is skipped
+  TM.actions.toggleExcludedWorkspace('ws-tm-app');
+
+  // Create a concurrent peer commit on sess-codex-01 AND a local edit so auto-backup hits HTTP 409!
+  TM.actions.simulateOtherDeviceSessionBackup('sess-codex-01');
+  TM.actions.appendSessionMessage('sess-codex-01');
+
+  const res = TM.actions.runAutoBackupNow();
+  assert.strictEqual(res.ok, true);
+  assert.ok(res.syncedSessions >= 1, 'eligible unsaved local sessions backed up');
+  assert.strictEqual(res.conflicts, 1, 'peer-conflicted session flagged HTTP 409 without overwriting');
+  assert.strictEqual(res.syncedSkills, 1, 'non-conflicted skill-verify-gate synced');
+  assert.strictEqual(res.skippedConflictedSkills, 1, 'nameConflict skill-config-safe skipped safely');
+
+  const excludedSess = TM.getState().sessions.find((s) => s.id === 'sess-claude-01');
+  assert.strictEqual(excludedSess.hasUnsavedLocalChanges, true, 'excluded workspace session untouched');
+  const conflictedSess = TM.getState().sessions.find((s) => s.id === 'sess-codex-01');
+  assert.ok(conflictedSess.lastBackupConflict, '409 conflict recorded on local session');
+});
+
+test('9E. Canonical Git Workspaces & Local Path Mapping normalize all sessions cleanly', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+  const st = TM.getState();
+
+  assert.ok(st.sessions.every((s) => s.workspaceId && s.workspaceName && s.gitRemote), 'every session carries canonical Git workspace metadata');
+  TM.actions.updateWorkspaceLocalPath('ws-pay-core', '~/Work/acme/pay-core');
+  const paySessions = st.sessions.filter((s) => s.workspaceId === 'ws-pay-core');
+  assert.ok(paySessions.length >= 1);
+  assert.ok(paySessions.every((s) => s.dir === '~/Work/acme/pay-core'), 'workspace path mapping applied across matching sessions');
+});
+
+test('9F. 30-day sliding session refresh extends expiry without interrupting active 7-day gateway key', () => {
+  const { ctx } = createHarness();
+  const { TM } = ctx;
+  const dev = TM.getState().clients.find((c) => c.id === 'dev-0001');
+  const oldExp = dev.sessionExpiresAtMs;
+
+  // Advance clock 25 days (session still valid with 5 days left)
+  TM.actions.advanceSimClockMs(25 * 86400 * 1000);
+  const res = TM.actions.refreshDeviceSession('dev-0001');
+  assert.strictEqual(res.ok, true);
+  assert.ok(dev.sessionExpiresAtMs > oldExp, 'session expiry extended by 30d from current sim clock');
+  assert.strictEqual(dev.currentGen, 1, 'active gateway key generation undisturbed');
+
+  // Expired session MUST reject sliding refresh
+  TM.actions.triggerSessionOnlyExpired();
+  const resExp = TM.actions.refreshDeviceSession('dev-0001');
+  assert.strictEqual(resExp.ok, false);
+  assert.strictEqual(resExp.code, '401');
+});
+
 console.log(`\nALL ${passed} AUTOMATED REPAIR VERIFICATION TESTS PASSED!`);

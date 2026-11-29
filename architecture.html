@@ -1,165 +1,482 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="handoff.html">工作交接</a> · <a href="delivery.html">九项接口、实现差异与验收条件</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a> · <a href="rotation-spec.html">七天轮换状态表</a> · <a href="session-skill-sync-spec.html">会话与技能同步契约</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
-<section><h2>部署与信任边界<small>源码基线</small></h2><ul>
-<li><b>管理浏览器</b><span>账号与设备管理 →</span><b>8766 · 管理 API</b></li>
-<li><b>本机程序</b><span>按账号转发 →</span><b>8768 · 本机代理</b></li>
-<li><b>Mini 或托管 CLI</b><span>设备会话或网关 Key →</span><b>8769 · 设备入口</b></li>
-<li><b>Mini 备份</b><span>独立配对 Bearer →</span><b>8766 · sync</b></li>
-<li><b>直连 CLI</b><span>本机直连凭据 →</span><b>上游 API</b></li>
-</ul><p>默认 Compose 绑定回环。支持 HTTP；异机部署须使用对端可达地址。管理域与备份共用监听器，开放设备入口不会自动开放备份。详见 <a href="deploy-settings-spec.html">部署拓扑与双端设置规范</a> 与 <a href="device-auth-spec.html">设备身份与授权状态表</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;管理浏览器&quot;]
-  n1[&quot;8766 · 管理 API&quot;]
-  n0 --&gt;|&quot;账号与设备管理&quot;| n1
-  n2[&quot;本机程序&quot;]
-  n3[&quot;8768 · 本机代理&quot;]
-  n2 --&gt;|&quot;按账号转发&quot;| n3
-  n4[&quot;Mini 或托管 CLI&quot;]
-  n5[&quot;8769 · 设备入口&quot;]
-  n4 --&gt;|&quot;设备会话或网关 Key&quot;| n5
-  n6[&quot;Mini 备份&quot;]
-  n7[&quot;8766 · sync&quot;]
-  n6 --&gt;|&quot;独立配对 Bearer&quot;| n7
-  n8[&quot;直连 CLI&quot;]
-  n9[&quot;上游 API&quot;]
-  n8 --&gt;|&quot;本机直连凭据&quot;| n9</pre></details></section>
-<section><h2>Provider 底座与模型网关<small>目标调用顺序</small></h2><ul>
-<li><b>管理台选账号</b><span>以上游账号鉴权分页取模型 →</span><b>账号模型目录</b></li>
-<li><b>管理员选模型</b><span>保留实际模型 ID →</span><b>生成测试</b></li>
-<li><b>托管请求</b><span>验证 Key、账号授权与启用态 →</span><b>设备授权</b></li>
-<li><b>设备授权</b><span>按该账号策略处置 →</span><b>隐私检查</b></li>
-<li><b>隐私检查</b><span>放行或脱敏后发送 →</span><b>Provider 适配器</b></li>
-<li><b>隐私检查</b><span>拦截时外发零次 →</span><b>审计记录</b></li>
-<li><b>Provider 适配器</b><span>协议、地址与凭据注入 →</span><b>上游模型 API</b></li>
-<li><b>处置详情</b><span>按请求 ID 查结果 →</span><b>审计记录</b></li>
-</ul><p>目录成功与生成成功分别记录。上游凭据留在 Server；客户端仅取得获准账号及设备凭据。三路径鉴权、脱敏、拦截与审计对照见 <a href="privacy-audit-spec.html">网关与隐私三路径规范</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;管理台选账号&quot;]
-  n1[&quot;账号模型目录&quot;]
-  n0 --&gt;|&quot;以上游账号鉴权分页取模型&quot;| n1
-  n2[&quot;管理员选模型&quot;]
-  n3[&quot;生成测试&quot;]
-  n2 --&gt;|&quot;保留实际模型 ID&quot;| n3
-  n4[&quot;托管请求&quot;]
-  n5[&quot;设备授权&quot;]
-  n4 --&gt;|&quot;验证 Key、账号授权与启用态&quot;| n5
-  n6[&quot;隐私检查&quot;]
-  n5 --&gt;|&quot;按该账号策略处置&quot;| n6
-  n7[&quot;Provider 适配器&quot;]
-  n6 --&gt;|&quot;放行或脱敏后发送&quot;| n7
-  n8[&quot;审计记录&quot;]
-  n6 --&gt;|&quot;拦截时外发零次&quot;| n8
-  n9[&quot;上游模型 API&quot;]
-  n7 --&gt;|&quot;协议、地址与凭据注入&quot;| n9
-  n10[&quot;处置详情&quot;]
-  n10 --&gt;|&quot;按请求 ID 查结果&quot;| n8</pre></details></section>
-<section><h2>本机配置与生效<small>目标状态转换</small></h2><ul>
-<li><b>启动或刷新</b><span>定位可执行文件 →</span><b>CLI 可用性</b></li>
-<li><b>工具配置目录</b><span>各适配器独立读取 →</span><b>配置快照</b></li>
-<li><b>编辑草稿</b><span>比较快照与目标 →</span><b>差异预览</b></li>
-<li><b>用户确认</b><span>先重验磁盘快照 →</span><b>备份与写入</b></li>
-<li><b>写入成功</b><span>回读一致后更新 →</span><b>生效配置</b></li>
-<li><b>部分失败</b><span>保留错误与重试入口 →</span><b>恢复原快照</b></li>
-</ul><p>Codex 读取 <code>config.toml</code> 与 <code>auth.json</code>（仅写 <code>config.toml</code>，不覆写官方登录），Claude Code 使用 <code>settings.json</code>，Gemini CLI 使用 <code>.env</code> 与 <code>settings.json</code> 双文件事务。取消与复制均不触发写盘。详见 <a href="cli-takeover.html">三款 CLI 接管对照表与测试矩阵</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;启动或刷新&quot;]
-  n1[&quot;CLI 可用性&quot;]
-  n0 --&gt;|&quot;定位可执行文件&quot;| n1
-  n2[&quot;工具配置目录&quot;]
-  n3[&quot;配置快照&quot;]
-  n2 --&gt;|&quot;各适配器独立读取&quot;| n3
-  n4[&quot;编辑草稿&quot;]
-  n5[&quot;差异预览&quot;]
-  n4 --&gt;|&quot;比较快照与目标&quot;| n5
-  n6[&quot;用户确认&quot;]
-  n7[&quot;备份与写入&quot;]
-  n6 --&gt;|&quot;先重验磁盘快照&quot;| n7
-  n8[&quot;写入成功&quot;]
-  n9[&quot;生效配置&quot;]
-  n8 --&gt;|&quot;回读一致后更新&quot;| n9
-  n10[&quot;部分失败&quot;]
-  n11[&quot;恢复原快照&quot;]
-  n10 --&gt;|&quot;保留错误与重试入口&quot;| n11</pre></details></section>
-<section><h2>设备激活与七天凭据<small>目标时序</small></h2><ul>
-<li><b>管理员</b><span>按稳定 ID 签发激活码 →</span><b>设备与授权</b></li>
-<li><b>Mini</b><span>一次激活换会话与临时 Key →</span><b>设备入口</b></li>
-<li><b>剩余不超过一天</b><span>同一操作幂等续领 →</span><b>待确认代次</b></li>
-<li><b>活动或状态未知</b><span>保留待办并延后写入 →</span><b>等待空闲</b></li>
-<li><b>受管工具空闲</b><span>逐工具写入、回读、真实请求 →</span><b>新代次验证</b></li>
-<li><b>全部受管工具通过</b><span>校验授权 revision 后退役旧代 →</span><b>服务端确认</b></li>
-<li><b>零受管工具</b><span>已定案：延后确认，不自动 ACK →</span><b>等待确认</b></li>
-</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零受管 CLI 策略已于 2026-11-27 拍板定案：保留待确认态、不自动 ACK、允许旧 Key 自然到期。详见 <a href="rotation-spec.html">七天临时 Key 轮换状态表与组合时序</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;管理员&quot;]
-  n1[&quot;设备与授权&quot;]
-  n0 --&gt;|&quot;按稳定 ID 签发激活码&quot;| n1
-  n2[&quot;Mini&quot;]
-  n3[&quot;设备入口&quot;]
-  n2 --&gt;|&quot;一次激活换会话与临时 Key&quot;| n3
-  n4[&quot;剩余不超过一天&quot;]
-  n5[&quot;待确认代次&quot;]
-  n4 --&gt;|&quot;同一操作幂等续领&quot;| n5
-  n6[&quot;活动或状态未知&quot;]
-  n7[&quot;等待空闲&quot;]
-  n6 --&gt;|&quot;保留待办并延后写入&quot;| n7
-  n8[&quot;受管工具空闲&quot;]
-  n9[&quot;新代次验证&quot;]
-  n8 --&gt;|&quot;逐工具写入、回读、真实请求&quot;| n9
-  n10[&quot;全部受管工具通过&quot;]
-  n11[&quot;服务端确认&quot;]
-  n10 --&gt;|&quot;校验授权 revision 后退役旧代&quot;| n11
-  n12[&quot;零受管工具&quot;]
-  n13[&quot;等待确认&quot;]
-  n12 --&gt;|&quot;候选：延后确认&quot;| n13</pre></details></section>
-<section><h2>会话、技能与版本恢复<small>目标时序</small></h2><ul>
-<li><b>原生会话或技能</b><span>按工具、项目及标识发现 →</span><b>Mini 本机索引</b></li>
-<li><b>本机选择</b><span>比较文件摘要与远端基准 →</span><b>差异预览</b></li>
-<li><b>确认备份</b><span>配对令牌授权并校验摘要 →</span><b>分块存储</b></li>
-<li><b>提交清单</b><span>比较 base，分配 revision →</span><b>版本记录</b></li>
-<li><b>基准冲突</b><span>返回 409，保留本地 →</span><b>重新比较</b></li>
-<li><b>选择版本</b><span>校验摘要后落盘 →</span><b>本机恢复</b></li>
-<li><b>本机恢复</b><span>继续会话或核验技能发现 →</span><b>原 CLI</b></li>
-</ul><p>已落实 <code>GET /sync/history/{id}</code> 倒序历史列表与 <code>device_sync.py</code> 稳定 <code>device_id</code> 兼容迁移，详见 <a href="session-skill-sync-spec.html">会话与技能同步冲突及历史契约</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;原生会话或技能&quot;]
-  n1[&quot;Mini 本机索引&quot;]
-  n0 --&gt;|&quot;按工具、项目及标识发现&quot;| n1
-  n2[&quot;本机选择&quot;]
-  n3[&quot;差异预览&quot;]
-  n2 --&gt;|&quot;比较文件摘要与远端基准&quot;| n3
-  n4[&quot;确认备份&quot;]
-  n5[&quot;分块存储&quot;]
-  n4 --&gt;|&quot;配对令牌授权并校验摘要&quot;| n5
-  n6[&quot;提交清单&quot;]
-  n7[&quot;版本记录&quot;]
-  n6 --&gt;|&quot;比较 base，分配 revision&quot;| n7
-  n8[&quot;基准冲突&quot;]
-  n9[&quot;重新比较&quot;]
-  n8 --&gt;|&quot;返回 409，保留本地&quot;| n9
-  n10[&quot;选择版本&quot;]
-  n11[&quot;本机恢复&quot;]
-  n10 --&gt;|&quot;校验摘要后落盘&quot;| n11
-  n12[&quot;原 CLI&quot;]
-  n11 --&gt;|&quot;继续会话或核验技能发现&quot;| n12</pre></details></section>
-<section><h2>数据归属与标识<small>源码基线与目标</small></h2><ul>
-<li><b>设备 ID</b><span>通过 grants 多对多关联 →</span><b>账号 ID</b></li>
-<li><b>设备 ID</b><span>按 client 与 generation 唯一 →</span><b>网关 Key 代次</b></li>
-<li><b>账号 ID</b><span>服务端凭据存储 →</span><b>上游密钥</b></li>
-<li><b>备份对象 ID</b><span>按 id 与 revision 唯一 →</span><b>修订清单</b></li>
-<li><b>修订清单</b><span>文件引用 SHA-256 分块 →</span><b>内容块</b></li>
-<li><b>本机偏好</b><span>语言、Debug 和工具目录 →</span><b>Mini 设置</b></li>
-<li><b>Debug 日志</b><span>仅记录脱敏元数据 →</span><b>本地诊断</b></li>
-</ul><p>备份属于独立认证域。目标设计用稳定标识区分同名设备；已有码、会话、网关 Key 与备份令牌各有用途。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
-  n0[&quot;设备 ID&quot;]
-  n1[&quot;账号 ID&quot;]
-  n0 --&gt;|&quot;通过 grants 多对多关联&quot;| n1
-  n2[&quot;网关 Key 代次&quot;]
-  n0 --&gt;|&quot;按 client 与 generation 唯一&quot;| n2
-  n3[&quot;上游密钥&quot;]
-  n1 --&gt;|&quot;服务端凭据存储&quot;| n3
-  n4[&quot;备份对象 ID&quot;]
-  n5[&quot;修订清单&quot;]
-  n4 --&gt;|&quot;按 id 与 revision 唯一&quot;| n5
-  n6[&quot;内容块&quot;]
-  n5 --&gt;|&quot;文件引用 SHA-256 分块&quot;| n6
-  n7[&quot;本机偏好&quot;]
-  n8[&quot;Mini 设置&quot;]
-  n7 --&gt;|&quot;语言、Debug 和工具目录&quot;| n8
-  n9[&quot;Debug 日志&quot;]
-  n10[&quot;本地诊断&quot;]
-  n9 --&gt;|&quot;仅记录脱敏元数据&quot;| n10</pre></details></section>
-</main></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason v0.0.1-r2 · 双端系统架构与生产级演进设计</title>
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --surface: #ffffff;
+      --surface-2: #f0f5f3;
+      --border: #d2dfda;
+      --text: #14282e;
+      --text-2: #415c63;
+      --text-3: #647f86;
+      --brand: #0c6b58;
+      --brand-bg: #e6f4f0;
+      --amber: #a85d00;
+      --amber-bg: #fef4e4;
+      --red: #b42318;
+      --red-bg: #fef0ef;
+      --blue: #175cd3;
+      --blue-bg: #edf4ff;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.68 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 20px;
+    }
+    .topbar nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; }
+    .topbar a { color: var(--brand); text-decoration: none; font-weight: 500; }
+    .topbar a:hover { text-decoration: underline; }
+    .ver-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 650;
+      background: var(--brand-bg); color: var(--brand); border: 1px solid #b6dfd3;
+    }
+    .hero {
+      background: linear-gradient(135deg, #102a31 0%, #174649 100%);
+      color: #f2f8f6; border-radius: 14px; padding: 28px 30px; margin-bottom: 22px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; }
+    .hero p { margin: 0 0 14px; color: #cce0dc; max-width: 860px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+    .hero-tag {
+      background: rgba(255,255,255,0.12); padding: 4px 10px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .toc {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
+    }
+    .toc a {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; text-decoration: none;
+    }
+    .toc a:hover { border-color: var(--brand); color: var(--brand); }
+    section.card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 22px 24px; margin-bottom: 18px;
+    }
+    section.card h2 {
+      margin: 0 0 6px; font-size: 19px; color: #0e2c33;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    section.card h2 small { font-size: 12px; font-weight: 600; color: var(--brand); background: var(--brand-bg); padding: 2px 9px; border-radius: 999px; }
+    section.card h3 { margin: 18px 0 8px; font-size: 15.5px; color: #163d45; }
+    .lead { margin: 0 0 14px; color: var(--text-2); }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 650; color: #15353c; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+    code { background: #edf4f2; color: #0f3f36; padding: 1px 5px; border-radius: 4px; }
+    pre {
+      background: #10242a; color: #e5f3ef; padding: 14px 16px; border-radius: 8px;
+      overflow-x: auto; line-height: 1.55;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin: 12px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+    .box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 14px 16px;
+    }
+    .box strong { display: block; margin-bottom: 4px; color: #0f3239; }
+    .callout {
+      border-left: 4px solid var(--brand); background: var(--brand-bg);
+      padding: 12px 15px; border-radius: 6px; margin: 12px 0; font-size: 14px;
+    }
+    .callout.warn { border-left-color: var(--amber); background: var(--amber-bg); color: #5c3400; }
+    .callout.danger { border-left-color: var(--red); background: var(--red-bg); color: #6e150e; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 650;
+    }
+    .b-ok { background: var(--brand-bg); color: var(--brand); }
+    .b-warn { background: var(--amber-bg); color: var(--amber); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .b-blue { background: var(--blue-bg); color: var(--blue); }
+    .diagram-wrap {
+      background: #fbfdfc; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; overflow-x: auto; margin: 12px 0;
+    }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; font-size: 13px; color: var(--brand); font-weight: 600; }
+    ul.compact { margin: 6px 0; padding-left: 20px; }
+    ul.compact li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <nav>
+        <a href="index.html">← 统一总入口</a>
+        <a href="design/gemini-vision/index.html">v0.0.1-r2 产品原型</a>
+        <a href="versions/v0.0.1-r1/architecture.html">对照 v0.0.1-r1 基线</a>
+        <a href="delivery.html">九项源码映射</a>
+        <a href="handoff.html">工作交接</a>
+      </nav>
+      <span class="ver-pill">架构版本 v0.0.1-r2 · 2026-11-29</span>
+    </div>
+
+    <header class="hero">
+      <h1>TraceMason <code>v0.0.1-r2</code> · 双端系统架构与生产级演进设计</h1>
+      <p>
+        本版架构设计全面吸收 2026-11-29 深度代码审查发现与用户核心产品反馈，在保留已验证的隐私 Fail-Closed 内核与 Rust 原子配置编辑器的基础上，系统性重构<strong>统一一次设备配对与自动路由下发</strong>、<strong>跨机 8769 HTTPS 数据面统一</strong>、<strong>按真实工作区归一化 Session 与后台自动备份引擎</strong>，并明确后端、数据存储、双端前端与安装安全的生产级工程升级标准。
+      </p>
+      <div class="hero-meta">
+        <span class="hero-tag">统一设备入网（单次激活 · 双 Scope 凭据）</span>
+        <span class="hero-tag">8769 统一 HTTPS 设备通道（Proxy + Device + Sync）</span>
+        <span class="hero-tag">Git Workspace 归一化 + 本地 FTS5 索引</span>
+        <span class="hero-tag">可配置自动备份队列 + 冲突分支保留</span>
+        <span class="hero-tag">生产级技术底座演进规范</span>
+      </div>
+    </header>
+
+    <div class="toc">
+      <a href="#sec-audit">1. 现状诊断 vs 生产级目标</a>
+      <a href="#sec-topology">2. 网络拓扑与信任边界（修复跨机同步）</a>
+      <a href="#sec-enrollment">3. 统一配对、自动路由下发与协议转换</a>
+      <a href="#sec-sync">4. 真实工作区 Session 归类与自动备份引擎</a>
+      <a href="#sec-data-sec">5. 服务端/客户端数据安全与安装生命周期</a>
+      <a href="#sec-cs-contracts">6. C/S 交互全链路契约与审查缺陷清零</a>
+      <a href="#sec-roadmap">7. 工程化升级路线图</a>
+    </div>
+
+    <!-- SECTION 1 -->
+    <section id="sec-audit" class="card">
+      <h2>1. 现状技术水平诊断 vs 生产级目标架构 <small>诚实评估 · 去除技术债</small></h2>
+      <p class="lead">
+        经 2026-11-29 全仓实查，现有 <code>v0.0.1-r1</code> 代码验证了业务边界，但其后端、数据层与双端前端仍处于“手搓原型 / 原始初级阶段”。<code>v0.0.1-r2</code> 将已证明高价值的<strong>Rust <code>config-editor</code> 原子配置内核</strong>与<strong>隐私检测/脱敏规则引擎</strong>保留为长期核心资产，并对其余四层明确生产级架构标准：
+      </p>
+      <table>
+        <thead>
+          <tr><th>技术层</th><th>v0.0.1-r1 现状（原始原型级）</th><th>审查暴露的核心痛点</th><th>v0.0.1-r2 生产级目标架构</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Server 后端</strong></td>
+            <td>裸 <code>aiohttp</code> 手写路由、<code>backup/routes.py</code> 单函数 90 行 <code>if/elif</code>、进程内字典保存活跃任务与 CLI marker、手写 <code>isinstance</code> 校验</td>
+            <td>重启丢失运行态；无类型契约同步；<code>backup</code> 在事件循环中同步跑 SQLite + AES-GCM；管理口仅靠“信任回环 + 裸 <code>/api/session</code>”无真正认证与限流</td>
+            <td><strong>强类型 ASGI（FastAPI + Pydantic v2 + 自动生成 OpenAPI）</strong>；全异步非阻塞数据面（I/O 严格隔离线程池/异步驱动）；统一速率限制、结构化 JSON 日志与 <code>/healthz</code>、<code>/metrics</code> 可观测性；可选管理员密码/Passkey 保护</td>
+          </tr>
+          <tr>
+            <td><strong>数据与同步层</strong></td>
+            <td>3 个互不关联的 SQLite 文件（<code>accounts</code> / <code>privacy</code> / <code>device-sync</code>）、启动期 <code>ALTER TABLE</code> 补丁、128 MiB 分块直接存 SQLite <code>BLOB</code> 且无 GC</td>
+            <td>跨库无外键一致性（备份库不知道设备身份）；大文件膨胀数据库文件；无同步游标与增量队列；客户端无本地索引，搜 2,139 条会话全盘扫原始 JSONL</td>
+            <td><strong>统一关系型元数据层（SQLite WAL 或 PostgreSQL + Alembic 版本化迁移）</strong>；大块密文迁移至<strong>文件系统/对象存储 CAS（带引用计数与孤儿分块 GC）</strong>；客户端内置 <strong>SQLite FTS5 全文索引 + 同步水位游标</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Server 前端</strong></td>
+            <td>零构建原生 JS + <code>innerHTML</code> 大段模板拼接 + 4 个独立 HTML 复制粘贴侧栏</td>
+            <td>无类型检查、无组件复用、DOM 与状态紧耦合、手写 <code>escape()</code> 易埋 XSS 隐患、改一处侧栏需同步改 4 份 HTML</td>
+            <td><strong>TypeScript + Vite 组件化 SPA</strong>（单一应用壳 AppShell + 4 个路由模块 + 由 OpenAPI 自动生成的类型化 API Client + 统一错误边界与 Toast/Drawer 状态库）</td>
+          </tr>
+          <tr>
+            <td><strong>Client Mini</strong></td>
+            <td>无 <code>Package.swift</code>、裸 shell 通配编译、400+ 行巨型 SwiftUI View 混写 I/O 与网络、临时 <code>codesign -</code> 签名、无原生 UI 测试</td>
+            <td>视图层与系统调用紧耦合；无后台文件监听与自动备份；每次升级 ad-hoc 重签易触发 macOS Keychain 凭据异常；macOS 辅助功能拦截导致原生 UI 自动化失明</td>
+            <td><strong>标准 <code>Package.swift</code> / Xcode 多 Target 分层</strong>（<code>CoreDomain</code> / <code>SyncEngine Actor</code> / <code>LocalIndex FTS5</code> / <code>ConfigBridge</code> / <code>SwiftUI Views</code>）；Apple Developer 正式签名与公证；XCTest + XCUITest 自动化套件</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-topology" class="card">
+      <h2>2. 网络拓扑与信任边界 <small>修复 P0-2 跨机同步断层 &amp; P0-4 探针越界</small></h2>
+      <p class="lead">
+        在 <code>v0.0.1-r1</code> 中，<code>/sync/*</code> 被挂载在仅监听 <code>127.0.0.1:8766</code> 的 HTTP 管理口且 <code>PrivacyProbe</code> 反向请求 <code>8766</code>，导致异机 Mac 无法直连同步与隐私核验。<code>v0.0.1-r2</code> 将<strong>所有客户端跨机数据面统一收敛到 <code>8769</code> 设备 HTTPS 入口</strong>，管理口严格退守为纯管理员控制面。
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1060 344" width="100%" role="img" aria-label="TraceMason v0.0.1-r2 双端网络与信任边界架构图">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0c6b58"/>
+            </marker>
+            <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#647f86"/>
+            </marker>
+          </defs>
+          <!-- Client Zone -->
+          <rect x="12" y="14" width="276" height="314" rx="12" fill="#f0f7f5" stroke="#9ac7bc" stroke-width="1.5"/>
+          <text x="26" y="40" font-size="13.5" font-weight="700" fill="#0f3239">macOS 用户端（Client Mini + CLI）</text>
+          <rect x="26" y="56" width="248" height="62" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="78" font-size="12" font-weight="650" fill="#14282e">Client Mini（Swift 分层引擎）</text>
+          <text x="38" y="96" font-size="10.5" fill="#415c63">FTS5 索引 · FSEvents 自动备份 · Keychain</text>
+          <text x="38" y="110" font-size="10.5" fill="#0c6b58">一次激活自动拉取路由 + 同步凭据</text>
+
+          <rect x="26" y="134" width="248" height="52" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="156" font-size="12" font-weight="650" fill="#14282e">Rust config-editor（独立进程）</text>
+          <text x="38" y="174" font-size="10.5" fill="#415c63">TOML/JSON/.env 保注释 + pending 回滚</text>
+
+          <rect x="26" y="202" width="248" height="52" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="224" font-size="12" font-weight="650" fill="#14282e">Codex / Claude Code / Gemini CLI</text>
+          <text x="38" y="242" font-size="10.5" fill="#415c63">托管模式携 tmk_ 临时 Key 走 8769</text>
+
+          <rect x="26" y="268" width="248" height="44" rx="8" fill="#fff8eb" stroke="#e2b97b"/>
+          <text x="38" y="288" font-size="11.5" font-weight="650" fill="#7a4200">管理员浏览器（同机回环）</text>
+          <text x="38" y="303" font-size="10.5" fill="#7a4200">仅访问 127.0.0.1:8766 控制面</text>
+
+          <!-- Server Zone -->
+          <rect x="364" y="14" width="424" height="314" rx="12" fill="#f4f7fa" stroke="#a6bec9" stroke-width="1.5"/>
+          <text x="380" y="40" font-size="13.5" font-weight="700" fill="#0f3239">TraceMason Server（统一端口域与存储分层）</text>
+
+          <rect x="380" y="56" width="392" height="96" rx="8" fill="#e6f4f0" stroke="#0c6b58" stroke-width="1.5"/>
+          <text x="392" y="77" font-size="12" font-weight="700" fill="#0c6b58">8769 · 统一设备 HTTPS 入口（跨机可达 · TLS 1.3）</text>
+          <text x="392" y="96" font-size="11" fill="#14282e">• /device/* ：一次激活、/me 刷新、滑动续期、7 天轮换、探针</text>
+          <text x="392" y="114" font-size="11" fill="#14282e">• /proxy/{id}/* ：校验 tmk_ → 隐私处置 → 自动转换上游认证</text>
+          <text x="392" y="132" font-size="11" fill="#0c6b58" font-weight="650">• /sync/* ：校验独立 tmsync_ Scope → 异机 Session/Skill 同步</text>
+
+          <rect x="380" y="166" width="190" height="58" rx="8" fill="#fff" stroke="#c3d3dc"/>
+          <text x="392" y="186" font-size="12" font-weight="650" fill="#14282e">8766 · 管理控制面</text>
+          <text x="392" y="202" font-size="10.5" fill="#415c63">仅 127.0.0.1 · SPA 管理台</text>
+          <text x="392" y="216" font-size="10.5" fill="#415c63">账号/设备/审计/同步凭据治理</text>
+
+          <rect x="582" y="166" width="190" height="58" rx="8" fill="#fff" stroke="#c3d3dc"/>
+          <text x="594" y="186" font-size="12" font-weight="650" fill="#14282e">8768 · 兼容本机代理</text>
+          <text x="594" y="202" font-size="10.5" fill="#415c63">仅 127.0.0.1 回环</text>
+          <text x="594" y="216" font-size="10.5" fill="#415c63">本机脚本/兼容转发</text>
+
+          <rect x="380" y="238" width="392" height="74" rx="8" fill="#10242a" stroke="#10242a"/>
+          <text x="392" y="258" font-size="12" font-weight="650" fill="#89e2cc">统一数据与安全层（全异步非阻塞 + Alembic 迁移）</text>
+          <text x="392" y="276" font-size="10.5" fill="#d9ece7">• 统一元数据库（WAL / PG）：accounts · clients · grants · audit · sync</text>
+          <text x="392" y="294" font-size="10.5" fill="#d9ece7">• 文件系统/对象存储 CAS：AES-GCM 加密分块 + 引用计数定期 GC</text>
+
+          <!-- Upstream Zone -->
+          <rect x="888" y="56" width="160" height="140" rx="12" fill="#eef4ff" stroke="#9ab8eb" stroke-width="1.5"/>
+          <text x="904" y="84" font-size="13" font-weight="700" fill="#175cd3">上游模型 API</text>
+          <text x="904" y="108" font-size="11.5" fill="#14282e">• OpenAI Responses</text>
+          <text x="904" y="128" font-size="11.5" fill="#14282e">• Anthropic Messages</text>
+          <text x="904" y="148" font-size="11.5" fill="#14282e">• Gemini Generate</text>
+          <text x="904" y="176" font-size="10.5" fill="#415c63">仅 Server 注入真实 Key</text>
+
+          <!-- Arrows -->
+          <line x1="274" y1="88" x2="378" y2="88" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="326" y="79" font-size="10.5" fill="#0c6b58" font-weight="600" text-anchor="middle">HTTPS 8769</text>
+          <line x1="274" y1="226" x2="378" y2="122" stroke="#0c6b58" stroke-width="1.8" marker-end="url(#arr)"/>
+          <line x1="274" y1="290" x2="378" y2="196" stroke="#647f86" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-gray)"/>
+          <line x1="772" y1="108" x2="886" y2="108" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="829" y="98" font-size="10.5" fill="#0c6b58" font-weight="600" text-anchor="middle">脱敏 + 注入 Key</text>
+        </svg>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>监听端口</th><th>绑定与传输</th><th>承载路径</th><th>鉴权方式与隔离铁律</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>8766</code>（控制面）</td>
+            <td>仅 <code>127.0.0.1</code>（HTTP）</td>
+            <td>SPA 管理界面、<code>/api/providers/*</code>、<code>/api/clients/*</code>、<code>/api/privacy/*</code>、<code>/api/backup/devices</code>、<code>/api/server-info</code></td>
+            <td>管理员会话 + CSRF Token（生产演进支持密码/Passkey）；拒绝一切非回环 <code>Host</code> 与跨站 <code>Origin</code>；<strong>永不要求远端 Mini 访问 8766</strong></td>
+          </tr>
+          <tr>
+            <td><code>8768</code>（本机代理）</td>
+            <td>仅 <code>127.0.0.1</code>（HTTP）</td>
+            <td><code>/proxy/{account_id}/*</code>、<code>/catalog/{account_id}</code></td>
+            <td>仅同机兼容调用，依然强制经过隐私检查与上游认证注入，不开放管理接口</td>
+          </tr>
+          <tr>
+            <td><code>8769</code>（统一设备口）</td>
+            <td>支持 <code>0.0.0.0</code> + <strong>TLS 1.3 HTTPS</strong></td>
+            <td><code>/device/*</code>、<code>/proxy/{account_id}/*</code>、<code>/catalog/{account_id}</code>、<strong><code>/sync/*</code></strong></td>
+            <td>按路径与前缀严格区分三类作用域凭据：<code>tms_</code>（设备会话，仅 <code>/device/*</code>）、<code>tmk_</code>（7 天网关 Key，仅 <code>/proxy</code> 与 <code>/catalog</code>）、<code>tmsync_</code>（同步凭据，仅 <code>/sync/*</code>）。三类令牌互不通用，中间件校验 HTTPS <code>Origin</code> 不再硬编码 <code>http://</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-enrollment" class="card">
+      <h2>3. 统一配对、自动路由下发与服务端自动转换 <small>消除双绑定认知税</small></h2>
+      <p class="lead">
+        解决用户核心诉求：<strong>“配对后自动获取分配账号的临时接入 API Key 认证信息，服务接收后自动转换”</strong>。用户从头到尾只需输入<strong>一次激活码</strong>，即可同时开通托管模型网关与工作区同步能力。
+      </p>
+
+      <div class="grid-3">
+        <div class="box">
+          <strong>步骤 1 · 管理员一次签发（双 Scope）</strong>
+          在「客户端管理」创建设备时，勾选：① 授权的模型账号（如 OpenAI / Claude / Gemini）；② 是否开启「会话与技能自动同步（<code>sync</code> Scope）」。Server 生成单枚 192-bit 一次性激活码（1 小时有效，仅落盘 SHA-256 摘要）。
+        </div>
+        <div class="box">
+          <strong>步骤 2 · Mini 一次激活并自动下发路由</strong>
+          用户在 Mini「设置 → 设备与服务器」填入 <code>8769</code> 地址与激活码 → <code>POST /device/activate</code> 原子返回 <code>device_session</code>、<code>gateway_key (tmk_)</code>、<code>sync_token (tmsync_)</code> 及 <code>accounts[]</code>。Mini <strong>自动在「开发工具」中物化/更新全部已分配账号的受管路由</strong>，并自动绑定临时 Key 到 Keychain。
+        </div>
+        <div class="box">
+          <strong>步骤 3 · 一键接管 CLI + 服务端自动转换</strong>
+          用户可逐工具切换或点击「一键接管全部已安装 CLI」（仍经差异预览与摘要核验确保安全）。CLI 发出请求时携带 <code>tmk_</code> 临时 Key 到 <code>8769/proxy/{account_id}</code>，Server 验证设备/账号授权与隐私策略后，<strong>自动转换为目标 Provider 原生协议头并注入加密库中的真实上游 API Key</strong>。
+        </div>
+      </div>
+
+      <h3>凭据生命周期与平滑续期策略（修复 30 天会话中断痛点）</h3>
+      <table>
+        <thead>
+          <tr><th>凭据类型</th><th>前缀与作用域</th><th>有效期与续期策略</th><th>吊销影响面</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>一次性激活码</td>
+            <td><code>tma_</code> · 仅 <code>/device/activate</code></td>
+            <td>1 小时有效、单次消费即核销；仅持久化 SHA-256 摘要，刷新页面绝不回显明文</td>
+            <td>重新签发或撤销设备即作废旧码</td>
+          </tr>
+          <tr>
+            <td>设备会话</td>
+            <td><code>tms_</code> · 仅 <code>/device/*</code></td>
+            <td>30 天有效；<strong>新增滑动无感续期</strong>：剩余 ≤ 7 天时调用 <code>POST /device/session/refresh</code> 换发新会话，不再要求管理员重发激活码打断活跃 CLI</td>
+            <td>撤销设备立即失效；仅吊销同步 Scope 不影响设备会话</td>
+          </tr>
+          <tr>
+            <td>7 天临时网关 Key</td>
+            <td><code>tmk_</code> · 仅 <code>/proxy</code> &amp; <code>/catalog</code></td>
+            <td>7 天有效；剩余 ≤ 86,400 秒（严格按 <code>server_time</code> 判定）进入轮换窗口；等待 CLI 空闲写入、回读并经 <code>/device/verifications</code> 验证后 ACK 退役旧代；零受管 CLI 保留待确认态不自动 ACK</td>
+            <td>支持按设备独立撤销，不影响其他同名设备</td>
+          </tr>
+          <tr>
+            <td>同步凭据（独立 Scope）</td>
+            <td><code>tmsync_</code> · 仅 <code>/sync/*</code></td>
+            <td>随统一激活自动签发（亦兼容「设置 → 备份服务配对」单独签发）；绑定稳定 <code>device_id</code>，与 <code>tmk_</code> 严格隔离</td>
+            <td>管理员可在「客户端管理」或「设置 → 备份服务配对」列表中<strong>查看并单独吊销</strong>某台设备的同步权限而不中断其 CLI 模型转发</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-sync" class="card">
+      <h2>4. 真实工作区 Session 归类与自动备份引擎 <small>告别日期目录与纯手工逐条备份</small></h2>
+      <p class="lead">
+        针对本机实测 2,139+ 会话场景，摒弃 <code>v0.0.1-r1</code> 中“按日期目录分组 + 每次敲键盘全盘读 JSONL + 纯手工逐条点备份”的原始做法，建立<strong>工作区归一化模型 + 本地 FTS5 索引 + 后台自动同步引擎</strong>。
+      </p>
+
+      <h3>4.1 按实际工作区（Workspace）区分 Session 的规范算法</h3>
+      <div class="grid-2">
+        <div class="box">
+          <strong>跨机一致的逻辑工作区标识（<code>workspace_id</code>）</strong>
+          <ul class="compact">
+            <li><strong>Step 1 · 提取工作目录</strong>：Codex 读 <code>session_meta.payload.cwd</code>；Claude 读 <code>cwd</code> 字段（回退解码目录名）；Gemini 读会话元数据或关联工作区路径。</li>
+            <li><strong>Step 2 · 归一化为逻辑仓库</strong>：从 <code>cwd</code> 向上查找 <code>.git</code> 根；若存在归一化 <code>remote.origin.url</code>（去除协议与认证差异，如 <code>github.com/org/pay-core</code>），则 <code>workspace_id = sha256(normalized_remote)</code>，显示名取仓库名 <code>pay-core</code>；无 Git remote 时取目录名 + 本机工作区指纹。</li>
+            <li><strong>Step 3 · 同步主键解耦日期与绝对路径</strong>：远端对象标识改为 <code>sha256(tool / "Session" / workspace_id / session_uuid)</code>，MacBook Pro（<code>~/Projects/pay-core</code>）与 Mac mini（<code>~/work/pay-core</code>）自动归入同一工作区！</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>本机路径映射与一键跨机续聊</strong>
+          <ul class="compact">
+            <li>Mini 维护本地映射表 <code>workspace_bindings(workspace_id → local_abs_path)</code>，首次发现本机仓库即自动登记。</li>
+            <li>在另一台 Mac 点击「取回并在原 CLI 继续」时：若 <code>workspace_bindings</code> 已命中本机路径，直接原子落盘并定位到该目录启动 CLI；仅在尚未登记本机路径时弹窗引导绑定一次。</li>
+            <li><strong>本地 SQLite FTS5 索引</strong>：后台增量解析会话标题、工作区与消息正文写入本地 FTS5 虚表，2,000+ 会话实现 &lt; 30ms 即时搜索与工作区聚合统计，彻底消除主线程卡顿与空字符串 <code>Picker</code> 碰撞。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>4.2 本地 Skill 与 Session 可配置自动备份引擎</h3>
+      <table>
+        <thead>
+          <tr><th>引擎模块</th><th>核心机制</th><th>用户可配置项（Mini「设置 → 自动备份」）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>变更感知（FSEvents）</strong></td>
+            <td>监听三款 CLI 会话目录与 <code>~/.tracemason/skills</code>；单文件写入静默 15 秒（防对话流式写入抖动）后计算内容 SHA-256，与本地水位表 <code>sync_watermarks</code> 比对，有实质变更才入队</td>
+            <td>总开关（开启/暂停自动备份）；分别勾选「自动备份会话」「自动备份技能」；按工作区设置白名单/排除名单（如排除含敏感数据的临时目录）</td>
+          </tr>
+          <tr>
+            <td><strong>后台增量队列（SyncEngine Actor）</strong></td>
+            <td>独立 Swift Actor 串行/限并发执行分块上传（复用 <code>HEAD /sync/chunks/{sha}</code> 去重），支持离线暂存、网络恢复自动重试（指数退避）与一键「立即同步全部变更」</td>
+            <td>触发模式：<code>空闲/变更后自动（推荐）</code> 或 <code>定时轮询（5 / 15 / 60 分钟）</code>；队列状态实时展示（待同步数 / 上次同步时间 / 失败重试）</td>
+          </tr>
+          <tr>
+            <td><strong>冲突与覆盖保护</strong></td>
+            <td>沿用服务端 <code>base</code> 乐观锁（HTTP 409）。自动备份遇到 409 冲突<strong>绝不静默覆盖远端或本地</strong>：自动将冲突项标记为「待人工比较」，保留本地副本，用户可一键预览差异并决定保留/另存/合并</td>
+            <td>冲突策略：默认 <code>保留双方并提醒处理</code>（禁止静默覆盖）；Skill 写入工具目录前继续强制重验双方摘要</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-data-sec" class="card">
+      <h2>5. 服务端/客户端数据安全与安装部署架构 <small>全生命周期闭环</small></h2>
+      <div class="grid-2">
+        <div class="box">
+          <strong>服务端数据安全与存储升级</strong>
+          <ul class="compact">
+            <li><strong>密钥隔离</strong>：主密钥独立存于 <code>/keys/master.key</code>（或接入 KMS/Env 注入），与数据卷 <code>/data</code> 物理分离；上游 API Key、设备轮换重放密文、同步分块全部采用 AES-256-GCM + AAD 绑定对象 ID 加密。</li>
+            <li><strong>CAS 对象存储 + GC</strong>：分块从 SQLite <code>BLOB</code> 迁至 <code>/data/cas/{aa}/{bb}/{sha256}.enc</code>（或 S3 兼容存储），按 <code>versions</code> 清单引用计数定期清理孤儿块，防止数据库无限膨胀。</li>
+            <li><strong>零明文隐私审计</strong>：<code>privacy</code> 审计库仅存脱敏后元数据、规则命中、<code>client_id</code>、<code>cli_tool</code>、<code>key_generation</code> 与 <code>upstream_calls</code>，永不落盘用户原文与密钥；并明确分离「网关代理转发指标」与「账号测试记录」。</li>
+            <li><strong>端到端加密（E2EE）预留</strong>：同步清单结构预留 <code>cipher_suite</code> 与 <code>key_id</code> 字段，支持团队/多用户场景升级为客户端派生态加密密钥，Server 仅存盲密文块。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>客户端安装、升级与本机安全</strong>
+          <ul class="compact">
+            <li><strong>正式签名与公证（修复 P1-5）</strong>：生产构建使用 Apple Developer ID 证书签名并过 Apple Notarization，保证从 Build N 升级至 Build N+1 时 macOS Keychain ACL 无缝继承，不再因 ad-hoc CDHash 变化导致设备绑定与同步凭据失效。</li>
+            <li><strong>安装即引导（Zero-Friction Onboarding）</strong>：首次打开 Mini 若未绑定设备，提供简洁的一步入网卡片（填 8769 地址 + 粘贴激活码）→ 自动下发路由 + 自动询问是否开启自动备份 + 自动探测三款 CLI 就绪状态。</li>
+            <li><strong>原子配置保护</strong>：继续由 Rust <code>config-editor</code> 独立二进制执行保注释改写，结合 <code>flock</code> + <code>pending.json</code> 崩溃日志与写前摘要比对，保留 Codex 官方 <code>auth.json</code> 与 Claude/Gemini 扩展字段。</li>
+            <li><strong>容器部署与健康检查</strong>：Docker 保持非 root UID <code>10001</code>、只读根文件系统、<code>cap_drop: ALL</code>；<code>compose.yaml</code> 一键支持通过 <code>TRACEMASON_DEVICE_BIND</code> 与证书卷启用 8769 TLS。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="sec-cs-contracts" class="card">
+      <h2>6. C/S 交互全链路契约与审查缺陷清零映射 <small>9 项 P0/P1 逐项根治</small></h2>
+      <table>
+        <thead>
+          <tr><th>缺陷/反馈编号</th><th>原问题</th><th>v0.0.1-r2 架构与原型根治方案</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="badge b-red">P0-2</span> 跨机同步断层</td><td><code>/sync/*</code> 仅挂在回环 8766，异机不可达</td><td><code>/sync/*</code> 迁入 <code>8769</code> 设备 HTTPS 入口，独立 <code>tmsync_</code> Scope 鉴权</td></tr>
+          <tr><td><span class="badge b-red">P0-4</span> <code>PrivacyProbe</code> 越界</td><td>探针直连 <code>8766</code> 管理口，且 Codex 含 <code>auth.json</code> 时 <code>importCurrent</code> 必败</td><td>隐私探针统一切至 <code>8769/device/verifications</code>，读取当前活动路由元数据而非仅靠 <code>importCurrent</code></td></tr>
+          <tr><td><span class="badge b-warn">反馈 1</span> 双配对与手工建路由</td><td>绑定设备后还要二次配对备份，且需手动逐个配置账号线路</td><td>一次激活原子签发 <code>gateway</code> + <code>sync</code> 双 Scope；Mini 自动物化/更新授权账号的受管路由并支持一键接管</td></tr>
+          <tr><td><span class="badge b-warn">反馈 2</span> 无自动备份</td><td>2,139 条会话需逐条手点备份</td><td>新增 <code>FSEvents</code> + <code>SyncEngine Actor</code> 可配置自动备份策略、批量同步与 409 冲突保留分支</td></tr>
+          <tr><td><span class="badge b-warn">反馈 3</span> 工作区区分原始</td><td>按 Codex 日期目录与机绑绝对路径分组，跨机错位</td><td>按 Git Remote / Repo Root 归一化 <code>workspace_id</code> + 本机路径映射 + 客户端 FTS5 毫秒检索</td></tr>
+          <tr><td><span class="badge b-warn">P1-1</span> 搜索卡顿与重复 Tag</td><td>空项目碰撞 <code>tag("")</code>，每次输入全盘解析 2,139 文件</td><td>空项目过滤规范化 + 本地 SQLite FTS5 异步防抖检索与批量更新 UI</td></tr>
+          <tr><td><span class="badge b-warn">P1-2</span> 备份凭据只发不管</td><td>无设备同步凭据列表与吊销 UI，且同步 I/O 阻塞事件循环</td><td>新增 <code>GET/DELETE /api/backup/devices</code> 管理接口与 UI 列表/单设备吊销；数据面全异步非阻塞</td></tr>
+          <tr><td><span class="badge b-warn">P1-3</span> 已撤销设备污染统计</td><td>Provider「引用设备」把已撤销设备算入；设备列表全是历史撤销项</td><td><code>引用设备</code> 仅统计有效活跃/待激活授权设备；客户端管理页支持按状态筛选与折叠已撤销归档</td></tr>
+          <tr><td><span class="badge b-warn">P1-4</span> 网关 KPI 口径割裂</td><td>「网关受理 40 / 已转发 0 / 列表 120」混杂测试与旧表空值</td><td>网关 KPI 严格仅统计真实代理转发请求，账号测试单列计数，并明确区分历史未采集行</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section id="sec-roadmap" class="card">
+      <h2>7. 分阶段工程升级路线图 <small>避免在旧地基无限打补丁</small></h2>
+      <div class="grid-3">
+        <div class="box">
+          <strong>阶段 1 · 文档与原型定稿（当前 <code>v0.0.1-r2</code>）</strong>
+          完成统一入口、版本管理体系、本架构规范与交互原型升级，并通过全量自动化脚本与真实浏览器自检，由产品/你复查拍板。
+        </div>
+        <div class="box">
+          <strong>阶段 2 · 现有 <code>v0.0.1</code> 止血收口或直接立项 <code>v0.1</code></strong>
+          复用现有 Rust <code>config-editor</code> 与隐私检测规则，按本架构落地统一设备入网（8769 含 <code>/sync/*</code>）、FastAPI + 统一库/CAS 后端、TypeScript SPA 管理台与 <code>Package.swift</code> 分层 Mini（含 FTS5 + 自动备份 + XCUITest）。
+        </div>
+        <div class="box">
+          <strong>阶段 3 · 真机全闭环放行（<code>v0.1 / v1.0</code>）</strong>
+          在 Apple Developer 正式签名公证包 + TLS 容器环境下，一次性验通：一次激活自动下发 3 款 CLI 路由 → 商用上游托管转发与审计 → 跨 Mac 同工作区自动备份与续聊 → 7 天空闲轮换与 30 天无感续期。
+        </div>
+      </div>
+      <div class="callout">
+        <strong>可交互体验</strong>：上述全部设计（统一一次激活双 Scope、自动下发受管路由、一键接管 CLI、可配置自动备份队列、按 Git 工作区筛选与跨机续聊、已撤销设备排除与归档、备份凭据列表与单设备吊销、分离式网关 KPI、8769 隐私探针）均已在 <a href="design/gemini-vision/index.html">v0.0.1-r2 双端交互原型</a> 中完整实现并接入自动化校验。
+      </div>
+    </section>
+  </div>
+  <script>
+    if (window.self !== window.top) {
+      var tb = document.querySelector('.topbar');
+      if (tb) tb.style.display = 'none';
+    }
+  </script>
+</body>
+</html>

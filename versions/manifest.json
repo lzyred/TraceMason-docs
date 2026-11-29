@@ -1,0 +1,52 @@
+{
+  "product": "TraceMason",
+  "release": "v0.0.1",
+  "current": "v0.0.1-r2",
+  "updatedAt": "2026-11-29",
+  "versions": [
+    {
+      "id": "v0.0.1-r2",
+      "label": "v0.0.1-r2（当前 · 审查重构升级版）",
+      "status": "current",
+      "date": "2026-11-29",
+      "gitBase": "HEAD",
+      "prototypeUrl": "design/gemini-vision/index.html",
+      "architectureUrl": "architecture.html",
+      "summary": "融入 2026-11-29 全面技术审查发现与产品便捷性反馈：统一一次设备配对下发双 Scope 凭据（网关 7 天临时 Key + 同步令牌）并自动生成/更新托管路由、支持按真实工作区（Git Repo 归一化 + 本地路径映射）区分 Session、支持可配置的本地 Skill/Session 自动备份队列、将 /sync/* 纳入 8769 HTTPS 设备通道、修复已撤销设备污染引用计数与隐私探针端口越界、明确后端/数据/前端生产级升级架构。",
+      "highlights": [
+        "产品便捷性：一次设备激活同时签发 gateway + sync 独立作用域凭据，自动下发已授权账号的受管 CLI 路由并支持一键接管",
+        "自动备份：新增自动备份策略开关（会话/技能分别可配、空闲/变更触发、后台增量队列与 409 冲突保留）",
+        "真实工作区：Session 按 Git Repo / 逻辑工作区 ID 归一化并映射本机路径，配套客户端 SQLite FTS5 秒级全文检索",
+        "审查缺陷闭环：Provider 引用设备排除已撤销设备、客户端列表支持状态筛选与归档、网关 KPI 拆分代理与测试口径、备份凭据支持列表查看与单设备吊销、Mini 隐私探针统一切回 8769 设备通道",
+        "工程化目标架构：在架构文档中完整沉淀当前原型级底座诊断与生产级演进方案（FastAPI/强类型 Schema、统一数据库 + 文件系统 CAS + GC、TypeScript SPA、Package.swift 分层 + XCUITest + 正式签名公证）"
+      ]
+    },
+    {
+      "id": "v0.0.1-r1",
+      "label": "v0.0.1-r1（历史基线快照 · 8375b23）",
+      "status": "archived",
+      "date": "2026-11-28",
+      "gitBase": "8375b23",
+      "prototypeUrl": "versions/v0.0.1-r1/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.1-r1/architecture.html",
+      "summary": "原始 v0.0.1 交付基线：完成 8 页日常 UI 原型与 6 份专题规格，采用双独立配对流程（8769 设备激活 + 8766 备份手工配对）、手工逐条备份、基于目录名的会话项目分组与零依赖原型架构。",
+      "highlights": [
+        "8 页日常 UI 原型基线（Client Mini 4 页 + Server 4 页）与 14 项核心契约回归",
+        "独立双配对模型（8769 设备入口与 8766 回环备份域分离）",
+        "三款 CLI 接管、7 天轮换窗口（86401s/86400s）、隐私三路径与手工分块同步契约"
+      ]
+    }
+  ],
+  "specs": [
+    { "title": "工作交接总览", "url": "handoff.html", "category": "治理" },
+    { "title": "九项功能源码映射与验收清单", "url": "delivery.html", "category": "交付" },
+    { "title": "部署拓扑与双端设置规范", "url": "deploy-settings-spec.html", "category": "规范" },
+    { "title": "设备身份、授权与旧配对迁移表", "url": "device-auth-spec.html", "category": "规范" },
+    { "title": "三款 CLI 接管对照表", "url": "cli-takeover.html", "category": "规范" },
+    { "title": "网关转发与隐私三路径规范", "url": "privacy-audit-spec.html", "category": "规范" },
+    { "title": "七天临时 Key 轮换状态表", "url": "rotation-spec.html", "category": "规范" },
+    { "title": "会话与技能同步冲突及历史契约", "url": "session-skill-sync-spec.html", "category": "规范" },
+    { "title": "最终开发验收复核总表", "url": "acceptance/batch4_sync_and_final_review.md", "category": "验收" },
+    { "title": "本机双端视觉与 Build 15 验收回执", "url": "acceptance/server-layout-review/index.html", "category": "验收" }
+  ]
+}
