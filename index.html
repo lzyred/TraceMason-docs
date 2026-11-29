@@ -345,7 +345,7 @@
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
       <span>TraceMason v0.0.1</span>
-      <span id="active-ver-badge" class="pill current">v0.0.1-r3 当前定稿</span>
+      <span id="active-ver-badge" class="pill current">v0.0.1-r4 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -363,7 +363,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.1-r3</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.1-r4</button>
   </div>
 
   <main class="portal-stage">
@@ -484,23 +484,37 @@
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
         release: 'v0.0.1',
-        current: 'v0.0.1-r3',
+        current: 'v0.0.1-r4',
         updatedAt: '2026-11-29',
         versions: [
           {
-            id: 'v0.0.1-r3',
-            label: 'v0.0.1-r3（当前 · 单端口/桥接/E2EE 架构定稿）',
+            id: 'v0.0.1-r4',
+            label: 'v0.0.1-r4（当前 · 智能 HTTP/HTTPS + Session 懒加载缓存与三模式删除）',
             status: 'current',
             date: '2026-11-29',
             gitBase: 'HEAD',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
-            summary: '清零 v0.0.1-r2 残余 8 处逻辑硬伤：单一端口 8769 + 强制管理登录/CIDR、Mini 本机回环桥接（零自签证书坑 + 内存静默热切）+ 可选正规 TLS 直连、默认 E2EE 盲存 + 出机前本地隐私扫描、双端全局已配对标识、废除旧静态共享码、Skill baseRev 乐观锁与 Monorepo 工作区粒度。',
+            summary: '落定单端口 8769 本机 HTTP / 非本机强制 HTTPS、Session 三级缓存与懒加载（默认倒序排列）、Session 本机/服务端分别与双端同步删除（防回传墓碑）、客户端记录删除与已撤销批量清理，以及 SQLite 7 天持久管理会话。',
             highlights: [
-              '单端口 8769 + 强制管理员 Passkey/密码 + 可选 CIDR 白名单（废除 8766/8768）',
-              'Mini 本机回环桥接为主（零证书坑 + 静默热切 7 天凭据）+ 可选正规 TLS 直连',
-              '客户端 E2EE 盲存 + 出机前本地隐私预检，堵死“前门拦密、后门泄密”',
-              'C/S 双端全局已配对与心跳标识 + 统一 tmk_/tmsync_ 7 天轮换 + Monorepo 工作区'
+              '单端口 8769 智能传输：localhost/127.0.0.1 支持 HTTP，非本机地址强制 HTTPS（308 / 426）',
+              'Session L1 LRU + L2 SQLite 元数据/FTS5 + L3 分页懒加载，默认倒序排列并可切换',
+              'Session 三模式删除：仅删本机 / 仅删服务端（cloud_excluded）/ 双端同步删除（tombstones）',
+              '客户端记录物理删除与批量清理已撤销记录 + SQLite 7 天持久 Web 管理员会话'
+            ]
+          },
+          {
+            id: 'v0.0.1-r3',
+            label: 'v0.0.1-r3（历史快照 · 553d2f5 单端口/桥接/E2EE 定稿）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: '553d2f5',
+            prototypeUrl: 'versions/v0.0.1-r3/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r3/architecture.html',
+            summary: '清零 v0.0.1-r2 残余 8 处逻辑硬伤：单一端口 8769 + 强制管理登录/CIDR、Mini 本机回环桥接 + 可选正规 TLS 直连、默认 E2EE 盲存 + 出机前本地隐私扫描、双端全局已配对标识。',
+            highlights: [
+              '单端口 8769 + 强制管理员认证 + 可选 CIDR 白名单（废除 8766/8768）',
+              'Mini 本机回环桥接为主 + 客户端 E2EE 盲存 + 双端全局已配对标识'
             ]
           },
           {

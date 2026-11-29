@@ -1,24 +1,39 @@
 {
   "product": "TraceMason",
   "release": "v0.0.1",
-  "current": "v0.0.1-r3",
+  "current": "v0.0.1-r4",
   "updatedAt": "2026-11-29",
   "versions": [
     {
-      "id": "v0.0.1-r3",
-      "label": "v0.0.1-r3（当前 · 单端口/桥接/E2EE 架构定稿）",
+      "id": "v0.0.1-r4",
+      "label": "v0.0.1-r4（当前 · 智能 HTTP/HTTPS + Session 懒加载缓存与三模式删除）",
       "status": "current",
       "date": "2026-11-29",
       "gitBase": "HEAD",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
-      "summary": "彻底清零 v0.0.1-r2 残余的 8 处架构与产品逻辑硬伤：全服务收敛为单一端口（8769 HTTPS / 反代 443）并废除 8766/8768 冗余监听、引入首次启动强制管理员登录与可选 CIDR 白名单、主推 Mini 本机回环桥接（零自签证书坑 + 内存热切 7 天凭据，同时保留正规 TLS 直连模式）、自动备份默认开启客户端端到端加密（E2EE）+ 出机前本地隐私扫描、补齐 C/S 双端全局常驻「已配对」与心跳状态、废除旧静态全局备份配对码、统一 Sync 7 天静默轮换、明确鉴权转换 vs 跨协议适配边界、升级 Skill baseRev 乐观锁与 Monorepo 子路径工作区标识。",
+      "summary": "在 v0.0.1-r3 单端口/桥接/E2EE 定稿基础上落定 5 项高频体验与工程升级：单端口 8769 支持本机 localhost/127.0.0.1 免证书 HTTP 与非本机强制 HTTPS 加密；Session 架构正式纳入三级缓存、列表/正文懒加载与默认倒序排列；Session 支持本机/服务端分别删除与双端同步删除（含墓碑防回传）；客户端管理支持单条物理删除与已撤销批量清理；Web 管理员会话落盘 SQLite（7 天滑动 Cookie + 跨标签同步）。",
       "highlights": [
-        "单端口统一服务：彻底废除 8766/8768 冗余端口，单一 8769 HTTPS 端口以路径 + 强制鉴权 + 可选 CIDR 白名单隔离管理面与设备面",
-        "Mini 本机回环桥接为主 + 可选正规 TLS 直连：三款 CLI 零自签证书报错，切账号与 7 天凭据轮换在内存/Keychain 静默热切，无需反复改写 CLI 磁盘文件",
-        "端到端加密（E2EE）+ 上传前本地隐私预检：彻底消除「前门网关拦密、后门自动备份传原文」的安全自相矛盾，Server 仅盲存密文块",
-        "C/S 双端全局「已配对」标识与实时心跳：Mini 全局侧栏与顶栏实时呈现已配对/未配对/离线/已撤销，Server 全局呈现已配对设备数与最近心跳",
-        "废除旧静态全局配对码与安全等级倒挂：全设备统一独立双 Scope（tmk_ + tmsync_ 均 7 天静默轮换）、Skill 补齐 baseRev 乐观锁、Workspace 支持 Monorepo 子路径粒度"
+        "单端口 8769 智能传输：首字节 TLS MSG_PEEK 复用，本机 localhost/127.0.0.1 免证书告警走 HTTP，非本机地址强制 HTTPS（308 / 426）",
+        "Session 懒加载 + 三级缓存 + 默认倒序：L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 秒开缓存 + L3 服务端分页目录，默认按 updated_at DESC 倒序并支持切换",
+        "Session 三模式删除：支持仅删本机、仅删服务端（自动置 cloud_excluded 防重传）与双端同步删除（写 tombstones 墓碑并回收 CAS 孤儿块）",
+        "客户端管理记录删除：DELETE /api/clients/{id} 原子级联撤销并删除，支持一键清空已撤销历史记录",
+        "管理端 7 天持久会话：SQLite admin_sessions 持久化 + Max-Age 滑动续期 + BroadcastChannel 多标签同步，重启零重复输密码"
+      ]
+    },
+    {
+      "id": "v0.0.1-r3",
+      "label": "v0.0.1-r3（历史快照 · 553d2f5 单端口/桥接/E2EE 定稿）",
+      "status": "archived",
+      "date": "2026-11-29",
+      "gitBase": "553d2f5",
+      "prototypeUrl": "versions/v0.0.1-r3/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.1-r3/architecture.html",
+      "summary": "彻底清零 v0.0.1-r2 残余的 8 处架构与产品逻辑硬伤：全服务收敛为单一端口（8769 HTTPS / 反代 443）并废除 8766/8768 冗余监听、引入首次启动强制管理员登录与可选 CIDR 白名单、主推 Mini 本机回环桥接、自动备份默认客户端 E2EE 与上传前本地隐私预检、双端全局已配对状态与实时心跳。",
+      "highlights": [
+        "单端口统一服务：彻底废除 8766/8768 冗余端口，单一 8769 端口统一承载管理/设备/代理/同步",
+        "Mini 本机回环桥接为主 + 可选正规 TLS 直连：三款 CLI 零自签证书报错，内存静默热切 7 天凭据",
+        "端到端加密（E2EE）+ 上传前本地隐私预检 + C/S 双端全局已配对标识"
       ]
     },
     {
@@ -60,7 +75,7 @@
     { "title": "三款 CLI 接管对照表", "url": "cli-takeover.html", "category": "规范" },
     { "title": "网关转发与隐私三路径规范", "url": "privacy-audit-spec.html", "category": "规范" },
     { "title": "七天临时 Key 轮换状态表", "url": "rotation-spec.html", "category": "规范" },
-    { "title": "会话与技能同步冲突及历史契约", "url": "session-skill-sync-spec.html", "category": "规范" },
+    { "title": "会话与技能同步冲突、缓存及删除契约", "url": "session-skill-sync-spec.html", "category": "规范" },
     { "title": "最终开发验收复核总表", "url": "acceptance/batch4_sync_and_final_review.md", "category": "验收" },
     { "title": "本机双端视觉与 Build 15 验收回执", "url": "acceptance/server-layout-review/index.html", "category": "验收" }
   ]

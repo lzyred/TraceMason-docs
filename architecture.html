@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.1-r3 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.1-r4 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -111,37 +111,39 @@
     <div class="topbar">
       <nav>
         <a href="index.html">← 统一文档门户</a>
-        <a href="design/gemini-vision/index.html">v0.0.1-r3 产品原型</a>
+        <a href="design/gemini-vision/index.html">v0.0.1-r4 产品原型</a>
+        <a href="versions/v0.0.1-r3/architecture.html">对照 v0.0.1-r3</a>
         <a href="versions/v0.0.1-r2/architecture.html">对照 v0.0.1-r2</a>
         <a href="versions/v0.0.1-r1/architecture.html">对照 v0.0.1-r1</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">架构定稿 v0.0.1-r3 · 2026-11-29</span>
+      <span class="ver-pill">架构定稿 v0.0.1-r4 · 2026-11-29</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.1-r3</code> · 单端口、桥接与端到端加密系统架构定稿</h1>
+      <h1>TraceMason <code>v0.0.1-r4</code> · 单端口智能传输、Session 懒加载缓存与双端全生命周期架构</h1>
       <p>
-        本版架构在 <code>v0.0.1-r2</code> 基础上彻底清除遗留的 8 处核心逻辑硬伤：<strong>废除 8766/8768 多端口拆分，收敛为单一端口（8769 HTTPS / 生产 443）+ 强制管理鉴权与可选 CIDR 白名单</strong>；确立<strong>Client Mini 本机回环桥接为主（零自签证书坑 + 内存无感热切 7 天凭据）+ 可选正规 TLS 直连模式</strong>；确立<strong>同步默认客户端端到端加密（E2EE）+ 上传前本地隐私预检</strong>；补齐<strong>双端全局「已配对」与心跳感知</strong>，废除旧静态全局配对码，统一 <code>tmk_</code>/<code>tmsync_</code> 7 天静默轮换、Skill <code>baseRev</code> 乐观锁与 Monorepo 工作区粒度。
+        本版架构在 <code>v0.0.1-r3</code> 单端口、本机桥接与端到端加密定稿基础上，进一步落定 <strong>4 项核心工程演进</strong>：① <strong>单端口 8769 智能传输（本地回环 <code>localhost</code>/<code>127.0.0.1</code> 支持免证书 HTTP，非本机地址强制 HTTPS 加密）</strong>；② <strong>Session 全生命周期架构（三级缓存 + 列表/正文懒加载 + 默认倒序排列 + 排序切换）</strong>；③ <strong>Session 本地 / 服务端分别删除与双端同步删除（防回传墓碑与本地排除）</strong>；④ <strong>客户端管理记录真实删除与批量清理已撤销记录</strong>，同时将 <strong>SQLite 持久化 Web 管理会话（7 天滑动 Cookie + 跨标签同步）</strong> 正式纳入架构规范。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">单一端口 8769 HTTPS（废除 8766 / 8768）</span>
-        <span class="hero-tag">Mini 本机桥接为主 + 可选正规 TLS 直连</span>
-        <span class="hero-tag">同步默认 E2EE 盲存 + 上传前本地隐私预检</span>
-        <span class="hero-tag">C/S 双端全局已配对状态 + 实时心跳</span>
-        <span class="hero-tag">鉴权自动转换 vs 跨协议适配明确分层</span>
-        <span class="hero-tag">Skill/Session 统一乐观锁 + Monorepo 工作区</span>
+        <span class="hero-tag">单端口 8769：本地 HTTP / 非本机强制 HTTPS</span>
+        <span class="hero-tag">Session 懒加载 + L1/L2/L3 多级缓存 + 默认倒序</span>
+        <span class="hero-tag">Session 本机 / 服务端分别删除 &amp; 双端同步删除</span>
+        <span class="hero-tag">客户端记录删除与已撤销批量清理</span>
+        <span class="hero-tag">管理端 SQLite 7 天持久会话（重启免重登）</span>
+        <span class="hero-tag">E2EE 盲存 + Mini 回环桥接 + Monorepo 工作区</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
       <a href="#sec-diagnosis">1. 技术底座诊断与目标栈</a>
-      <a href="#sec-single-port">2. 单端口拓扑与信任边界</a>
+      <a href="#sec-single-port">2. 单端口拓扑与本地 HTTP / 非本机强制 HTTPS</a>
       <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议转换边界</a>
-      <a href="#sec-pairing-lifecycle">4. 统一配对、全局已配对标识与静默轮换</a>
+      <a href="#sec-pairing-lifecycle">4. 统一配对、客户端记录删除与静默轮换</a>
       <a href="#sec-e2ee-workspace">5. E2EE 自动备份、Skill 基线与 Monorepo 工作区</a>
-      <a href="#sec-security-deploy">6. 强制管理鉴权、数据安全与签名部署</a>
-      <a href="#sec-closure">7. 17 项缺陷/硬伤清零矩阵与落地路线图</a>
+      <a href="#sec-session-arch">6. Session 架构（懒加载、多级缓存、倒序与三模式删除）</a>
+      <a href="#sec-security-deploy">7. 持久管理会话、数据安全与签名部署</a>
+      <a href="#sec-closure">8. 演进缺陷清零矩阵与落地状态</a>
     </nav>
 
     <!-- SECTION 1 -->
@@ -192,7 +194,7 @@
     <section id="sec-single-port" class="card">
       <h2>2. 单端口网络拓扑与信任边界 <small>彻底废除 8766 / 8768</small></h2>
       <p class="lead">
-        废除 <code>v0.0.1-r1/r2</code> 将服务拆成 <code>8766</code>（无密码回环管理）、<code>8768</code>（冗余本地代理）、<code>8769</code>（设备口）的三端口设计。全服务统一监听<strong>单一 HTTPS 端口（默认 <code>8769</code>，生产可置于 Caddy/Nginx <code>443</code> 之后）</strong>，用<strong>路径隔离 + 强制令牌/会话鉴权 + 可选管理面 CIDR 白名单</strong>实现真正纵深防御，彻底解决 Docker 端口冗余与异机远程管理难题。
+        废除 <code>v0.0.1-r1/r2</code> 将服务拆成 <code>8766</code>、<code>8768</code>、<code>8769</code> 的三端口设计。全服务统一监听<strong>单一端口 <code>8769</code>（生产可置于反代 <code>443</code> 之后）</strong>，并通过 <strong>首字节 TLS <code>MSG_PEEK</code> 协议自动分流（<code>0x16</code> 走 TLS 1.3，ASCII HTTP 走明文分流校验）</strong> 实现：<strong>仅当访问地址为本机 <code>localhost</code> / <code>127.0.0.1</code> / <code>[::1]</code> 且对端为真实本机回环（含 Docker Desktop 宿主机桥接 NAT）时，允许免自签证书警告的 <code>http://</code> 访问；任何非本机地址（局域网 IP / VPN / 域名）均强制 <code>https://</code> 加密</strong>（浏览器页面自动 <code>308</code> 跳转 HTTPS，API/设备/代理/同步接口硬拒绝 <code>426 Upgrade Required</code>，并校验对端真实 IP 防止伪造 <code>Host: localhost</code> 绕过）。
       </p>
 
       <div class="diagram-wrap">
@@ -456,9 +458,95 @@
       </div>
     </section>
 
-    <!-- SECTION 6 -->
+    <!-- SECTION 6: SESSION ARCHITECTURE -->
+    <section id="sec-session-arch" class="card">
+      <h2>6. Session 全生命周期架构：懒加载、多级缓存、倒序排列与三模式删除 <small>v0.0.1-r4 新增核心章</small></h2>
+      <p class="lead">
+        覆盖两大 Session 域：<strong>AI 编码会话（Codex / Claude Code / Gemini CLI 本地与云端 E2EE 会话）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。
+      </p>
+
+      <h3>6.1 AI 会话三级缓存与懒加载流水线（Lazy Loading + Multi-Tier Cache）</h3>
+      <table>
+        <thead>
+          <tr><th style="width:16%">层级</th><th style="width:32%">存储介质与索引结构</th><th style="width:30%">懒加载与失效策略</th><th style="width:22%">性能目标与体验收益</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>L1 内存 LRU 详情缓存</strong></td>
+            <td><code>SessionDetailCache</code>（容量 64 条，Key 为 <code>(session_id, mtime|revision)</code>）</td>
+            <td>仅在用户点击选中某条会话时按需解析本地 JSONL 或拉取解密远端分块；文件 <code>mtime</code> 变化、远端版本推进或执行删除时立即失效。</td>
+            <td>已打开会话切换 <strong>0ms 瞬时命中</strong>，零重复磁盘解析与零重复远端解密。</td>
+          </tr>
+          <tr>
+            <td><strong>L2 本地 SQLite 元数据 &amp; FTS5 缓存</strong></td>
+            <td><code>~/.tracemason/session-index.sqlite3</code>（<code>session_meta</code> 缓存 <code>title / project / workspace / session_id / mtime / file_size / cloud_excluded</code> + <code>mtime DESC</code> 索引 + <code>session_fts</code> 全文表）</td>
+            <td>冷启动 / 刷新优先 <strong>2ms 从 SQLite 元数据缓存首屏渲染列表</strong>；后台增量巡检仅重读 <code>(mtime, file_size)</code> 发生变化的文件，跳过未变文件。</td>
+            <td>千级会话冷启动秒开不卡顿；FTS5 关键词检索 &lt; 15ms；列表按每批 30 条滚动/点击增量懒加载，超长正文分段按需展开。</td>
+          </tr>
+          <tr>
+            <td><strong>L3 服务端 E2EE 目录分页接口</strong></td>
+            <td><code>GET /sync/catalog?kind=Session&amp;sort=desc|asc&amp;limit=30&amp;offset=0</code>（返回 <code>X-Total-Count</code> 与 <code>ETag</code>）</td>
+            <td>服务端只返回加密元数据目录（绝不含正文），支持分页游标懒加载与按需 <code>GET /sync/versions/{id}</code> 拉取分块清单。</td>
+            <td>云端历史会话海量增长时不阻塞首屏网络与内存占用。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>6.2 排序规范：默认倒序排列（最新优先）</h3>
+      <div class="callout">
+        <strong>双端一致排序契约</strong>：Client Mini「会话」列表与 Server 控制台「同步治理 · 云端会话」默认均按 <strong>最近活跃时间倒序排列（<code>updated_at DESC</code> / <code>mtime DESC</code>，最新会话置顶）</strong>，并在顶部提供一键切换 <strong>倒序（最新在前 ↓） / 正序（最早在前 ↑）</strong> 控件（持久化至界面状态，且同步透传 <code>sort=desc|asc</code> 至服务端分页接口）。
+      </div>
+
+      <h3>6.3 Session 三模式删除契约（本地 / 服务端分别删除 &amp; 双端同步删除）</h3>
+      <table>
+        <thead>
+          <tr><th style="width:20%">删除模式</th><th style="width:26%">触发入口与适用条件</th><th style="width:32%">服务端 &amp; 客户端原子动作</th><th style="width:22%">防回传 / 恢复语义</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>① 仅删除本机会话</strong><br><span class="badge b-blue">Local Only</span></td>
+            <td>Client Mini 会话详情 →「删除」→「仅删除本机」（存在本地文件时可用）</td>
+            <td>安全移除本机 CLI 会话文件（移至废纸篓或安全删盘），同步清理 L1 LRU 缓存与 L2 <code>session_meta/session_fts</code> 索引；<strong>不调用服务端删除</strong>。</td>
+            <td>云端 E2EE 备份完好保留，列表仍可看到「仅服务器」条目并随时一键取回续聊。</td>
+          </tr>
+          <tr>
+            <td><strong>② 仅删除服务端会话</strong><br><span class="badge b-warn">Server Only</span></td>
+            <td>Client Mini →「仅删除服务端」，或 Server 控制台 →「同步治理 · 删除云端会话」</td>
+            <td>调用 <code>DELETE /sync/versions/{id}?tombstone=0</code>（管理面为 <code>DELETE /api/backup/sessions/{id}</code>）删除所有远端修订并立即回收孤儿 CAS 密文块；本机保留原文件。</td>
+            <td>客户端自动标记 <code>cloud_excluded=1</code>，<strong>阻止自动备份 15 秒后静默重新上传</strong>；用户日后手动点「加密备份」自动解除排除。</td>
+          </tr>
+          <tr>
+            <td><strong>③ 双端同步删除</strong><br><span class="badge b-red">Sync Delete (Both)</span></td>
+            <td>Client Mini →「双端同步删除（本机 + 服务端）」（本机与云端均存在时可用）</td>
+            <td>先调用 <code>DELETE /sync/versions/{id}?tombstone=1</code> 清空服务端全部修订、写入 <code>tombstones</code> 删除墓碑并回收 CAS 孤儿块，再删除本机文件与 L1/L2 索引缓存。</td>
+            <td>其他已配对设备拉取 <code>GET /sync/tombstones</code> 识别墓碑后自动跳过上传，杜绝“删完又被另一台 Mac 传回来”。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="grid-2">
+        <div class="box">
+          <strong>6.4 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong>
+          <ul class="compact">
+            <li>管理员登录态持久化写入 SQLite <code>admin_sessions</code>（仅存 Cookie 的 <code>SHA-256</code> 哈希与绑定 CSRF Token），彻底消除容器重启反复要求输密码问题。</li>
+            <li>下发 <code>Max-Age=604800</code>（7 天滑动续期）<code>HttpOnly; SameSite=Strict</code> Cookie（本地 HTTP 自动省略 <code>Secure</code>，HTTPS 强制 <code>Secure</code>）。</li>
+            <li>前端 <code>TMAdminAuth</code> 通过 <code>BroadcastChannel('tm_admin_auth')</code> 实现多标签页登录/退出实时同步；改密时自动吊销其他设备会话并保留当前会话。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>6.5 客户端管理记录删除（<code>DELETE /api/clients/{id}</code>）</strong>
+          <ul class="compact">
+            <li>区分「撤销设备（保留撤销审计痕迹）」与「删除记录（物理清理列表冗余历史设备）」。</li>
+            <li><code>DELETE /api/clients/{id}</code> 在单一 <code>BEGIN IMMEDIATE</code> 事务内级联删除 <code>grants</code>、<code>gateway_keys</code>、<code>sync_keys</code> 与 <code>clients</code>，确保即使对活跃设备执行删除也会瞬间作废全部凭据。</li>
+            <li>提供 <code>POST /api/clients/purge-revoked</code> 一键批量清空所有已撤销历史设备记录，保持客户端列表整洁。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7 -->
     <section id="sec-security-deploy" class="card">
-      <h2>6. 强制管理鉴权、数据安全与单端口 Docker / macOS 部署 <small>开箱安全</small></h2>
+      <h2>7. 持久管理鉴权、数据安全与单端口 Docker / macOS 部署 <small>开箱安全</small></h2>
       <div class="grid-2">
         <div class="box">
           <strong>服务端首次启动与单端口部署</strong>
@@ -479,14 +567,19 @@
       </div>
     </section>
 
-    <!-- SECTION 7 -->
+    <!-- SECTION 8 -->
     <section id="sec-closure" class="card">
-      <h2>7. 17 项缺陷与逻辑硬伤清零总表 &amp; 代码落地路线图 <small>全部补齐后再开工</small></h2>
+      <h2>8. 演进缺陷清零总表（v0.0.1-r1 → r4）与工程落地状态 <small>全闭环已落地</small></h2>
       <table>
         <thead>
-          <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 逻辑错误</th><th style="width:46%">v0.0.1-r3 彻底根治方案</th></tr>
+          <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 演进需求</th><th style="width:46%">v0.0.1-r3 / r4 彻底根治方案</th></tr>
         </thead>
         <tbody>
+          <tr><td><span class="badge b-purple">r4-1</span> 客户端记录删除</td><td>撤销后的测试/旧设备长期滞留列表无法清理</td><td>新增 <code>DELETE /api/clients/{id}</code>（级联撤销并物理删除）与 <code>POST /api/clients/purge-revoked</code> 批量清理已撤销记录</td></tr>
+          <tr><td><span class="badge b-purple">r4-2</span> Session 懒加载/缓存/倒序</td><td>会话全盘急切解析 JSONL、无详情缓存、无分页与排序切换</td><td>建立 L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 缓存 + L3 服务端分页目录，默认倒序（<code>updated_at DESC</code>）并支持倒/正序切换</td></tr>
+          <tr><td><span class="badge b-purple">r4-3</span> Session 三模式删除</td><td>会话既无法从本机删除也无法从云端删除，删除后易被自动同步回传</td><td>支持仅删本机 / 仅删服务端（设 <code>cloud_excluded=1</code>）/ 双端同步删除（写 <code>tombstones</code> 墓碑并回收 CAS 孤儿块）</td></tr>
+          <tr><td><span class="badge b-purple">r4-4</span> 本地 HTTP / 非本机强制 HTTPS</td><td>本机 <code>127.0.0.1</code> 强制自签 HTTPS 导致浏览器反复证书告警</td><td>单端口 <code>8769</code> 首字节 <code>MSG_PEEK</code> 双协议复用：<code>localhost/127.0.0.1</code> 免证书告警支持 HTTP，非本机地址强制 HTTPS（308 / 426）</td></tr>
+          <tr><td><span class="badge b-purple">r4-5</span> 重启掉登录态</td><td>管理会话仅存进程内存且无 <code>Max-Age</code>，重启容器反复要密码</td><td>SQLite <code>admin_sessions</code> 持久化 + 7 天滑动续期 Cookie + <code>BroadcastChannel</code> 跨标签同步</td></tr>
           <tr><td><span class="badge b-red">r3-1</span> 多端口冗余</td><td>拆成 8766 / 8768 / 8769 三端口，Docker 难用且靠端口假装安全</td><td>废除 8766 与 8768，全服务收敛至单一 <code>8769</code>（反代 443）+ 路径鉴权 + 可选 CIDR</td></tr>
           <tr><td><span class="badge b-red">r3-2</span> 无全局配对标识</td><td>Mini 侧栏写死本机名，Server 无在线/已配对感知</td><td>双端全局常驻配对状态胶囊（4 态）+ Server 配对数角标 + 实时心跳时间</td></tr>
           <tr><td><span class="badge b-red">r3-3</span> CLI 自签证书坑</td><td>外部 Node/Rust CLI 拒绝自签 HTTPS，换 Key 需反复停 CLI 改文件</td><td>主推 Mini 本机回环桥接（零证书坑 + 内存静默热切）+ 保留正规 TLS 直连模式</td></tr>

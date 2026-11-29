@@ -35,4 +35,18 @@
 <li><strong>CLI 实际发现</strong>：目标 CLI 在对应配置目录下识别到 <code>skills/&lt;skill_name&gt;/SKILL.md</code>；会话取回后通过 <code>WorkspaceContent.resume</code> 以原会话 ID 在原 CLI 续聊。</li>
 </ol>
 </div>
+
+<h2>4. Session 懒加载、多级缓存、倒序排序与三模式删除契约（v0.0.1-r4）</h2>
+<ul>
+<li><strong>目录分页与排序接口（<code>GET /sync/catalog</code>）</strong>：支持 <code>?kind=Session|Skill&amp;sort=desc|asc&amp;limit=30&amp;offset=0</code>，默认 <code>sort=desc</code>（按 <code>updated DESC</code> 倒序，最新在前），响应头附带 <code>X-Total-Count</code> 与弱 <code>ETag</code> 供客户端缓存校验。</li>
+<li><strong>客户端三级缓存与懒加载</strong>：冷启动先读本地 SQLite <code>session_meta ORDER BY mtime DESC</code> 渲染首屏元数据，后台仅对 <code>(mtime, file_size)</code> 变更文件增量解析；会话列表每批 30 条懒加载，选中单条会话时先查 L1 内存 LRU（64 条）缓存，未命中再按需读取本机磁盘或解密远端分块。</li>
+<li><strong>服务端会话删除与墓碑接口（<code>DELETE /sync/versions/{id}?tombstone=0|1</code> &amp; <code>GET /sync/tombstones</code>）</strong>：
+  <ul>
+    <li><strong>仅删本机</strong>：删除本机 CLI 会话文件与本地 L1/L2 索引缓存，保留云端 E2EE 备份。</li>
+    <li><strong>仅删服务端（<code>tombstone=0</code>）</strong>：清空服务端 <code>versions</code> 全部修订并触发孤儿 CAS 密文块回收；客户端写入 <code>cloud_excluded=1</code> 暂停该条自动同步，直至用户再次主动加密备份。</li>
+    <li><strong>双端同步删除（<code>tombstone=1</code>）</strong>：服务端清空 <code>versions</code>、回收孤儿 CAS 块并写入 <code>tombstones</code> 删除墓碑；本机同步删除文件与 L1/L2 缓存；其他已配对设备拉取 <code>GET /sync/tombstones</code> 后自动跳过上传，避免已删会话回流。</li>
+  </ul>
+</li>
+<li><strong>管理面云端会话治理接口</strong>：<code>GET /api/backup/sessions?sort=desc|asc&amp;limit=30&amp;offset=0</code>（零知识元数据视图，不解密正文）与 <code>DELETE /api/backup/sessions/{id}</code>（强制管理员 Cookie + CSRF 鉴权）。</li>
+</ul>
 </main></html>
