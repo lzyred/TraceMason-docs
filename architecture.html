@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.1-r4 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.1-r5 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -111,27 +111,29 @@
     <div class="topbar">
       <nav>
         <a href="index.html">← 统一文档门户</a>
-        <a href="design/gemini-vision/index.html">v0.0.1-r4 产品原型</a>
+        <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与 UX 规划</a>
+        <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.1-r4/architecture.html">对照 v0.0.1-r4</a>
         <a href="versions/v0.0.1-r3/architecture.html">对照 v0.0.1-r3</a>
         <a href="versions/v0.0.1-r2/architecture.html">对照 v0.0.1-r2</a>
         <a href="versions/v0.0.1-r1/architecture.html">对照 v0.0.1-r1</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">架构定稿 v0.0.1-r4 · 2026-11-29</span>
+      <span class="ver-pill">架构规划 v0.0.1-r5 · 2026-11-30</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.1-r4</code> · 单端口智能传输、Session 懒加载缓存与双端全生命周期架构</h1>
+      <h1>TraceMason <code>v0.0.1-r5</code> · Sync Hub（Skill Hub）、双端对齐与现代 UX 架构定稿</h1>
       <p>
-        本版架构在 <code>v0.0.1-r3</code> 单端口、本机桥接与端到端加密定稿基础上，进一步落定 <strong>4 项核心工程演进</strong>：① <strong>单端口 8769 智能传输（本地回环 <code>localhost</code>/<code>127.0.0.1</code> 支持免证书 HTTP，非本机地址强制 HTTPS 加密）</strong>；② <strong>Session 全生命周期架构（三级缓存 + 列表/正文懒加载 + 默认倒序排列 + 排序切换）</strong>；③ <strong>Session 本地 / 服务端分别删除与双端同步删除（防回传墓碑与本地排除）</strong>；④ <strong>客户端管理记录真实删除与批量清理已撤销记录</strong>，同时将 <strong>SQLite 持久化 Web 管理会话（7 天滑动 Cookie + 跨标签同步）</strong> 正式纳入架构规范。
+        本版架构在 <code>v0.0.1-r4</code> 已落地的单端口智能 HTTP/HTTPS、四工具（Codex / Claude Code / Gemini CLI / Antigravity）统一扫描、30ms 字节流尾窗解析与默认近 7 天活跃会话基础上，将 <strong><code>v0.0.1</code> 正式发布前的收官升级</strong> 全面纳入规范：① <strong>服务端独立一级「同步中心（<code>hub.html</code>）」与 Skill Hub 卡片墙</strong>（按来源客户端、工具、分类、摘要、文件数与版本治理云端技能与会话）；② <strong>清零客户端与服务端 8 项能力与元数据割裂</strong>（会话可读 <code>title</code>、技能 <code>category/summary</code>、原生技能一键入库、技能三模式删除、设备资产统计、本机协议/版本统一、更多工具入口）；③ <strong>双端现代 UX 全面重整</strong>（服务端顶部常驻工具栏/Popover/统一网关首屏/确认弹窗与 Toast；客户端顶栏去重升级为同步告警中心、开发工具卡片统一、会话横向 Chip 筛选与一键直达工作区、技能常驻 <code>SkillStore</code> + Markdown 预览 + 内联 4 工具开关）。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">单端口 8769：本地 HTTP / 非本机强制 HTTPS</span>
-        <span class="hero-tag">Session 懒加载 + L1/L2/L3 多级缓存 + 默认倒序</span>
-        <span class="hero-tag">Session 本机 / 服务端分别删除 &amp; 双端同步删除</span>
-        <span class="hero-tag">客户端记录删除与已撤销批量清理</span>
-        <span class="hero-tag">管理端 SQLite 7 天持久会话（重启免重登）</span>
-        <span class="hero-tag">E2EE 盲存 + Mini 回环桥接 + Monorepo 工作区</span>
+        <span class="hero-tag">服务端 Sync Hub：Skill Hub 卡片墙 + 云端会话 + CAS 概览</span>
+        <span class="hero-tag">四工具统一扫描 + 30ms 尾窗流式解析 + 默认近 7 天活跃</span>
+        <span class="hero-tag">双端 8 项能力与元数据全对齐（title / category / summary）</span>
+        <span class="hero-tag">Web 控制台与 macOS Mini 现代 UX 重整（3 阶段交付）</span>
+        <span class="hero-tag">单端口 8769 智能 HTTP/HTTPS + 7 天持久管理会话</span>
+        <span class="hero-tag">E2EE 盲存 + Mini 回环桥接 + 三模式删除与墓碑</span>
       </div>
     </header>
 
@@ -141,9 +143,10 @@
       <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议转换边界</a>
       <a href="#sec-pairing-lifecycle">4. 统一配对、客户端记录删除与静默轮换</a>
       <a href="#sec-e2ee-workspace">5. E2EE 自动备份、Skill 基线与 Monorepo 工作区</a>
-      <a href="#sec-session-arch">6. Session 架构（懒加载、多级缓存、倒序与三模式删除）</a>
-      <a href="#sec-security-deploy">7. 持久管理会话、数据安全与签名部署</a>
-      <a href="#sec-closure">8. 演进缺陷清零矩阵与落地状态</a>
+      <a href="#sec-session-arch">6. Session 架构（流式尾窗、多级缓存、7 天默认与三模式删除）</a>
+      <a href="#sec-synchub-ux">7. Sync Hub（Skill Hub）、双端对齐与现代 UX 规划（r5）</a>
+      <a href="#sec-security-deploy">8. 持久管理鉴权、数据安全与签名部署</a>
+      <a href="#sec-closure">9. 演进缺陷清零矩阵与三阶段落地规划</a>
     </nav>
 
     <!-- SECTION 1 -->
@@ -544,9 +547,42 @@
       </div>
     </section>
 
-    <!-- SECTION 7 -->
+    <!-- SECTION 7: SYNC HUB, SKILL HUB & MODERN UX (r5) -->
+    <section id="sec-synchub-ux" class="card">
+      <h2>7. Sync Hub（Skill Hub）、双端对齐与现代 UX 架构 <small>v0.0.1-r5 新增核心章</small></h2>
+      <p class="lead">
+        补齐服务端资产中心空白，消除客户端与服务端的 8 项能力/元数据割裂，并将双端交互体验从工程原型全面升级为主流现代设计。完整接口 JSON 样本、字段约束与 10 项验收断言详见专题规范 <a href="sync-hub-ux-spec.html"><code>sync-hub-ux-spec.html</code></a>。
+      </p>
+      <div class="grid-3">
+        <div class="box">
+          <strong>7.1 服务端同步中心（一级导航 <code>/hub.html</code>）</strong>
+          <ul class="compact">
+            <li>服务端导航由 4 页升级为 <strong>5 页</strong>：<code>Provider 接入 / 模型网关 / 同步中心 / 客户端管理 / 设置</code>。</li>
+            <li><strong>Skill Hub 卡片墙</strong>：展示技能名、来源客户端设备（<code>device</code>）、所属工具、来源分类（<code>category</code>）、摘要（<code>summary</code>）、文件数、版本 <code>vN</code>、<code>🔒 E2EE</code> 与修订历史抽屉。</li>
+            <li><strong>管理接口补全</strong>：<code>GET /api/backup/overview</code>、<code>GET /api/backup/skills</code>、<code>GET /api/backup/skills/{id}/history</code>、<code>DELETE /api/backup/skills/{id}?tombstone=0|1</code>；<code>GET /api/clients</code> 关联展示每台设备已同步 Session / Skill 计数。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>7.2 双端资产与元数据对齐（8 项清零）</strong>
+          <ul class="compact">
+            <li><code>PUT /sync/versions/{id}</code> 扩展可选字段 <code>title</code> / <code>category</code> / <code>summary</code>（兼容旧版），终结服务端满屏 <code>transcript.jsonl</code> / <code>rollout-*.jsonl</code>。</li>
+            <li>客户端技能补齐<strong>「一键收入统一库（~/.tracemason/skills）」</strong>与<strong>三模式删除</strong>（本地 / 服务端 / 双端墓碑）。</li>
+            <li>自动备份扩展覆盖托管技能并支持工作区排除勾选 UI；全客户端本机默认地址统一为 <code>http://127.0.0.1:8769</code>，版本文案自动对齐。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>7.3 双端现代 UX 重整（告别深埋与原型态）</strong>
+          <ul class="compact">
+            <li><strong>Web 控制台</strong>：Provider 搜索/筛选/排序上移至顶部常驻工具栏；行操作升级为失焦自动收起 Popover；<code>privacy.html</code> 统一 <code>.app-shell</code> 并默认首屏呈现流量与审计 KPI；全站危险删除加确认框与右下角悬浮 Toast；设置页卡片化。</li>
+            <li><strong>macOS Mini</strong>：顶栏去重升级为「同步与告警中心」Popover（呈现隐私暂缓与冲突红点）；「开发工具」统一浅色原生卡片 + CLI 就绪上浮 + 清理重复按钮 + 更多工具入口；「会话」横向 Chip 筛选 + 一键直达已绑定工作区；「技能」常驻 <code>SkillStore</code> + 流畅滚动流 + Markdown 预览 + 内联 4 工具快捷开关 + Sheet 比对面板。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8 -->
     <section id="sec-security-deploy" class="card">
-      <h2>7. 持久管理鉴权、数据安全与单端口 Docker / macOS 部署 <small>开箱安全</small></h2>
+      <h2>8. 持久管理鉴权、数据安全与单端口 Docker / macOS 部署 <small>开箱安全</small></h2>
       <div class="grid-2">
         <div class="box">
           <strong>服务端首次启动与单端口部署</strong>
@@ -567,14 +603,19 @@
       </div>
     </section>
 
-    <!-- SECTION 8 -->
+    <!-- SECTION 9 -->
     <section id="sec-closure" class="card">
-      <h2>8. 演进缺陷清零总表（v0.0.1-r1 → r4）与工程落地状态 <small>全闭环已落地</small></h2>
+      <h2>9. 演进缺陷清零总表（v0.0.1-r1 → r5）与三阶段实施规划 <small>v0.0.1 收官路线</small></h2>
       <table>
         <thead>
-          <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 演进需求</th><th style="width:46%">v0.0.1-r3 / r4 彻底根治方案</th></tr>
+          <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 演进需求</th><th style="width:46%">v0.0.1-r3 / r4 / r5 根治方案与状态</th></tr>
         </thead>
         <tbody>
+          <tr><td><span class="badge b-blue">r5-1</span> 服务端 Skill Hub 缺失</td><td>服务端仅有云端会话，无 Skill Hub 卡片墙、来源设备/工具/分类展示及管理接口</td><td>新增一级导航「同步中心（<code>hub.html</code>）」与 <code>/api/backup/overview</code>、<code>/api/backup/skills</code>、历史与墓碑删除接口（<strong>规划已定稿 · Phase 1</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-2</span> 双端 8 项能力/元数据割裂</td><td>服务端只见原始文件名无标题；技能无一键入库/三模式删除；自动备份漏原生技能；设备无同步统计；默认协议与版本漂移</td><td>扩展清单可选 <code>title/category/summary</code>；技能补一键入库与三模式删除；自动备份与工作区排除对齐；统一本机 HTTP 与版本读取（<strong>规划已定稿 · Phase 1</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-3</span> Web 控制台隐藏过深与原始交互</td><td>Provider 搜索筛选藏在页脚折叠盒；<code>&lt;details&gt;</code> 行菜单不自动收起；网关页骨架割裂；删除无确认与裸 <code>&lt;output&gt;</code></td><td>顶部常驻工具栏 + 标准 Popover + 网关统一 <code>.app-shell</code> 默认审计首屏 + 全站确认弹窗与悬浮 Toast + 设置卡片化（<strong>规划已定稿 · Phase 2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-4</span> 客户端顶栏冗余、视觉割裂与多级埋藏</td><td>自动备份/冲突藏 3 层设置；顶栏重复状态+常驻语言框；工具页深蓝块/30pt 异常字/重复按钮；技能老式翻页/纯文本/二级开关</td><td>顶栏同步告警 Popover + 工具页统一浅色卡片与更多工具入口 + 会话横向 Chip/一键直达工作区 + 技能常驻 <code>SkillStore</code>/Markdown/内联开关/Sheet 比对（<strong>规划已定稿 · Phase 3</strong>）</td></tr>
+          <tr><td><span class="badge b-purple">r4-6</span> 四工具扫描与 316MB 会话卡顿</td><td>未接入 Antigravity 与 Gemini/Claude 扩展命令；316MB 会话全量解析冻结主线程且首屏加载 2,149 条</td><td>四工具统一扫描分类 + 常驻 <code>SessionStore</code>（默认近 7 天活跃）+ 30ms 字节流尾窗预筛解析 + <code>LazyVStack</code> 虚拟化渲染（<strong>已落地 · Build 21</strong>）</td></tr>
           <tr><td><span class="badge b-purple">r4-1</span> 客户端记录删除</td><td>撤销后的测试/旧设备长期滞留列表无法清理</td><td>新增 <code>DELETE /api/clients/{id}</code>（级联撤销并物理删除）与 <code>POST /api/clients/purge-revoked</code> 批量清理已撤销记录</td></tr>
           <tr><td><span class="badge b-purple">r4-2</span> Session 懒加载/缓存/倒序</td><td>会话全盘急切解析 JSONL、无详情缓存、无分页与排序切换</td><td>建立 L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 缓存 + L3 服务端分页目录，默认倒序（<code>updated_at DESC</code>）并支持倒/正序切换</td></tr>
           <tr><td><span class="badge b-purple">r4-3</span> Session 三模式删除</td><td>会话既无法从本机删除也无法从云端删除，删除后易被自动同步回传</td><td>支持仅删本机 / 仅删服务端（设 <code>cloud_excluded=1</code>）/ 双端同步删除（写 <code>tombstones</code> 墓碑并回收 CAS 孤儿块）</td></tr>
@@ -594,16 +635,16 @@
 
       <div class="grid-3">
         <div class="box">
-          <strong>阶段 1 · 设计定稿（当前 <code>v0.0.1-r3</code>）</strong>
-          完成本架构文档与 <code>v0.0.1-r3</code> 交互原型、26 项自动化回归及真机浏览器全量自检，经你最终拍板签字后冻结架构契约。
+          <strong>Phase 1 · 同步中心（Skill Hub）与双端对齐</strong>
+          服务端落地 <code>hub.html</code>（Skill Hub 卡片墙 + 云端会话 + CAS 概览）、<code>/api/backup/{overview,skills}</code>、清单 <code>title/category/summary</code> 与设备同步统计；客户端补齐技能一键入统一库、三模式删除、全范围自动备份与协议/版本统一。
         </div>
         <div class="box">
-          <strong>阶段 2 · 工程化重构实现</strong>
-          复用 Rust <code>config-editor</code> 与隐私规则核心；后端切换单端口 8769 FastAPI + 统一 DB/CAS + 管理员登录 + E2EE 盲存；前端切换 TypeScript SPA；客户端切换 SwiftPM 分层 + 本机桥接 + FTS5 + E2EE 自动备份。
+          <strong>Phase 2 · 服务端 Web 控制台现代 UX 重整</strong>
+          Provider 顶部常驻搜索筛选工具栏、失焦收起 Popover 菜单、<code>privacy.html</code> 统一 <code>.app-shell</code> 并默认首屏呈现流量与拦截审计、全站删除二次确认与悬浮 Toast、设置页卡片化并下沉技术术语。
         </div>
         <div class="box">
-          <strong>阶段 3 · 容器与真机全闭环实测</strong>
-          重建单端口 Docker 容器（无缝迁移原 `/data` 账号与 `/keys` 密钥）+ 打包正式签名 Client Mini，端到端实测商用三家上游、桥接热切、跨 Mac E2EE 同步与独立吊销。
+          <strong>Phase 3 · 客户端 macOS 现代视觉与高频打通</strong>
+          顶栏去重升级为同步与告警中心 Popover；开发工具统一浅色卡片、CLI 就绪上浮、清理重复按钮与更多工具入口；会话横向 Chip 筛选与一键直达绑定工作区；技能常驻 <code>SkillStore</code>、Markdown 预览、内联 4 工具开关与 Sheet 差异比对。
         </div>
       </div>
     </section>

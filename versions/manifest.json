@@ -1,24 +1,40 @@
 {
   "product": "TraceMason",
   "release": "v0.0.1",
-  "current": "v0.0.1-r4",
-  "updatedAt": "2026-11-29",
+  "current": "v0.0.1-r5",
+  "updatedAt": "2026-11-30",
   "versions": [
     {
-      "id": "v0.0.1-r4",
-      "label": "v0.0.1-r4（当前 · 智能 HTTP/HTTPS + Session 懒加载缓存与三模式删除）",
+      "id": "v0.0.1-r5",
+      "label": "v0.0.1-r5（当前规划 · Sync Hub/Skill Hub、双端对齐与现代 UX 重构）",
       "status": "current",
-      "date": "2026-11-29",
+      "date": "2026-11-30",
       "gitBase": "HEAD",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
-      "summary": "在 v0.0.1-r3 单端口/桥接/E2EE 定稿基础上落定 5 项高频体验与工程升级：单端口 8769 支持本机 localhost/127.0.0.1 免证书 HTTP 与非本机强制 HTTPS 加密；Session 架构正式纳入三级缓存、列表/正文懒加载与默认倒序排列；Session 支持本机/服务端分别删除与双端同步删除（含墓碑防回传）；客户端管理支持单条物理删除与已撤销批量清理；Web 管理员会话落盘 SQLite（7 天滑动 Cookie + 跨标签同步）。",
+      "summary": "作为 v0.0.1 正式发布的收官升级规划，在已完成四工具统一扫描、30ms 字节流尾窗解析与默认近 7 天活跃会话基础上，系统性补齐服务端一级「同步中心（Skill Hub 卡片墙 + 云端会话 + CAS 概览）」、清零客户端与服务端的 8 项能力/元数据割裂（会话可读 title、技能 category/summary、一键入统一库、技能三模式删除、设备资产统计、本机协议/版本统一、更多工具入口），并分 3 阶段完成服务端 Web 控制台与 macOS Client Mini 的现代 UX 全面重整。",
+      "highlights": [
+        "服务端一级导航升级为 5 页，新增独立「同步中心（hub.html）」：内置 Skill Hub 卡片墙（展示来源客户端、工具、分类、摘要、文件数、版本与 E2EE 徽标）、云端会话与 CAS 空间统计",
+        "新增 /api/backup/overview、/api/backup/skills 与删除/历史接口；PUT /sync/versions 向后兼容扩展 title / category / summary；/api/clients 关联设备同步资产数",
+        "双端 8 项未对齐清零：客户端技能一键收入统一库 + 三模式删除 + 全范围自动备份对齐 + 工作区排除 UI + 全端本机默认 http://127.0.0.1:8769 与版本动态对齐",
+        "服务端 Web 现代 UX 重整：Provider 顶部常驻搜索/筛选工具栏、标准失焦 Popover 菜单、模型网关统一骨架并默认首屏呈现流量审计、全站危险操作二次确认与悬浮 Toast",
+        "客户端 macOS 现代 UX 重整：顶栏去重升级为同步与告警中心 Popover、开发工具统一浅色卡片与 CLI 就绪上浮、会话横向 Chip 筛选与一键直达工作区、技能常驻 SkillStore + Markdown 预览 + 内联 4 工具开关"
+      ]
+    },
+    {
+      "id": "v0.0.1-r4",
+      "label": "v0.0.1-r4（历史快照 · d202cd3 智能传输、4 工具扫描与 30ms 流式会话）",
+      "status": "archived",
+      "date": "2026-11-29",
+      "gitBase": "d202cd3",
+      "prototypeUrl": "versions/v0.0.1-r4/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.1-r4/architecture.html",
+      "summary": "在 v0.0.1-r3 单端口/桥接/E2EE 定稿基础上落定智能 HTTP/HTTPS 单端口复用、四工具（Codex/Claude/Gemini/Antigravity）统一扫描分类、30ms 字节流尾窗解析与默认近 7 天活跃会话、三模式删除、客户端记录删除与 SQLite 7 天持久管理会话。",
       "highlights": [
         "单端口 8769 智能传输：首字节 TLS MSG_PEEK 复用，本机 localhost/127.0.0.1 免证书告警走 HTTP，非本机地址强制 HTTPS（308 / 426）",
-        "Session 懒加载 + 三级缓存 + 默认倒序：L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 秒开缓存 + L3 服务端分页目录，默认按 updated_at DESC 倒序并支持切换",
-        "Session 三模式删除：支持仅删本机、仅删服务端（自动置 cloud_excluded 防重传）与双端同步删除（写 tombstones 墓碑并回收 CAS 孤儿块）",
-        "客户端管理记录删除：DELETE /api/clients/{id} 原子级联撤销并删除，支持一键清空已撤销历史记录",
-        "管理端 7 天持久会话：SQLite admin_sessions 持久化 + Max-Age 滑动续期 + BroadcastChannel 多标签同步，重启零重复输密码"
+        "四工具统一扫描与高性能会话引擎：L1/L2/L3 缓存 + 常驻 SessionStore + 30ms 字节流尾窗解析 + LazyVStack 虚拟化渲染 + 默认近 7 天倒序",
+        "Session 三模式删除：支持仅删本机、仅删服务端（cloud_excluded）与双端同步删除（tombstones 墓碑与 CAS 孤儿块回收）",
+        "客户端记录物理删除与批量清理已撤销记录 + SQLite 7 天持久管理会话（重启免重登）"
       ]
     },
     {
@@ -68,6 +84,7 @@
     }
   ],
   "specs": [
+    { "title": "v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划", "url": "sync-hub-ux-spec.html", "category": "规划" },
     { "title": "工作交接总览", "url": "handoff.html", "category": "治理" },
     { "title": "九项功能源码映射与验收清单", "url": "delivery.html", "category": "交付" },
     { "title": "部署拓扑与双端设置规范", "url": "deploy-settings-spec.html", "category": "规范" },

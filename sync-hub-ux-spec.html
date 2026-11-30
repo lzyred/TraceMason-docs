@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason v0.0.1-r5 · Sync Hub（Skill Hub）、双端对齐与现代 UX 重构规范</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font: 15px/1.68 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+      color: #162e37;
+      background: #f6f8f7;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    a { color: #0d6e5e; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    nav.topnav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      margin-bottom: 18px;
+      padding: 10px 14px;
+      background: #fff;
+      border: 1px solid #d5e2de;
+      border-radius: 10px;
+    }
+    h1 { font-size: 26px; color: #0f2b33; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 {
+      font-size: 19px;
+      color: #0f2b33;
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #cfe0db;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h2 small { font-size: 12px; font-weight: 600; color: #0d6e5e; background: #e8f5f1; padding: 2px 9px; border-radius: 999px; }
+    h3 { font-size: 15.5px; color: #12333d; margin: 18px 0 8px; }
+    .hero {
+      background: linear-gradient(135deg, #0f2b33 0%, #154552 100%);
+      color: #f0f8f6;
+      padding: 24px 26px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+    }
+    .hero h1 { color: #fff; }
+    .hero p { margin: 8px 0 0; color: #d1e7e2; font-size: 14.5px; }
+    .hero code { background: rgba(255,255,255,0.14); color: #fff; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+      color: #e9f7f4;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .b-p1 { background: #e0f2fe; color: #0369a1; }
+    .b-p2 { background: #f3e8ff; color: #6d28d9; }
+    .b-p3 { background: #dcfce7; color: #047857; }
+    .b-warn { background: #fef3c7; color: #b45309; }
+    .b-red { background: #fee2e2; color: #b91c1c; }
+    code, pre { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+    code { background: #e8f0ee; padding: 1px 6px; border-radius: 5px; color: #0f2b33; }
+    pre {
+      background: #10242a;
+      color: #e6f4f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      line-height: 1.55;
+      margin: 10px 0 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      margin: 10px 0 16px;
+      font-size: 13.5px;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15, 43, 51, 0.05);
+    }
+    th, td { border: 1px solid #d5e3df; padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: #eaf4f1; font-weight: 650; color: #0f2b33; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin: 12px 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin: 12px 0; }
+    .card {
+      background: #fff;
+      border: 1px solid #d5e3df;
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 43, 51, 0.04);
+    }
+    .card h3 { margin-top: 0; }
+    .note {
+      background: #edf8f4;
+      border-left: 4px solid #0d6e5e;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    ul.compact { margin: 6px 0 0; padding-left: 18px; }
+    ul.compact li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <nav class="topnav">
+    <a href="index.html">← 统一文档门户</a>
+    <a href="architecture.html">双端技术架构 (v0.0.1-r5)</a>
+    <a href="session-skill-sync-spec.html">会话与技能同步契约</a>
+    <a href="delivery.html">九项源码映射与验收</a>
+    <a href="versions/v0.0.1-r4/architecture.html">对照 v0.0.1-r4 快照</a>
+  </nav>
+
+  <header class="hero">
+    <h1>TraceMason <code>v0.0.1-r5</code> · Sync Hub（Skill Hub）、双端对齐与现代 UX 规划规范</h1>
+    <p>
+      本规范作为 <code>v0.0.1</code> 正式发布的收官升级规划（<code>v0.0.1-r5</code>），系统性补齐服务端缺失的 <strong>Skill Hub（技能中心卡片墙）</strong>、清零 <strong>客户端与服务端的 8 项能力与元数据割裂</strong>，并将双端隐藏过深、仍呈工程原型态的高频界面全面升级为符合当下主流设计规范的现代交互体验。
+    </p>
+    <div class="pill-row">
+      <span class="pill">纳入 v0.0.1 正式版规划</span>
+      <span class="pill">服务端 5 项一级导航 + Skill Hub 卡片墙</span>
+      <span class="pill">8 项双端未对齐全清零</span>
+      <span class="pill">Web 控制台 + macOS Mini 现代 UX 重整</span>
+      <span class="pill">文档先行 · 分 3 阶段交付验收</span>
+    </div>
+  </header>
+
+  <h2>1. v0.0.1-r5 三阶段实施路线图 <small>文档先行 · 逐阶段验收</small></h2>
+  <div class="grid-3">
+    <div class="card">
+      <span class="badge b-p1">Phase 1 · 资产中心与双端对齐</span>
+      <h3>服务端 Sync Hub（Skill Hub）+ 元数据闭环</h3>
+      <ul class="compact">
+        <li>服务端新增一级导航与独立页 <code>hub.html</code>（<strong>同步中心</strong>：Skill Hub 卡片墙 + 云端会话 + CAS 存储概览）。</li>
+        <li>后端新增 <code>/api/backup/overview</code>、<code>/api/backup/skills</code>、<code>/api/backup/skills/{id}/history</code>、<code>DELETE /api/backup/skills/{id}</code>。</li>
+        <li>同步清单扩展向后兼容的可读元数据 <code>title</code> / <code>category</code> / <code>summary</code>；<code>/api/clients</code> 关联各设备已同步资产计数。</li>
+        <li>客户端技能页补齐<strong>一键收入统一库</strong>、<strong>技能三模式删除</strong>、全工具自动备份对齐、本机默认地址与版本文案统一。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="badge b-p2">Phase 2 · 服务端 Web 现代体验重整</span>
+      <h3>消除折叠黑洞、统一页面骨架与交互反馈</h3>
+      <ul class="compact">
+        <li><code>Provider 接入</code>：搜索/状态筛选/平台/排序/刷新移至列表正上方常驻工具栏，彻底移除页脚 <code>&lt;details&gt;</code> 折叠。</li>
+        <li>行内操作菜单由裸 <code>&lt;details&gt;</code> 升级为失焦与 ESC 自动收起的现代 Popover 菜单。</li>
+        <li><code>模型网关（privacy.html）</code> 统一使用 <code>.app-shell</code> 骨架与左侧选中高亮，默认首屏展示「流量 KPI + 实时外发审计」，脱敏演练迁入次级 Tab。</li>
+        <li>全站删除类危险操作统一增加二次确认弹窗；全局统一右下角悬浮自动消失 Toast；<code>设置</code>页卡片化并折叠底层术语。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="badge b-p3">Phase 3 · 客户端 macOS 现代视觉打通</span>
+      <h3>去重顶栏、高频直达、卡片与内联操作</h3>
+      <ul class="compact">
+        <li>窗口顶部栏去重：移除重复配对胶囊与右上角语言框，升级为<strong>「同步状态 &amp; 告警中心」一键 Popover</strong>（显示自动备份状态、隐私预检暂缓项与冲突红点）。</li>
+        <li><code>开发工具</code>：统一浅色原生卡片风格（移除突兀深蓝块与 30pt 异常大字）、CLI 就绪与一键验证上浮常驻、清理重复按钮、开放「更多已适配工具」入口。</li>
+        <li><code>会话</code>：横向工具/时间 Chip 胶囊筛选 + 一键按绑定工作区直达终端（旁置「更换目录…」）+ 悬浮 Toast。</li>
+        <li><code>技能</code>：常驻 <code>SkillStore</code>（切 Tab 零重扫）、流畅滚动流（废除 40 条老式翻页）、Markdown 渲染、详情头部内联 4 工具快捷开关、Sheet 差异比对。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>2. 服务端同步中心（Sync Hub / Skill Hub）规范 <small>Phase 1 核心交付</small></h2>
+  <h3>2.1 服务端一级导航重构（4 页 → 5 页）</h3>
+  <p>将原本深藏在「设置 → 同步凭据与 E2EE 治理」二级页底部的云端资产整体提升为独立一级页面，形成清晰的职责边界：</p>
+  <table>
+    <thead>
+      <tr><th style="width:18%">一级导航</th><th style="width:20%">页面路由</th><th style="width:40%">核心定位与高频展示内容</th><th style="width:22%">角标 / 实时指标</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Provider 接入</strong></td><td><code>/</code></td><td>上游账号列表、顶部常驻搜索/筛选工具栏、一键测试与模型探测</td><td>失败账号数（红标）</td></tr>
+      <tr><td><strong>模型网关</strong></td><td><code>/privacy.html</code></td><td>默认首屏展示代理 KPI + 外发/拦截审计流；次级 Tab 为「脱敏演练工作台」与「账号策略」</td><td>审计记录数</td></tr>
+      <tr><td><strong>同步中心（新增）</strong></td><td><code>/hub.html</code></td><td><strong>① Skill Hub 卡片墙</strong>（按来源设备、工具、分类筛选）；<strong>② 云端 E2EE 会话列表</strong>（可读标题 + 工作区 + 三模式清理）；<strong>③ CAS 存储概览与 GC</strong></td><td>已同步资产总数</td></tr>
+      <tr><td><strong>客户端管理</strong></td><td><code>/clients.html</code></td><td>设备配对/心跳/分域吊销/物理删除 + 每台设备已同步 Session/Skill 统计</td><td>已配对设备数</td></tr>
+      <tr><td><strong>设置</strong></td><td><code>/settings.html</code></td><td>聚焦系统运行配置：单端口入口信息、CIDR 白名单、管理员密码、同步设备凭据管理（低频技术参数折叠）</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 Skill Hub 卡片信息模型与交互规范</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h3>每张 Skill 卡片展示字段（零知识安全前提）</h3>
+      <ul class="compact">
+        <li><strong>技能标题</strong>：<code>name</code>（如 <code>verify-before-claim</code>）+ 右上角加密徽标（<code>🔒 E2EE</code>）与当前版本号（<code>v3</code>）。</li>
+        <li><strong>来源标签组（彩色胶囊）</strong>：
+          <ul>
+            <li><strong>所属工具</strong>：<code>Codex</code>（蓝）/ <code>Claude Code</code>（橙）/ <code>Gemini CLI</code>（青）/ <code>Antigravity</code>（紫）；</li>
+            <li><strong>来源分类</strong>：<code>category</code>（如 <code>统一技能库</code> / <code>Codex · 自定义</code> / <code>Antigravity · 内置</code> / <code>Gemini · 扩展</code>）。</li>
+          </ul>
+        </li>
+        <li><strong>用途简述</strong>：来自清单可选字段 <code>summary</code>（若未提供或纯盲存则展示 <code>SKILL.md + N 个附属文件</code>）。</li>
+        <li><strong>来源与同步元信息</strong>：来源客户端设备（<code>device</code>，如 <code>jq's MacBook Pro</code>）、文件总数（<code>file_count</code>）、历史修订数（<code>revision_count</code>）、最近同步时间。</li>
+        <li><strong>卡片底部操作</strong>：「版本历史」（打开侧滑抽屉查看全部 <code>v1..vN</code> 与提交设备）、「删除云端」（二次确认弹窗，可选「仅删云端」或「删除并写入防回传墓碑」）。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Skill Hub 顶部筛选与聚合能力</h3>
+      <ul class="compact">
+        <li><strong>顶部概览 KPI 条</strong>：云端 Skill 总数、云端 Session 总数、活跃同步设备数、CAS 密文块总数与占用体积（MB）+ 一键「回收孤儿块」。</li>
+        <li><strong>双子视图切换</strong>：<code>Skill Hub（卡片墙）</code> / <code>云端会话（列表）</code>。</li>
+        <li><strong>多维筛选栏（顶部常驻）</strong>：
+          <ul>
+            <li>工具胶囊筛选：<code>全部</code> / <code>Codex</code> / <code>Claude Code</code> / <code>Gemini CLI</code> / <code>Antigravity</code>（带实时计数）；</li>
+            <li>来源客户端下拉筛选：动态列出所有提交过 Skill 的设备（<code>facets.devices</code>）；</li>
+            <li>来源分类下拉筛选（<code>facets.categories</code>）；</li>
+            <li>关键词搜索（匹配名称、摘要、设备、分类）+ 排序切换（最近更新 ↓ / 名称 A-Z）。</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>2.3 新增与扩展服务端 API 契约（向后兼容）</h3>
+  <pre>// 1. GET /api/backup/overview  (Admin Cookie 鉴权)
+{
+  "skills_total": 12,
+  "sessions_total": 162,
+  "active_devices": 1,
+  "by_tool": { "codex": 150, "claude": 0, "gemini": 0, "antigravity": 24 },
+  "cas": { "chunks": 418, "bytes": 48234112 }
+}
+
+// 2. GET /api/backup/skills?tool=&amp;device=&amp;category=&amp;q=&amp;sort=desc&amp;limit=24&amp;offset=0
+{
+  "items": [
+    {
+      "id": "a1b2c3...64hex",
+      "name": "verify-before-claim",
+      "tool": "codex",
+      "category": "统一技能库",
+      "summary": "改完代码必须先运行单测并附证据后再汇报完成",
+      "device": "jq's MacBook Pro",
+      "revision": 3,
+      "revision_count": 3,
+      "file_count": 2,
+      "files_preview": ["SKILL.md", "scripts/check.sh"],
+      "updated": 1764472000,
+      "e2ee": { "cipher_suite": "chachapoly-v1", "key_fingerprint": "fp-9a8c..." }
+    }
+  ],
+  "total": 12,
+  "limit": 24,
+  "offset": 0,
+  "has_more": false,
+  "facets": {
+    "tools": { "codex": 6, "antigravity": 6 },
+    "devices": ["jq's MacBook Pro"],
+    "categories": ["统一技能库", "Codex · 自定义", "Antigravity · 内置"]
+  }
+}
+
+// 3. GET /api/backup/skills/{id}/history  ->  [{ "revision": 3, "device": "...", "updated": ..., "file_count": 2, "e2ee": {...} }]
+// 4. DELETE /api/backup/skills/{id}?tombstone=0|1  (CSRF 必填) -> { "deleted": true, "tombstone": false, "reclaimed_chunks": 3 }
+
+// 5. PUT /sync/versions/{id} 可选元数据扩展（兼容旧客户端，缺省为 null）：
+//    - title?: string (≤ 256 chars, 会话可读标题，使服务端不再只显示 rollout-*.jsonl / transcript.jsonl)
+//    - category?: string (≤ 64 chars, 技能来源分类，如 "统一技能库" / "Codex · 自定义")
+//    - summary?: string (≤ 256 chars, 技能非敏感一句话摘要，仅用户未禁用元数据摘要时随清单上送)</pre>
+
+  <div class="note">
+    <strong>零知识安全边界不变</strong>：<code>title</code>、<code>category</code>、<code>summary</code> 均为可选短元数据（且在客户端上传前经本地隐私预检过滤）；会话正文与技能正文的所有字节仍然由客户端 <code>ChaCha20-Poly1305</code> 端到端加密后切块写入服务端 CAS，服务端永不触碰正文明文。
+  </div>
+
+  <h2>3. 双端 8 项未对齐清零契约表 <small>全量闭环</small></h2>
+  <table>
+    <thead>
+      <tr><th style="width:16%">编号与维度</th><th style="width:32%">v0.0.1-r4 遗留割裂</th><th style="width:36%">v0.0.1-r5 对齐目标与实现位置</th><th style="width:16%">归属阶段</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>AL-1</code><br><strong>Skill Hub 缺失</strong></td>
+        <td>服务端仅有 <code>/api/backup/sessions</code>，Web 端完全看不到云端 Skill</td>
+        <td>新增 <code>/api/backup/skills</code>、<code>/api/backup/overview</code> 与 <code>hub.html</code> 卡片墙；<code>PUT /sync/versions</code> 支持 <code>category</code> / <code>summary</code></td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-2</code><br><strong>会话可读标题</strong></td>
+        <td>服务端云端会话列表显示 <code>transcript.jsonl</code> / <code>rollout-*.jsonl</code></td>
+        <td><code>DeviceSync.capture</code> 透传可选 <code>title</code> 字段；服务端 <code>_query_catalog</code> 与 <code>hub.html</code> 优先展示 <code>title</code>，文件名降级为副标题</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-3</code><br><strong>Skill 入库与三模式删除</strong></td>
+        <td>原生技能仅提示「未入统一库」无操作按钮；技能端无删除与同步删除能力</td>
+        <td>客户端技能详情新增「一键收入统一库（复制并建立受管链接）」及三模式删除弹窗（仅删本机 / 仅删服务端 / 双端同步删除 + 墓碑）</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-4</code><br><strong>自动备份范围对齐</strong></td>
+        <td><code>AutoBackupEngine</code> 仅备份 <code>~/.tracemason/skills</code> 且硬编码 <code>tool="codex"</code>；无工作区排除 UI</td>
+        <td>自动备份支持包含「统一技能库 + 已纳入托管的工具技能」并保留真实 <code>sourceTool/category</code>；同步设置中提供工作区排除勾选清单</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-5</code><br><strong>设备资产统计互通</strong></td>
+        <td>服务端「客户端管理」看不到设备同步了多少会话与技能</td>
+        <td><code>GET /api/clients</code> 关联统计 <code>synced_sessions_count</code> 与 <code>synced_skills_count</code>，在设备行与详情抽屉直出并支持一键跳转 Sync Hub 按该设备筛选</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-6</code><br><strong>本机协议默认统一</strong></td>
+        <td><code>SyncPanel</code> 与 <code>VerificationPanel</code> 仍默认 <code>https://127.0.0.1:8769</code>，与 <code>GatewayBindingPanel</code> 不一致</td>
+        <td>客户端所有本机回环默认地址统一为 <code>http://127.0.0.1:8769</code>（远程地址仍强制 HTTPS 校验）</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-7</code><br><strong>版本标识自动对齐</strong></td>
+        <td><code>MainView.swift:458</code> 硬编码 <code>(v0.0.1-r3)</code></td>
+        <td>统一由版本常量 <code>v0.0.1-r5</code> + <code>CFBundleVersion</code> 动态读取，消除双端版本文案漂移</td>
+        <td><span class="badge b-p1">Phase 1</span></td>
+      </tr>
+      <tr>
+        <td><code>AL-8</code><br><strong>开发工具扩展入口</strong></td>
+        <td><code>Core.swift</code> 适配 14 款工具，但「开发工具」页只硬编码显示 3 款</td>
+        <td>主分段保持常用 3 款（Codex / Claude Code / Gemini CLI）零干扰，右侧新增「更多工具 ▾」菜单按需切换其余 11 款已适配工具</td>
+        <td><span class="badge b-p3">Phase 3</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. 服务端 Web 控制台现代 UX 重整规范 <small>Phase 2</small></h2>
+  <table>
+    <thead>
+      <tr><th style="width:18%">页面 / 模块</th><th style="width:36%">当前原始/隐藏问题</th><th style="width:46%">v0.0.1-r5 现代主流设计方案</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Provider 接入</strong><br><code>index.html</code></td>
+        <td>搜索框、状态筛选、平台筛选、排序与刷新全藏在列表最底部的 <code>&lt;details&gt;筛选与刷新&lt;/details&gt;</code> 中</td>
+        <td>将筛选 Tab（全部/已启用/已停用/需处理）、平台下拉、排序、搜索框与刷新移至<strong>列表正上方常驻单行工具栏</strong>，删除页脚折叠盒</td>
+      </tr>
+      <tr>
+        <td><strong>行内操作菜单</strong><br><code>app.js</code></td>
+        <td>裸 <code>&lt;details class="row-menu"&gt;</code> 无失焦关闭，多行展开互相遮挡</td>
+        <td>替换为统一轻量 Popover 菜单组件：打开某行自动关闭其他行，点击外部区域或按 <code>ESC</code> 立即收起</td>
+      </tr>
+      <tr>
+        <td><strong>模型网关</strong><br><code>privacy.html</code></td>
+        <td>独立 CSS 骨架割裂、侧栏无选中高亮；默认首屏是 4 步脱敏演练表单，真正的监控指标被藏在次级 Tab</td>
+        <td>统一纳入 <code>.app-shell</code> 公共侧栏与顶栏样式；默认首屏切换为<strong>「外发记录与流量 KPI 概览」</strong>，原 4 步表单移为次级 Tab「脱敏演练工作台」</td>
+      </tr>
+      <tr>
+        <td><strong>危险操作与反馈</strong><br><code>settings.js / hub.js</code></td>
+        <td>删除云端会话点一下直接硬删无确认；提示信息挤在页顶裸 <code>&lt;output&gt;</code></td>
+        <td>删除云端会话/技能统一弹出带影响说明的 <code>&lt;dialog&gt;</code> 确认框；全站统一采用<strong>右下角悬浮 Toast</strong>（带类型图标与 4.5s 自动消失）</td>
+      </tr>
+      <tr>
+        <td><strong>设置页信息分层</strong><br><code>settings.html</code></td>
+        <td>堆砌纯文本键值行与大段架构术语表，混杂云端会话列表</td>
+        <td>移除云端会话（迁入 <code>hub.html</code>）；信息卡片化呈现（服务入口卡片 + 安全访问策略卡片 + 管理员改密卡片），协议边界与旧版兼容收进底部「高级与技术详情」折叠区</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>5. 客户端 macOS Mini 现代 UX 重整规范 <small>Phase 3</small></h2>
+  <table>
+    <thead>
+      <tr><th style="width:18%">页面 / 模块</th><th style="width:36%">当前原始/隐藏问题</th><th style="width:46%">v0.0.1-r5 现代主流设计方案</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>窗口顶栏与侧栏</strong><br><code>MainView.swift</code></td>
+        <td>左下角与右上角重复显示两份配对状态胶囊；低频语言切换框霸占右上角黄金位；自动备份告警埋在设置二级页</td>
+        <td>保留侧栏左下角状态卡，顶部右侧升级为<strong>「同步与告警状态 Popover」</strong>（展示最近同步时间、隐私暂缓/冲突红点角标、一键立即同步与直达设置）；语言切换仅留「设置 → 通用」</td>
+      </tr>
+      <tr>
+        <td><strong>开发工具</strong><br><code>MainView.swift</code> / <code>CurrentConfigurationView.swift</code></td>
+        <td>顶部深蓝渐变块 + 30pt 异常大字风格突兀；CLI 安装/验证藏在折叠区；线路行 6 按钮堆叠且编辑/复制重复两次</td>
+        <td>统一采用 macOS 浅色原生卡片；顶部状态卡内联显示「CLI 已就绪/去安装 + 一键验证」；线路行收拢为主按钮（切换/应用）+「测试」+「<code>…</code> 菜单（编辑/复制/删除）」，零重复控件</td>
+      </tr>
+      <tr>
+        <td><strong>会话</strong><br><code>SessionBrowser.swift</code></td>
+        <td>4 个原生下拉 <code>Picker</code> 挤成一行；每次点「在终端继续」都强行弹目录选择器；底部裸文本消息条</td>
+        <td>工具与时间改为<strong>横向可点击胶囊 Chip</strong>（一键切「近 7 天 / 今天 / 全部」与 4 工具）；已绑定工作区支持<strong>一键直达终端</strong>，旁置小菜单「更换目录…」；操作反馈升级为浮层 Toast</td>
+      </tr>
+      <tr>
+        <td><strong>技能</strong><br><code>SyncPanel.swift</code></td>
+        <td>老式 40 条分页器；切 Tab 重扫；裸纯文本预览 <code>SKILL.md</code>；启用开关藏在二级弹窗；上传比对硬插页面底部</td>
+        <td>新建常驻 <code>SkillStore</code>（切 Tab 0ms 复用）；改为流畅滚动列表（移除翻页按钮）；支持轻量 Markdown 渲染（标题/代码块/列表）；详情头部直接<strong>内联 4 工具启用 Toggle</strong> +「一键收入统一库」+「三模式删除」；差异比对升级为标准 Sheet</td>
+      </tr>
+      <tr>
+        <td><strong>术语渐进披露</strong><br><code>GatewayDevice.swift</code> / <code>SyncPanel.swift</code></td>
+        <td>主视图直出 <code>Gen-1</code>、<code>Sync-Gen-1</code>、<code>tmsync_</code>、<code>SQLite FTS5</code>、<code>Bridge :18769</code> 与旧版兼容面板</td>
+        <td>主视图改为直观状态表达（如「已连接 · 本地桥接运行中 · 7 天自动续期」），凭据代次、证书指纹、旧版手动令牌全部收进「技术详情 / 高级」折叠层</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>6. 自动化验收与回归矩阵（<code>r5-1</code> ~ <code>r5-10</code>） <small>发布门槛</small></h2>
+  <table>
+    <thead>
+      <tr><th style="width:12%">编号</th><th style="width:36%">验收断言</th><th style="width:28%">验证方式 / 套件</th><th style="width:24%">通过门槛</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>r5-1</code></td><td>服务端 <code>GET /api/backup/skills</code> 与 <code>/overview</code> 正确返回来源设备、工具、分类、摘要、文件数与 <code>facets</code></td><td><code>TraceMason-Service/tests/test_r3_architecture.py</code></td><td>HTTP 200 + 字段与计数精确匹配</td></tr>
+      <tr><td><code>r5-2</code></td><td>服务端 <code>DELETE /api/backup/skills/{id}?tombstone=0|1</code> 正确回收 CAS 孤儿块并按参数写墓碑</td><td><code>test_r3_architecture.py</code></td><td>块文件物理清理 + 墓碑状态精确</td></tr>
+      <tr><td><code>r5-3</code></td><td><code>PUT /sync/versions/{id}</code> 支持可选 <code>title</code> / <code>category</code> / <code>summary</code>，旧版无该字段请求保持 100% 兼容</td><td><code>test_r3_architecture.py</code> + Swift <code>R3Features</code></td><td>新旧格式双通，超长/非法类型返 400</td></tr>
+      <tr><td><code>r5-4</code></td><td><code>GET /api/clients</code> 准确附加每台设备已同步 Session / Skill 数量</td><td><code>test_r3_architecture.py</code></td><td>多设备隔离计数无串扰</td></tr>
+      <tr><td><code>r5-5</code></td><td><code>hub.html</code> Skill Hub 卡片墙、按工具/设备/分类筛选、历史抽屉与二次确认删除全流程通过</td><td><code>TraceMason-Service/scripts/browser-check.mjs</code></td><td>真实 Chrome 无控制台错误、CSP 零违规</td></tr>
+      <tr><td><code>r5-6</code></td><td><code>index.html</code> 顶部常驻工具栏、Popover 失焦关闭、<code>privacy.html</code> 默认审计首屏与统一 Toast 通过</td><td><code>browser-check.mjs</code> + <code>browser-privacy-check.mjs</code></td><td>1100×740 &amp; 820×640 双视口全绿</td></tr>
+      <tr><td><code>r5-7</code></td><td>客户端原生技能「一键收入统一库」+ 技能三模式删除（本地 / 服务端 / 双端墓碑）零误删</td><td><code>TraceMason-App/tests/R3Features.swift</code></td><td>原子落盘 + 受管链接 + 非受管保护通过</td></tr>
+      <tr><td><code>r5-8</code></td><td>客户端 <code>SkillStore</code> 常驻缓存与自动备份全工具同步（带 <code>title/category/summary</code>）</td><td><code>R3Features.swift</code></td><td>切 Tab 零重扫 + 同步清单字段完整</td></tr>
+      <tr><td><code>r5-9</code></td><td>客户端统一本机默认地址 <code>http://127.0.0.1:8769</code>、版本文案 <code>v0.0.1-r5</code>、工作区排除生效</td><td><code>Features.swift</code> + <code>R3Features.swift</code></td><td>远程 HTTP 仍拦截，本机 HTTP 畅通</td></tr>
+      <tr><td><code>r5-10</code></td><td>全量三仓回归与真机部署（Docker <code>v0.0.1-r5</code> + macOS Client Mini 新 Build）</td><td><code>scripts/test.sh</code> + 真实容器 + 实机安装</td><td>原 /data 与 /keys 零丢失，桥接在线</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

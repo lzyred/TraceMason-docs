@@ -484,23 +484,37 @@
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
         release: 'v0.0.1',
-        current: 'v0.0.1-r4',
-        updatedAt: '2026-11-29',
+        current: 'v0.0.1-r5',
+        updatedAt: '2026-11-30',
         versions: [
           {
-            id: 'v0.0.1-r4',
-            label: 'v0.0.1-r4（当前 · 智能 HTTP/HTTPS + Session 懒加载缓存与三模式删除）',
+            id: 'v0.0.1-r5',
+            label: 'v0.0.1-r5（当前规划 · Sync Hub/Skill Hub、双端对齐与现代 UX 重构）',
             status: 'current',
-            date: '2026-11-29',
+            date: '2026-11-30',
             gitBase: 'HEAD',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
-            summary: '落定单端口 8769 本机 HTTP / 非本机强制 HTTPS、Session 三级缓存与懒加载（默认倒序排列）、Session 本机/服务端分别与双端同步删除（防回传墓碑）、客户端记录删除与已撤销批量清理，以及 SQLite 7 天持久管理会话。',
+            summary: '补齐服务端一级「同步中心（Skill Hub 卡片墙 + 云端会话 + CAS 概览）」、清零双端 8 项能力与元数据割裂，并分 3 阶段完成服务端 Web 控制台与 macOS Client Mini 的现代 UX 全面重整。',
+            highlights: [
+              '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、摘要、文件数与 E2EE）+ 云端会话',
+              '扩展 /api/backup/overview、/api/backup/skills 与清单 title/category/summary，消除满屏原始文件名',
+              '双端 8 项对齐 + Web 顶部常驻工具栏/Popover/确认弹窗/Toast + macOS 顶栏去重/SkillStore/Markdown/内联开关'
+            ]
+          },
+          {
+            id: 'v0.0.1-r4',
+            label: 'v0.0.1-r4（历史快照 · d202cd3 智能传输、4 工具扫描与 30ms 流式会话）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: 'd202cd3',
+            prototypeUrl: 'versions/v0.0.1-r4/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r4/architecture.html',
+            summary: '落定单端口 8769 本机 HTTP / 非本机强制 HTTPS、四工具统一扫描、30ms 字节流尾窗解析与默认近 7 天活跃会话、三模式删除、客户端记录删除与 SQLite 7 天持久管理会话。',
             highlights: [
               '单端口 8769 智能传输：localhost/127.0.0.1 支持 HTTP，非本机地址强制 HTTPS（308 / 426）',
-              'Session L1 LRU + L2 SQLite 元数据/FTS5 + L3 分页懒加载，默认倒序排列并可切换',
-              'Session 三模式删除：仅删本机 / 仅删服务端（cloud_excluded）/ 双端同步删除（tombstones）',
-              '客户端记录物理删除与批量清理已撤销记录 + SQLite 7 天持久 Web 管理员会话'
+              '四工具统一扫描 + 常驻 SessionStore + 30ms 字节流尾窗解析 + 默认近 7 天活跃倒序',
+              'Session 三模式删除（cloud_excluded / tombstones）+ 客户端物理删除 + 7 天持久管理会话'
             ]
           },
           {
@@ -548,6 +562,7 @@
           }
         ],
         specs: [
+          { title: 'v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划', url: 'sync-hub-ux-spec.html', category: '规划' },
           { title: '工作交接总览', url: 'handoff.html', category: '治理' },
           { title: '九项功能源码映射与验收清单', url: 'delivery.html', category: '交付' },
           { title: '部署拓扑与双端设置规范', url: 'deploy-settings-spec.html', category: '规范' },

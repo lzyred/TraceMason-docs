@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 会话与技能同步冲突及历史契约</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
-<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a></nav>
+<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与 UX 规划</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a></nav>
 <h1>Session 与 Skill 同步、冲突推演及历史接口契约（v0.0.1）</h1>
 <p>源码基线：<code>TraceMason-Service/backup/{store,routes}.py</code>、<code>device_sync.py</code> 与 <code>TraceMason-App/Sources/{Backup/DeviceSync.swift,Backup/SyncPanel.swift,Sessions/SessionBrowser.swift,Skills/SkillToolSelection.swift}</code>。</p>
 
@@ -48,5 +48,25 @@
   </ul>
 </li>
 <li><strong>管理面云端会话治理接口</strong>：<code>GET /api/backup/sessions?sort=desc|asc&amp;limit=30&amp;offset=0</code>（零知识元数据视图，不解密正文）与 <code>DELETE /api/backup/sessions/{id}</code>（强制管理员 Cookie + CSRF 鉴权）。</li>
+</ul>
+
+<h2>5. Skill Hub、可读元数据扩展与全工具资产闭环契约（v0.0.1-r5）</h2>
+<ul>
+<li><strong>四工具 + 通用目录统一扫描</strong>：Session 覆盖 <code>Codex / Claude Code (projects + sessions，跳过 subagents) / Gemini CLI (tmp/*/chats + .project_root) / Antigravity (brain/*/transcript.jsonl + 只读 conversation_summaries.db)</code>；客户端默认筛选<strong>最近 7 天活跃会话</strong>，对 <code>&gt; 2 MB</code> 会话采用字节流尾窗预筛解析（最新 80 轮秒开）+ <code>LazyVStack</code> 按轮次虚拟化渲染。</li>
+<li><strong>清单可选元数据扩展（<code>PUT /sync/versions/{id}</code> 向后兼容）</strong>：
+  <ul>
+    <li><code>title</code>（可选，≤ 256 字符）：会话可读标题，解决服务端只显示 <code>rollout-*.jsonl</code> / <code>transcript.jsonl</code> 的问题；</li>
+    <li><code>category</code>（可选，≤ 64 字符）：技能来源分类（<code>统一技能库 / Codex · 自定义 / Codex · 系统内置 / Antigravity · 内置 / Claude · Skill / Gemini · 扩展 / 通用 ~/.agents</code>）；</li>
+    <li><code>summary</code>（可选，≤ 256 字符）：技能非敏感简述，供服务端 Skill Hub 卡片展示（正文依旧 100% 客户端 E2EE 盲存）。</li>
+  </ul>
+</li>
+<li><strong>服务端同步中心（<code>hub.html</code>）管理接口</strong>：
+  <ul>
+    <li><code>GET /api/backup/overview</code>：返回云端 Skill 总数、Session 总数、活跃同步设备数、按工具统计与 CAS 密文块占用统计；</li>
+    <li><code>GET /api/backup/skills?tool=&amp;device=&amp;category=&amp;q=&amp;sort=desc|asc&amp;limit=24&amp;offset=0</code>：返回 Skill Hub 卡片元数据与 <code>facets(tools/devices/categories)</code>；</li>
+    <li><code>GET /api/backup/skills/{id}/history</code> 与 <code>DELETE /api/backup/skills/{id}?tombstone=0|1</code>：查看修订历史、回收 CAS 孤儿块并支持防回传墓碑。</li>
+  </ul>
+</li>
+<li><strong>客户端技能闭环动作</strong>：新增原生技能「一键收入统一库（<code>~/.tracemason/skills</code>）」、技能三模式删除（仅删本机 / 仅删服务端 / 双端同步删除），以及自动备份对托管工具技能的全范围对齐。完整界面与 UX 规范详见 <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与现代 UX 规划</a>。</li>
 </ul>
 </main></html>
