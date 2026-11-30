@@ -492,9 +492,9 @@
         </tbody>
       </table>
 
-      <h3>6.2 排序规范：默认倒序排列（最新优先）</h3>
+      <h3>6.2 排序规范：默认近 7 天活跃优先 + 倒序排列</h3>
       <div class="callout">
-        <strong>双端一致排序契约</strong>：Client Mini「会话」列表与 Server 控制台「同步治理 · 云端会话」默认均按 <strong>最近活跃时间倒序排列（<code>updated_at DESC</code> / <code>mtime DESC</code>，最新会话置顶）</strong>，并在顶部提供一键切换 <strong>倒序（最新在前 ↓） / 正序（最早在前 ↑）</strong> 控件（持久化至界面状态，且同步透传 <code>sort=desc|asc</code> 至服务端分页接口）。
+        <strong>双端一致排序与高频流畅契约</strong>：Client Mini「会话」列表默认筛选 <strong>最近 7 天活跃会话（一键可切「今天」或「全部时间」）</strong>，双端默认按 <strong>最近活跃时间倒序排列（<code>updated_at DESC</code> / <code>mtime DESC</code>，最新会话置顶）</strong>，并支持顶部一键切换 <strong>倒序（最新在前 ↓） / 正序（最早在前 ↑）</strong>；客户端采用常驻 <code>SessionStore</code>（切 Tab 零重扫）、字节流预筛尾窗解析（数百 MB 会话 30ms 首屏出最新 80 轮）与 <code>LazyVStack</code> 按轮次虚拟化渲染。
       </div>
 
       <h3>6.3 Session 三模式删除契约（本地 / 服务端分别删除 &amp; 双端同步删除）</h3>
