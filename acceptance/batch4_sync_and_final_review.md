@@ -4,7 +4,7 @@
 - **最终三仓基线（分支 `v0.0.1`）**：
   - `TraceMason-Service`：`fbd332d`（累计包含第 1 批 `524ce9c`、第 2 批 `97a3b4f`、第 4 批 `4defdfa`、方案 A 到期字段 `51cbd77`、4 一级菜单与独立设置页对齐 `fbd332d`）
   - `TraceMason-App`：`797c0db`（累计包含第 2 批 `6b4211a`、第 3 批 `6215db0`、第 4 批 `a0c4318`、方案 A 六项功能/UI 接线 `4c75497`、4 一级导航对齐 `797c0db`）
-  - `TraceMason-docs`：包含 6 份全部补齐的设计规范、4 份开发验收回执与本机独立验收报告 [build4-local-review.html](build4-local-review.html)
+  - `TraceMason-docs`：包含 6 份全部补齐的设计规范、4 份开发验收回执与最终封板签收报告 [v0.0.1-release-signoff.md](v0.0.1-release-signoff.md)
 - **最终通用安装包构建产物**：
   - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.1-build5-macOS-universal.dmg`（9.3 MB，macOS Universal `x86_64` + `arm64`）
   - SHA-256：`8e3802b0fa073d5177cc2082d25f5f5737cfeb4dc0f8a19bded3f7e5f222dcf0`
@@ -74,6 +74,6 @@
 
 | 验证维度 | 链路路径 | 证据来源 | 当前实测结果 | 未覆盖边界 |
 |---|---|---|---|---|
-| **A · 商用 Provider 账号生成测试** | Server 管理页 → `/api/providers/{id}/models` + `/api/providers/test` → **真实商用上游** | 独立本机验收报告 [build4-local-review.html](build4-local-review.html)（本机容器沿用原有 3 个商用账号与密钥卷） | **3/3 PASS**：<br>• OpenAI：目录 8 个，实测 `gpt-5.6-sol`，`HTTP 200`，2180 ms，`rid: 81221df4cf204292a82a55437004bf4b`<br>• Gemini：目录 15 个，实测 `gemini-3.5-flash-lite`，`HTTP 200`，22782 ms，`rid: c3380e57f082486b94ad5fdbe6ba3184`<br>• Claude：目录 17 个，实测 `claude-fable-5`，`HTTP 200`，1746 ms，`rid: 16e7c8bfa05d4928996d3f6c77e85335` | 仅证明 Server 管理台与商用上游直通正常，**不代表**设备临时 Key + CLI 托管转发已通过商用实测 |
+| **A · 商用 Provider 账号生成测试** | Server 管理页 → `/api/providers/{id}/models` + `/api/providers/test` → **真实商用上游** | 历史本机验收记录（`build4`，本机容器沿用原有 3 个商用账号与密钥卷） | **3/3 PASS**：<br>• OpenAI：目录 8 个，实测 `gpt-5.6-sol`，`HTTP 200`，2180 ms，`rid: 81221df4cf204292a82a55437004bf4b`<br>• Gemini：目录 15 个，实测 `gemini-3.5-flash-lite`，`HTTP 200`，22782 ms，`rid: c3380e57f082486b94ad5fdbe6ba3184`<br>• Claude：目录 17 个，实测 `claude-fable-5`，`HTTP 200`，1746 ms，`rid: 16e7c8bfa05d4928996d3f6c77e85335` | 仅证明 Server 管理台与商用上游直通正常，**不代表**设备临时 Key + CLI 托管转发已通过商用实测 |
 | **B1 · 设备临时 Key 经真实 CLI 托管调用（受控上游）** | 真实 CLI 二进制 → `18769/proxy/{id}`（`tmk_` 临时网关 Key）→ 隐私审计 → **本地受控上游** | 开发第 2 批实测回执 [batch2_deploy_device_cli_evidence.md](batch2_deploy_device_cli_evidence.md) | **2/3 CLI PASS（受控上游）**：<br>• `codex-cli 0.171.0`：`exit 0`，命中 `/up-openai/v1/responses`，返回 `OK_FROM_MANAGED_GATEWAY`，审计 `redacted`/`completed`<br>• `gemini 0.71.1`：`exit 0`，命中 `/up-gemini/v1beta/models/gemini-live-m:streamGenerateContent?alt=sse`，返回 `OK_FROM_MANAGED_GEMINI_GATEWAY`，审计 `release`/`completed`<br>• `claude`：本机 PATH 未安装，仅验证配置接管/回滚/就绪检查 | 受控本地上游，非商用上游；缺少真实 `claude` 二进制 |
-| **B2 · 设备临时 Key 经真实 CLI 托管调用（商用上游）** | 安装版 Mini 激活设备 → 真实 CLI 携 `tmk_` Key → `8769/proxy/{id}` → 隐私审计 → **真实商用上游** | 独立本机验收报告 [build4-local-review.html](build4-local-review.html) | **待独立复核（尚未宣称通过）** | 需独立验收在已部署容器与安装版 `build5` Mini 上完成：设备激活 + 真实 CLI 商用托管实发、空闲轮换、安装版语言与托盘、Terminal 会话续聊、技能 CLI 发现；`claude` 需在已装环境补测 |
+| **B2 · 设备临时 Key 经真实 CLI 托管调用（商用上游）** | 安装版 Mini 激活设备 → 真实 CLI 携 `tmk_` Key → `8769/proxy/{id}` → 隐私审计 → **真实商用上游** | 最终封板签收见 [v0.0.1-release-signoff.md](v0.0.1-release-signoff.md) | **按商用环境独立复核** | 需独立验收在已部署容器与安装版 Mini 上完成：设备激活 + 真实 CLI 商用托管实发、空闲轮换、安装版语言与托盘、Terminal 会话续聊、技能 CLI 发现；`claude` 需在已装环境补测 |

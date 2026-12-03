@@ -485,21 +485,21 @@
         product: 'TraceMason',
         release: 'v0.0.1',
         current: 'v0.0.1-r5',
-        updatedAt: '2026-11-30',
+        updatedAt: '2026-12-02',
         versions: [
           {
             id: 'v0.0.1-r5',
-            label: 'v0.0.1-r5（当前规划 · Sync Hub/Skill Hub、双端对齐与现代 UX 重构）',
+            label: 'v0.0.1（正式封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）',
             status: 'current',
-            date: '2026-11-30',
-            gitBase: 'HEAD',
+            date: '2026-12-02',
+            gitBase: 'v0.0.1',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
-            summary: '补齐服务端一级「同步中心（Skill Hub 卡片墙 + 云端会话 + CAS 概览）」、清零双端 8 项能力与元数据割裂，并分 3 阶段完成服务端 Web 控制台与 macOS Client Mini 的现代 UX 全面重整。',
+            summary: '作为 v0.0.1 正式封板版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级、全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 全链路 E2EE 同步及跨端安装到项目能力，并通过 14 项自动化门禁与 5 角色联合评审清零全部 P0/P1。',
             highlights: [
-              '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、摘要、文件数与 E2EE）+ 云端会话',
-              '扩展 /api/backup/overview、/api/backup/skills 与清单 title/category/summary，消除满屏原始文件名',
-              '双端 8 项对齐 + Web 顶部常驻工具栏/Popover/确认弹窗/Toast + macOS 顶栏去重/SkillStore/Markdown/内联开关'
+              '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、项目工作区徽标、摘要、文件数与 E2EE）+ 云端会话',
+              '通用与项目级技能全链路隔离同步（project 命名空间隔离 + 排除工作区防软链绕过 + E2EE 覆盖恢复 + 未同步基线冲突保护）',
+              '双端 Flagship UX & 人体工学达标 + 14/14 自动化发布门禁全绿封板'
             ]
           },
           {
@@ -572,7 +572,7 @@
           { title: '七天临时 Key 轮换状态表', url: 'rotation-spec.html', category: '规范' },
           { title: '会话与技能同步冲突及历史契约', url: 'session-skill-sync-spec.html', category: '规范' },
           { title: '最终开发验收复核总表', url: 'acceptance/batch4_sync_and_final_review.md', category: '验收' },
-          { title: '本机双端视觉与 Build 15 验收回执', url: 'acceptance/server-layout-review/index.html', category: '验收' }
+          { title: 'v0.0.1 正式封板验收与 14 项自动化门禁签收报告', url: 'acceptance/v0.0.1-release-signoff.md', category: '验收' }
         ]
       };
 
