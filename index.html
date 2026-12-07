@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.1 · 统一文档与原型门户</title>
+  <title>TraceMason v0.0.2 · 统一文档与原型门户</title>
   <style>
     :root {
       --bg: #f6f8fb;
@@ -344,8 +344,8 @@
   <header class="portal-bar">
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
-      <span>TraceMason v0.0.1</span>
-      <span id="active-ver-badge" class="pill current">v0.0.1-r4 当前定稿</span>
+      <span>TraceMason v0.0.2</span>
+      <span id="active-ver-badge" class="pill current">v0.0.2 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -363,7 +363,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.1-r4</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.2</button>
   </div>
 
   <main class="portal-stage">
@@ -373,8 +373,8 @@
     <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
       <div class="container">
         <div class="hero-card">
-          <h1>专题设计规范、源码映射与验收回执</h1>
-          <p>收录 TraceMason v0.0.1 全量专题设计规范、九项交付源码映射表及独立实机验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
+          <h1>专题设计规范、执行计划与验收回执（v0.0.2）</h1>
+          <p>收录 TraceMason <code>v0.0.2</code> 产品与设计总规范、分批执行计划、10 项缺陷台账、五大专题技术规范及历代独立实机验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
         </div>
         <div class="section-head">
           <h2>文档索引 <span id="specs-count" class="pill blue">0</span></h2>
@@ -388,7 +388,7 @@
       <div class="container">
         <div class="hero-card">
           <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
-          <p>同一产品版本 <code>v0.0.1</code> 下的文档与原型通过修订号（<code>r1</code> → <code>r2</code> → <code>r3</code>）不可变归档。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间同步切换三代版本对照。</p>
+          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.2</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
         </div>
 
         <div class="section-head">
@@ -407,7 +407,7 @@
                 <th style="width:14%">演进维度</th>
                 <th style="width:24%">v0.0.1-r1（原始基线 · 8375b23）</th>
                 <th style="width:28%">v0.0.1-r2（初轮审查 · 06cb8c1）</th>
-                <th style="width:34%">v0.0.1-r3（当前定稿 · 逻辑清零版）</th>
+                <th style="width:34%">v0.0.1-r3（v0.0.1 逻辑清零基线）</th>
               </tr>
             </thead>
             <tbody>
@@ -483,18 +483,38 @@
     (function () {
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
-        release: 'v0.0.1',
-        current: 'v0.0.1-r5',
-        updatedAt: '2026-12-02',
+        release: 'v0.0.2',
+        current: 'v0.0.2',
+        updatedAt: '2026-12-07',
         versions: [
           {
-            id: 'v0.0.1-r5',
-            label: 'v0.0.1（正式封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）',
+            id: 'v0.0.2',
+            label: 'v0.0.2（当前版本 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）',
             status: 'current',
-            date: '2026-12-02',
-            gitBase: 'v0.0.1',
+            date: '2026-12-07',
+            gitBase: 'v0.0.2',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
+            releaseNotesUrl: 'releases/v0.0.2-release-notes.md',
+            testReportUrl: 'acceptance/v0.0.2-test-report.md',
+            signoffUrl: 'acceptance/v0.0.2-release-signoff.md',
+            snapshotArchitectureUrl: 'versions/v0.0.2/architecture.html',
+            snapshotPrototypeUrl: 'versions/v0.0.2/design/gemini-vision/index.html',
+            summary: '全栈运行时加固与核心产品架构演进：真流式 SSE 桥接与 /bridge/account/{accountId} 多账号隔离、macOS 红叉菜单栏常驻、Codex 原地保留 model_provider ID 实现零 Session 隔离接管（Antigravity 本地无侵入）、模型网关默认 observe 透明代理（解除 64 KiB 限制 + AES-256-GCM 敏感明细按需查看）、Skill 双端兼容筛选与 PreScan 人工放行/记忆跳过、Antigravity/Gemini 预设、客户端设备指纹 Telemetry、Web 全量双语及 Release Skill 自动化交付。',
+            highlights: [
+              '零隔离本机接管（ADR-03 / D-09）：Codex 原地保留 model_provider ID + Claude Code 无隔离接管 + Antigravity 本地无侵入',
+              '透明代理模型网关（ADR-02 / D-10）：默认 observe 零篡改透传大包 + AES-256-GCM 加密敏感详情按需查看 + 保留可选 redact/block',
+              '真流式 LocalBridgeServer + macOS 红叉菜单栏常驻 + Skill 双端兼容筛选 + PreScan 人工处置 + Antigravity 预设/设备指纹/Web 双语/Release 自动化'
+            ]
+          },
+          {
+            id: 'v0.0.1-r5',
+            label: 'v0.0.1（历史封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）',
+            status: 'archived',
+            date: '2026-12-02',
+            gitBase: 'v0.0.1',
+            prototypeUrl: 'versions/v0.0.1-r5/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r5/architecture.html',
             summary: '作为 v0.0.1 正式封板版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级、全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 全链路 E2EE 同步及跨端安装到项目能力，并通过 14 项自动化门禁与 5 角色联合评审清零全部 P0/P1。',
             highlights: [
               '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、项目工作区徽标、摘要、文件数与 E2EE）+ 云端会话',
@@ -562,17 +582,23 @@
           }
         ],
         specs: [
+          { title: 'v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）', url: 'v0.0.2-product-design-spec.html', category: '规划' },
+          { title: 'v0.0.2 全量实施与交付执行计划（Phase 1 ~ Phase 4）', url: 'acceptance/v0.0.2-execution-plan.md', category: '规划' },
+          { title: 'v0.0.2 缺陷排查与需求缺口台账（10 项全量分析）', url: 'acceptance/v0.0.2-defect-ledger.md', category: '治理' },
           { title: 'v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划', url: 'sync-hub-ux-spec.html', category: '规划' },
           { title: '工作交接总览', url: 'handoff.html', category: '治理' },
           { title: '九项功能源码映射与验收清单', url: 'delivery.html', category: '交付' },
-          { title: '部署拓扑与双端设置规范', url: 'deploy-settings-spec.html', category: '规范' },
-          { title: '设备身份、授权与旧配对迁移表', url: 'device-auth-spec.html', category: '规范' },
-          { title: '三款 CLI 接管对照表', url: 'cli-takeover.html', category: '规范' },
-          { title: '网关转发与隐私三路径规范', url: 'privacy-audit-spec.html', category: '规范' },
+          { title: '部署拓扑、Provider 预设与双端设置规范（v0.0.2）', url: 'deploy-settings-spec.html', category: '规范' },
+          { title: '设备身份、授权与设备指纹 Telemetry 规范（v0.0.2）', url: 'device-auth-spec.html', category: '规范' },
+          { title: 'CLI 零隔离接管与 Antigravity 边界规范（v0.0.2）', url: 'cli-takeover.html', category: '规范' },
+          { title: '模型网关透明代理与隐私审计规范（v0.0.2）', url: 'privacy-audit-spec.html', category: '规范' },
           { title: '七天临时 Key 轮换状态表', url: 'rotation-spec.html', category: '规范' },
-          { title: '会话与技能同步冲突及历史契约', url: 'session-skill-sync-spec.html', category: '规范' },
+          { title: '会话与技能同步、兼容筛选及 PreScan 闭环契约（v0.0.2）', url: 'session-skill-sync-spec.html', category: '规范' },
           { title: '最终开发验收复核总表', url: 'acceptance/batch4_sync_and_final_review.md', category: '验收' },
-          { title: 'v0.0.1 正式封板验收与 14 项自动化门禁签收报告', url: 'acceptance/v0.0.1-release-signoff.md', category: '验收' }
+          { title: 'v0.0.1 正式封板验收与 14 项自动化门禁签收报告', url: 'acceptance/v0.0.1-release-signoff.md', category: '验收' },
+          { title: 'v0.0.2 中英双语发布说明（Release Notes）', url: 'releases/v0.0.2-release-notes.md', category: '交付' },
+          { title: 'v0.0.2 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.2-test-report.md', category: '验收' },
+          { title: 'v0.0.2 正式封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.2-release-signoff.md', category: '验收' }
         ]
       };
 
@@ -657,6 +683,9 @@
                 <div style="display:flex;gap:7px;flex-wrap:wrap">
                   <button type="button" class="btn btn-primary" data-jump-ver="${esc(v.id)}" data-jump-tab="prototype">查看此版原型</button>
                   <button type="button" class="btn" data-jump-ver="${esc(v.id)}" data-jump-tab="architecture">查看此版架构</button>
+                  ${v.releaseNotesUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.releaseNotesUrl)}" data-preview-title="${esc(v.id)} Release Notes">发布说明</button>` : ''}
+                  ${v.testReportUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.testReportUrl)}" data-preview-title="${esc(v.id)} 测试报告">测试报告</button>` : ''}
+                  ${v.signoffUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.signoffUrl)}" data-preview-title="${esc(v.id)} 封板签收报告">签收报告</button>` : ''}
                 </div>
               </div>
               <p style="margin:6px 0 0;color:var(--text-2);font-size:13px">${esc(v.summary)}</p>
@@ -664,7 +693,7 @@
                 ${(v.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('')}
               </ul>
               <div style="font-size:12px;color:var(--muted)">
-                原型入口：<code>${esc(v.prototypeUrl)}</code> · 架构入口：<code>${esc(v.architectureUrl)}</code>
+                原型入口：<code>${esc(v.prototypeUrl)}</code> · 架构入口：<code>${esc(v.architectureUrl)}</code>${v.snapshotArchitectureUrl ? ` · 冻结快照：<code>${esc(v.snapshotArchitectureUrl)}</code>` : ''}
               </div>
             </div>`;
         }).join('');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.1-r5 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.2 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -111,43 +111,84 @@
     <div class="topbar">
       <nav>
         <a href="index.html">← 统一文档门户</a>
-        <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与 UX 规划</a>
+        <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
+        <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="versions/v0.0.1-r4/architecture.html">对照 v0.0.1-r4</a>
-        <a href="versions/v0.0.1-r3/architecture.html">对照 v0.0.1-r3</a>
-        <a href="versions/v0.0.1-r2/architecture.html">对照 v0.0.1-r2</a>
-        <a href="versions/v0.0.1-r1/architecture.html">对照 v0.0.1-r1</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.1 正式封板定稿 · 2026-12-02</span>
+      <span class="ver-pill">v0.0.2 全栈架构设计定稿 · 2026-12-04</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.1-r5</code> · Sync Hub（Skill Hub）、双端对齐与现代 UX 架构定稿</h1>
+      <h1>TraceMason <code>v0.0.2</code> · 透明审计网关、零隔离本机接管、真流式桥接与全栈治理架构</h1>
       <p>
-        本版架构在 <code>v0.0.1-r4</code> 已落地的单端口智能 HTTP/HTTPS、四工具（Codex / Claude Code / Gemini CLI / Antigravity）统一扫描、30ms 字节流尾窗解析与默认近 7 天活跃会话基础上，将 <strong><code>v0.0.1</code> 正式发布前的收官升级</strong> 全面纳入规范：① <strong>服务端独立一级「同步中心（<code>hub.html</code>）」与 Skill Hub 卡片墙</strong>（按来源客户端、工具、分类、摘要、文件数与版本治理云端技能与会话）；② <strong>清零客户端与服务端 8 项能力与元数据割裂</strong>（会话可读 <code>title</code>、技能 <code>category/summary</code>、原生技能一键入库、技能三模式删除、设备资产统计、本机协议/版本统一、更多工具入口）；③ <strong>双端现代 UX 全面重整</strong>（服务端顶部常驻工具栏/Popover/统一网关首屏/确认弹窗与 Toast；客户端顶栏去重升级为同步告警中心、开发工具卡片统一、会话横向 Chip 筛选与一键直达工作区、技能常驻 <code>SkillStore</code> + Markdown 预览 + 内联 4 工具开关）。
+        本版架构在 <code>v0.0.1</code> 封板基线（单端口 8769 智能 HTTP/HTTPS、Sync Hub 卡片墙、零知识 E2EE 盲存与双端 Flagship UX）基础上，完成全栈运行时加固与核心产品架构演进：① <strong>零 Session 隔离本机接管（ADR-03 / D-09）</strong>：Codex 原地保留既有 <code>model_provider</code> ID（不隔离历史会话）、Claude Code 原地接管 <code>settings.json</code>，Antigravity 桌面客户端本地无侵入治理会话与 Skill；② <strong>透明代理模型网关与敏感详情审计（ADR-02 / D-10）</strong>：默认切为 <code>observe</code> 透明代理（零篡改、零阻断、解除 64 KiB 拒收），命中敏感内容经主密钥 <code>AES-256-GCM</code> 加密存证并支持管理员按需查看详情，保留可选 <code>redact</code>/<code>block</code>；③ <strong>真流式桥接与常驻运行</strong>：<code>LocalBridgeServer</code> 实时 SSE 分块转发、断连取消、<code>/bridge/account/{accountId}</code> 隔离与 macOS 红叉最小化菜单栏常驻；④ <strong>双端闭环与可观测治理（D-01..D-08）</strong>：双端 <code>compatible_tools</code> Skill Hub 口径统一、本地 Skill 同步全景、PreScan 展开/SHA 绑定放行/记忆跳过、服务端 <code>Antigravity / Gemini</code> 预设（ADR-01）、客户端在线态与 <code>tmfp_*</code> 设备指纹、Web 控制台全量双语 i18n 与 Release Skill 自动化交付流水线。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">服务端 Sync Hub：Skill Hub 卡片墙 + 云端会话 + CAS 概览</span>
-        <span class="hero-tag">四工具统一扫描 + 30ms 尾窗流式解析 + 默认近 7 天活跃</span>
-        <span class="hero-tag">双端 8 项能力与元数据全对齐（title / category / summary）</span>
-        <span class="hero-tag">Web 控制台与 macOS Mini 现代 UX 重整（3 阶段交付）</span>
-        <span class="hero-tag">单端口 8769 智能 HTTP/HTTPS + 7 天持久管理会话</span>
-        <span class="hero-tag">E2EE 盲存 + Mini 回环桥接 + 三模式删除与墓碑</span>
+        <span class="hero-tag">零隔离接管：Codex 原地保留 Provider ID + Claude Code</span>
+        <span class="hero-tag">透明代理网关 (observe) + 大包透传 + AES-GCM 敏感明细</span>
+        <span class="hero-tag">LocalBridge 真流式 SSE + /bridge/account/{id} 隔离</span>
+        <span class="hero-tag">macOS 红叉最小化托盘 + Antigravity 专用客户端</span>
+        <span class="hero-tag">Antigravity/Gemini 预设 + 客户端设备指纹 + Web 双语 i18n</span>
+        <span class="hero-tag">Skill 兼容筛选 + PreScan 人工放行 + Release 自动化归档</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
-      <a href="#sec-diagnosis">1. 技术底座诊断与目标栈</a>
-      <a href="#sec-single-port">2. 单端口拓扑与本地 HTTP / 非本机强制 HTTPS</a>
-      <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议转换边界</a>
-      <a href="#sec-pairing-lifecycle">4. 统一配对、客户端记录删除与静默轮换</a>
-      <a href="#sec-e2ee-workspace">5. E2EE 自动备份、Skill 基线与 Monorepo 工作区</a>
-      <a href="#sec-session-arch">6. Session 架构（流式尾窗、多级缓存、7 天默认与三模式删除）</a>
-      <a href="#sec-synchub-ux">7. Sync Hub（Skill Hub）、双端对齐与现代 UX 规划（r5）</a>
-      <a href="#sec-security-deploy">8. 持久管理鉴权、数据安全与签名部署</a>
-      <a href="#sec-closure">9. 演进缺陷清零矩阵与三阶段落地规划</a>
+      <a href="#sec-v002-upgrades">0. v0.0.2 架构演进总览 (ADR &amp; D-01..D-10)</a>
+      <a href="#sec-diagnosis">1. 技术底座演进与目标栈</a>
+      <a href="#sec-single-port">2. 单端口拓扑与智能传输</a>
+      <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议边界</a>
+      <a href="#sec-pairing-lifecycle">4. 统一配对、设备指纹与静默轮换</a>
+      <a href="#sec-e2ee-workspace">5. E2EE 自动备份、PreScan 与工作区</a>
+      <a href="#sec-session-arch">6. Session 流式缓存与三模式删除</a>
+      <a href="#sec-synchub-ux">7. Sync Hub（Skill Hub）与双端 UX</a>
+      <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
+      <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 0: v0.0.2 ARCHITECTURE DELTA -->
+    <section id="sec-v002-upgrades" class="card">
+      <h2>0. <code>v0.0.2</code> 核心架构演进总览（ADR-01 ~ ADR-03 &amp; D-01 ~ D-10） <small>v0.0.2 新增核心章</small></h2>
+      <p class="lead">
+        完整产品与交互设计、数据库 Schema 演进、REST/Bridge JSON 契约与 12 项自动化验收矩阵详见 <a href="v0.0.2-product-design-spec.html"><code>v0.0.2-product-design-spec.html</code></a> 及 <a href="acceptance/v0.0.2-execution-plan.md"><code>v0.0.2-execution-plan.md</code></a>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>P0-1 · 零 Session 隔离本地接管（ADR-03 / D-09）</strong>
+          <ul class="compact">
+            <li><strong>Codex</strong>：<code>config-editor</code> 写入前读取 live <code>model_provider</code>，若已存在自定义 Provider（如 <code>"OpenAI"</code>）则<strong>原地保留顶层 <code>model_provider</code></strong> 仅更新对应表内地址与令牌；内置 <code>"openai"</code> 使用顶层 <code>openai_base_url</code>；彻底保护历史 2,170+ 会话在 <code>codex resume</code> 零隔离。</li>
+            <li><strong>Claude Code</strong>：原地补丁 <code>settings.json</code> 的 <code>env.ANTHROPIC_BASE_URL</code> 与原鉴权键，会话天然零隔离。</li>
+            <li><strong>Antigravity</strong>：桌面端无本地 Provider 配置文件，保持只读会话索引与 Skill 同步，绝不做 MITM 劫持。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P0-2 · 透明代理网关与敏感明细加密存证（ADR-02 / D-10）</strong>
+          <ul class="compact">
+            <li>默认策略由主动脱敏/阻断切换为 <strong><code>observe</code> 透明代理</strong>：零篡改、零阻断透传完整请求体，彻底解除 <code>64 KiB</code> 硬限制引发的日常编程 <code>HTTP 413</code>（<code>≤ 512 KiB</code> 全量扫描，<code>&gt; 512 KiB</code> 全量透传 + 分段采样识别）。</li>
+            <li>命中敏感内容经服务端主密钥 <code>AES-256-GCM</code> 加密落盘于 <code>finding_details_enc</code>（AAD 绑定 <code>record_id</code>），列表仅展脱敏预览与分类徽标，管理员在详情抽屉主动点击才按需解密查看（支持 TTL 自动清理、一键清空与留存总开关）；可选保留 <code>redact</code> / <code>block</code> 严格策略。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P1-1 · Skill 双端统一口径、同步全景与 PreScan 处置（D-01..D-04）</strong>
+          <ul class="compact">
+            <li>清单扩展 <code>compatible_tools</code>：<code>.agents/skills</code> 项目技能与 <code>~/.agents/skills</code> 通用技能天然兼容 <code>Antigravity / Codex / Claude</code>，服务端 Skill Hub 双维筛选与客户端上传视角完全一致。</li>
+            <li>客户端技能页新增同步全景汇总条与逐行同步状态徽标（并支持单文件命令同步）；<code>LocalPrivacyPreScan</code> 升级多处行号上下文，配合 <code>PreScanDecisionStore</code> 实现<strong>按内容 SHA-256 人工确认上传</strong>（变更自动重检）与<strong>记忆跳过</strong>。</li>
+            <li>修复 Antigravity 视图 <code>TMHeroCard</code> 越界裁剪、<code>≥ 720pt</code> 双列布局、工作区口径与「创建目录」按钮。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P1-2 · Antigravity 预设、设备指纹、双语 Web 与发布自动化（D-05..D-08）</strong>
+          <ul class="compact">
+            <li><strong>D-07（ADR-01）</strong>：服务端 <code>Provider 接入</code> 新增 <code>Antigravity / Gemini</code> 兼容协议预设（<code>generate_content</code> + <code>x-goog-api-key</code>/<code>Bearer</code>，平滑兼容历史 <code>gemini</code> 账号）。</li>
+            <li><strong>D-08</strong>：心跳上报 OS/架构/版本/主机名/客户端时钟与单向 SHA-256 指纹 <code>tmfp_&lt;16hex&gt;</code>；服务端展示在线态（<code>≤180s</code>）、来源 IP、时钟偏差（<code>±120s</code>）与指纹突变告警。</li>
+            <li><strong>D-06 &amp; D-05</strong>：服务端 5 页全量接入严格 CSP <code>web/i18n.js</code>（自动识别浏览器语言 + <code>中 / EN</code> 持久化记忆）；Release Skill 自动落盘测试报告、验收签收、不可变文档快照与双语 Release Notes。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 1 -->
     <section id="sec-diagnosis" class="card">
@@ -219,18 +260,18 @@
           <text x="26" y="38" font-size="13.5" font-weight="700" fill="#0f3239">macOS 用户端（Client Mini + CLI）</text>
 
           <rect x="26" y="52" width="272" height="72" rx="8" fill="#e6f4f0" stroke="#0c6b58" stroke-width="1.5"/>
-          <text x="38" y="72" font-size="12" font-weight="700" fill="#0c6b58">Mini 本机回环桥接（127.0.0.1:18769）</text>
-          <text x="38" y="90" font-size="10.5" fill="#14282e">• 三款 CLI 统一连本机回环（零自签证书坑）</text>
-          <text x="38" y="106" font-size="10.5" fill="#14282e">• 内存热切账号与 7 天 Key · TLS 指纹锁定</text>
+          <text x="38" y="72" font-size="12" font-weight="700" fill="#0c6b58">Mini 真流式桥接（127.0.0.1:18769）</text>
+          <text x="38" y="90" font-size="10.5" fill="#14282e">• /bridge/account/{id} 账号隔离 · 实时 SSE</text>
+          <text x="38" y="106" font-size="10.5" fill="#14282e">• 内存热切 7 天 Key · 断连即时取消上游</text>
 
           <rect x="26" y="136" width="272" height="62" rx="8" fill="#fff" stroke="#b6d6ce"/>
-          <text x="38" y="156" font-size="12" font-weight="650" fill="#14282e">Client Mini 核心引擎（SwiftPM）</text>
-          <text x="38" y="173" font-size="10.5" fill="#415c63">• E2EE (XChaCha20) + 上传前本地隐私预检</text>
-          <text x="38" y="188" font-size="10.5" fill="#415c63">• FTS5 索引 · FSEvents 队列 · 全局配对栏</text>
+          <text x="38" y="156" font-size="12" font-weight="650" fill="#14282e">Client Mini 核心引擎（菜单栏常驻）</text>
+          <text x="38" y="173" font-size="10.5" fill="#415c63">• E2EE + PreScan 人工放行/记忆跳过</text>
+          <text x="38" y="188" font-size="10.5" fill="#415c63">• FTS5 索引 · 15s 防抖 · 设备指纹上报</text>
 
           <rect x="26" y="210" width="272" height="48" rx="8" fill="#fff" stroke="#b6d6ce"/>
-          <text x="38" y="230" font-size="12" font-weight="650" fill="#14282e">Codex / Claude Code / Gemini CLI</text>
-          <text x="38" y="246" font-size="10.5" fill="#415c63">默认连本机桥接；可选直连正规 TLS Server</text>
+          <text x="38" y="230" font-size="12" font-weight="650" fill="#14282e">Codex / Claude Code + Antigravity</text>
+          <text x="38" y="246" font-size="10.5" fill="#415c63">CLI 零隔离原地接管；Antigravity 无侵入同步</text>
 
           <rect x="26" y="268" width="272" height="36" rx="8" fill="#fff" stroke="#b6d6ce"/>
           <text x="38" y="290" font-size="11" font-weight="600" fill="#14282e">Rust config-editor（原子写 + 保注释回滚）</text>
@@ -269,9 +310,9 @@
           <text x="928" y="114" font-size="13" font-weight="700" fill="#175cd3">上游模型 API</text>
           <text x="928" y="138" font-size="11" fill="#14282e">• OpenAI Responses</text>
           <text x="928" y="158" font-size="11" fill="#14282e">• Anthropic Messages</text>
-          <text x="928" y="178" font-size="11" fill="#14282e">• Gemini Generate</text>
+          <text x="928" y="178" font-size="11" fill="#14282e">• Antigravity / Gemini</text>
           <text x="928" y="206" font-size="10.5" fill="#415c63">服务端替换真实 Key</text>
-          <text x="928" y="222" font-size="10.5" fill="#175cd3">原生透传 / 适配层</text>
+          <text x="928" y="222" font-size="10.5" fill="#175cd3">透明代理 / 可选脱敏</text>
 
           <!-- Arrows -->
           <line x1="298" y1="88" x2="408" y2="108" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
@@ -282,7 +323,7 @@
           <text x="353" y="216" font-size="9.5" fill="#175cd3" font-weight="600" text-anchor="middle">可选正规TLS直连</text>
           <line x1="298" y1="330" x2="408" y2="230" stroke="#647f86" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-gray)"/>
           <line x1="802" y1="149" x2="910" y2="149" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
-          <text x="856" y="139" font-size="10.5" fill="#0c6b58" font-weight="600" text-anchor="middle">脱敏 + 认证转换</text>
+          <text x="856" y="139" font-size="10.5" fill="#0c6b58" font-weight="600" text-anchor="middle">透明识别 + 认证转换</text>
         </svg>
       </div>
 
@@ -331,7 +372,7 @@
         <tbody>
           <tr>
             <td><strong>CLI 指向地址</strong></td>
-            <td>固定写入本机回环 <code>http://127.0.0.1:18769/bridge/{tool}</code>（一次写入，后续切号/轮换永不改 CLI 文件）</td>
+            <td>固定写入本机回环 <code>http://127.0.0.1:18769/bridge/account/{accountId}</code>（Codex 附 <code>/v1</code>；同平台多账号彻底隔离，Codex 原地保留 <code>model_provider</code> ID 零会话隔离）</td>
             <td>写入远端受信任 HTTPS 地址 <code>https://&lt;trusted-domain&gt;:8769/proxy/{account_id}</code></td>
           </tr>
           <tr>
@@ -364,7 +405,7 @@
         <div class="box">
           <strong>2. 协议路由分层（禁止模糊承诺“万能无损转”）</strong>
           <ul class="compact">
-            <li><span class="badge b-ok">同协议原生透传（默认 · 零损耗）</span>：Codex → OpenAI Responses、Claude Code → Anthropic Messages、Gemini CLI → Gemini GenerateContent；流式 SSE、Tool Use、Thinking Blocks、Prompt Cache 100% 保真。</li>
+            <li><span class="badge b-ok">同协议原生透传（默认 · 零损耗）</span>：Codex → OpenAI Responses、Claude Code → Anthropic Messages、Antigravity / Gemini 协议中转 → Gemini GenerateContent；流式 SSE、Tool Use、Thinking Blocks、Prompt Cache 100% 保真。</li>
             <li><span class="badge b-warn">跨协议兼容适配器（显式标注）</span>：如让 Claude Code 挂载 OpenAI 兼容中转账号，由独立流式翻译层完成消息/工具格式转换，并在 UI 清晰提示「跨协议兼容 · 部分原厂扩展特性可能降级」。</li>
           </ul>
         </div>
@@ -465,7 +506,7 @@
     <section id="sec-session-arch" class="card">
       <h2>6. Session 全生命周期架构：懒加载、多级缓存、倒序排列与三模式删除 <small>v0.0.1-r4 新增核心章</small></h2>
       <p class="lead">
-        覆盖两大 Session 域：<strong>AI 编码会话（Codex / Claude Code / Gemini CLI / Antigravity 四工具统一扫描分类的本地与云端 E2EE 会话）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。技能与命令中心同步接入统一库（<code>~/.tracemason/skills</code>）、四工具原生技能/命令/扩展目录（含 Codex <code>.system</code>、Claude <code>commands/*.md</code>、Gemini <code>commands/*.toml</code> 与 <code>extensions/*/skills</code>、Antigravity <code>builtin/skills</code>）及通用 <code>~/.agents/skills</code>，按来源自动分类与去重展示。
+        覆盖两大 Session 域：<strong>AI 编码会话（<code>v0.0.2</code> 聚焦 Codex / Claude Code / Antigravity 三工具统一扫描分类的本地与云端 E2EE 会话，并兼容读取历史归档）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。技能与命令中心同步接入统一库（<code>~/.tracemason/skills</code>）、三工具原生技能/单文件命令目录（含 Codex <code>.system</code>、Claude <code>commands/*.md</code>、Antigravity <code>~/.gemini/config/skills</code> 与 <code>builtin/skills</code>）、通用 <code>~/.agents/skills</code> 与项目级 <code>.agents/skills</code>，按 <code>compatible_tools</code> 与作用域统一展示。
       </p>
 
       <h3>6.1 AI 会话三级缓存与懒加载流水线（Lazy Loading + Multi-Tier Cache）</h3>

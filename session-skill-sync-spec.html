@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 会话与技能同步冲突及历史契约</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
-<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与 UX 规划</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="device-auth-spec.html">设备身份与授权表</a> · <a href="privacy-audit-spec.html">网关与隐私三路径</a></nav>
-<h1>Session 与 Skill 同步、冲突推演及历史接口契约（v0.0.1）</h1>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason v0.0.2 · 会话与技能同步、预检闭环与兼容筛选契约</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="index.html">← 统一文档门户</a> · <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a> · <a href="architecture.html">双端技术架构</a> · <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a> · <a href="device-auth-spec.html">设备身份与指纹规范</a> · <a href="privacy-audit-spec.html">透明代理与隐私审计</a></nav>
+<h1>Session 与 Skill 同步、冲突推演、兼容筛选与 PreScan 闭环契约（v0.0.2）</h1>
 <p>源码基线：<code>TraceMason-Service/backup/{store,routes}.py</code>、<code>device_sync.py</code> 与 <code>TraceMason-App/Sources/{Backup/DeviceSync.swift,Backup/SyncPanel.swift,Sessions/SessionBrowser.swift,Skills/SkillToolSelection.swift}</code>。</p>
 
 <h2>1. 新增历史列表接口契约（<code>GET /sync/history/{id}</code>）</h2>
@@ -67,6 +67,23 @@
     <li><code>GET /api/backup/skills/{id}/history</code> 与 <code>DELETE /api/backup/skills/{id}?tombstone=0|1</code>：查看修订历史、回收 CAS 孤儿块并支持防回传墓碑。</li>
   </ul>
 </li>
-<li><strong>客户端技能闭环动作</strong>：新增原生技能「一键收入统一库（<code>~/.tracemason/skills</code>）」、技能三模式删除（仅删本机 / 仅删服务端 / 双端同步删除），以及自动备份对托管工具技能的全范围对齐。完整界面与 UX 规范详见 <a href="sync-hub-ux-spec.html">v0.0.1-r5 Skill Hub 与现代 UX 规划</a>。</li>
+<li><strong>客户端技能闭环动作</strong>：新增原生技能「一键收入统一库（<code>~/.tracemason/skills</code>）」、技能三模式删除（仅删本机 / 仅删服务端 / 双端同步删除），以及自动备份对托管工具技能的全范围对齐。完整界面与 UX 规范详见 <a href="sync-hub-ux-spec.html">Skill Hub 与现代 UX 规划</a>。</li>
+</ul>
+
+<h2>6. v0.0.2 升级契约：双端兼容筛选、同步全景与 PreScan 人工处置（D-01 / D-02 / D-03）</h2>
+<ul>
+  <li><strong>D-01 · <code>compatible_tools</code> 适用工具声明与双维筛选</strong>：
+    <ul>
+      <li><code>PUT /sync/versions/{id}</code> 扩展可选字段 <code>compatible_tools?: string[]</code>（<code>project</code> 项目 <code>.agents/skills</code> 与 <code>shared</code> 通用 <code>~/.agents/skills</code> 默认声明 <code>["antigravity", "codex", "claude"]</code>；历史旧记录由服务端按 <code>tool</code> 自动推导）。</li>
+      <li>服务端 <code>GET /api/backup/skills</code> 拆分为 <code>scope</code>（<code>all / project / shared / tool</code>）与 <code>tool</code>（工具视角：如选 <code>antigravity</code> 默认返回 Antigravity 专属 + 兼容的项目/通用技能并清晰标注来源徽标，支持传 <code>exclusive=1</code> 仅看专属），彻底根治客户端 Antigravity 视角上传项目技能后服务端不可见的问题。</li>
+    </ul>
+  </li>
+  <li><strong>D-02 · 本地 Skill 同步全景透明化</strong>：客户端「技能」页顶部提供全景汇总条（<code>已同步 / 待同步 / 只读内置 / 单文件命令 / 预检暂缓 / 冲突与排除</code>），每行技能展示明确同步状态徽标；放开 <code>~/.claude/commands/*.md</code> 单文件命令虚拟清单同步，并提供常用项目目录发现向导。</li>
+  <li><strong>D-03 · 本地 Session 敏感预检详情展开、SHA 绑定人工放行与记忆跳过</strong>：
+    <ul>
+      <li><code>LocalPrivacyPreScan</code> 单文件每规则采集最多 10 处完整命中，记录 <code>lineNumber</code>、<code>column</code>、<code>ruleLabel</code>、<code>maskedPreview</code> 与前后 40 字符 <code>contextSnippet</code>。</li>
+      <li>新建持久化决策存储 <code>PreScanDecisionStore</code>（<code>prescan-decisions.json</code>），在顶栏「同步告警」Popover 与会话详情支持展开全部命中并提供：① <strong>人工确认并加密上传</strong>（绑定 <code>(itemId, contentSHA256)</code> 记忆放行，会话新增内容导致哈希变更时自动重新预检）；② <strong>记忆跳过</strong>（写入永久跳过决策并置 <code>cloud_excluded=1</code> 静音告警，支持在设置页随时恢复）；③ <strong>定位源文件</strong>。</li>
+    </ul>
+  </li>
 </ul>
 </main></html>

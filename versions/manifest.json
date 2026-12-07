@@ -1,17 +1,61 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.1",
-  "current": "v0.0.1-r5",
-  "updatedAt": "2026-12-02",
+  "release": "v0.0.2",
+  "current": "v0.0.2",
+  "updatedAt": "2026-12-07",
   "versions": [
     {
-      "id": "v0.0.1-r5",
-      "label": "v0.0.1（正式封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）",
+      "id": "v0.0.2",
+      "label": "v0.0.2（当前版本 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）",
       "status": "current",
-      "date": "2026-12-02",
-      "gitBase": "v0.0.1",
+      "date": "2026-12-07",
+      "gitBase": "v0.0.2",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "在 v0.0.1 封板基线上完成全栈运行时加固与核心产品架构演进：macOS LocalBridgeServer 升级为实时 SSE 分块流式转发与 /bridge/account/{accountId} 多账号隔离，窗口红叉/⌘W 隐藏至菜单栏常驻；基于 ADR-01..03 完成 10 项核心改进交付（D-01..D-10）：Codex 原地保留 model_provider ID 实现与 Claude Code 零 Session 隔离接管（Antigravity 本地无侵入治理）、模型网关切为默认 observe 透明代理（解除 64 KiB 拒收 + gzip 零篡改扫描 + AES-256-GCM 敏感明细按需查看 + 保留可选 redact/block）、双端 compatible_tools Skill Hub 口径统一、单文件命令打包与同步全景徽标、PreScan 多处行号上下文与 SHA 绑定放行/记忆跳过、服务端 Antigravity/Gemini 预设、客户端在线态/IP/OS/时钟偏差与 tmfp_* 设备指纹、Web 控制台全量中英文自动检测与记忆，以及 Release Skill 自动化交付流水线。",
+      "highlights": [
+        "零隔离本机接管（ADR-03 / D-09）：Codex 原地保留既有 model_provider ID 与 model_catalog_url/review_model 保护历史会话零隔离，Claude Code 自动保留 ANTHROPIC_AUTH_TOKEN，Antigravity 本地无侵入同步会话与技能",
+        "透明代理模型网关（ADR-02 / D-10）：默认 observe 零篡改零阻断并彻底解除 64 KiB HTTP 413 拒收（<= 512 KiB 全量扫描、> 512 KiB 采样扫描 + gzip 解压副本扫描原样透传），敏感命中内容经主密钥 AES-256-GCM 加密存证供管理员按需审计查看，保留可选 redact/block",
+        "真流式 LocalBridgeServer（SSE 实时分块 + 断连即时取消 + /bridge/account/{id} 多账号隔离）与 macOS 红叉最小化菜单栏常驻（AppLifecycleDelegate + 15s FSEvents 防抖）",
+        "Skill 同步闭环与 PreScan 人工处置（D-01..D-04）：双端 compatible_tools 与作用域双维筛选、单文件 .md/.toml 命令虚拟打包、本地 Skill 同步全景条、PreScan 多处行号列号上下文 + SHA-256 内容绑定人工放行与记忆跳过、Antigravity 等宽双栏卡片布局与一键创建技能目录",
+        "服务端能力与工程治理补齐（D-05..D-08）：Antigravity / Gemini（generate_content + x-goog-api-key）一等预设（ADR-01）、客户端在线态/IP/OS/时钟偏差与 tmfp_* 隐私安全设备指纹、Web 控制台全量中英文自动检测与记忆（无污染 localStorage），以及 Release Skill 自动化产出测试报告、签收报告、不可变文档快照与双语 Release Notes"
+      ],
+      "summaryEn": "Builds on the frozen v0.0.1 baseline with full-stack runtime hardening and 10 end-to-end architectural deliverables (D-01..D-10, ADR-01..03): true chunked SSE streaming in macOS LocalBridgeServer with /bridge/account/{accountId} multi-account isolation and menu-bar-resident window close behavior; zero-isolation Codex in-place model_provider preservation and Claude Code takeover (keeping Antigravity non-intrusive locally); transparent observe-by-default model gateway removing the 64 KiB HTTP 413 payload cap, scanning gzip payloads without mutating upstream bytes, and storing AES-256-GCM encrypted finding details for on-demand admin inspection (with optional redact/block modes preserved); unified compatible_tools Skill Hub filtering, single-file command packaging, and sync panorama badges; interactive PreScan review with line/column context and SHA-256-bound approval/remember-skip; first-class Antigravity / Gemini (generate_content) provider preset; client online status, IP, OS/arch/version, clock skew, and privacy-safe tmfp_* device fingerprinting; full Chinese/English Web Console i18n with browser auto-detection and persistence; and automated versioned release bundle generation.",
+      "highlightsEn": [
+        "Zero-Isolation Local CLI Takeover (ADR-03 / D-09): Codex preserves existing model_provider IDs, model_catalog_url, and review settings in place so historical sessions remain intact; Claude Code auto-preserves ANTHROPIC_AUTH_TOKEN; Antigravity remains non-intrusive locally while syncing sessions and skills.",
+        "Transparent Observe-by-Default Model Gateway (ADR-02 / D-10): Removes the 64 KiB HTTP 413 cap (full scan <= 512 KiB, sampled scan > 512 KiB, gzip decompress-copy scan with byte-identical passthrough), eliminates tool-name/code false positives, encrypts sensitive finding details with AES-256-GCM for on-demand audited admin reveal, and preserves optional redact/block modes.",
+        "True Streaming LocalBridgeServer & Menu Bar Residency: Real-time chunked SSE forwarding with instant upstream cancellation on client disconnect, /bridge/account/{accountId} multi-account isolation, and macOS red-close/Cmd+W hide-to-menu-bar residency with 15s FSEvents debounced auto-backup.",
+        "Skill Sync & PreScan Closure (D-01..D-04): Cross-surface compatible_tools and scope filtering, virtual SKILL.md packaging for single-file .md/.toml commands, local Skill Sync Panorama bar, multi-hit PreScan line/column/context inspection with SHA-256-bound manual override and remember-skip, plus Antigravity uniform 2-column layout and one-click skills directory creation.",
+        "Server Capabilities, i18n & Release Automation (D-05..D-08): First-class Antigravity / Gemini (generate_content) provider preset (ADR-01), client online status, IP, OS/arch/version, clock skew warning, and salted-SHA256 tmfp_* device fingerprinting, full zh-CN/English Web Console i18n with browser language auto-detection, and automated release bundle generation with Gate 15 verification."
+      ],
+      "upgradeNotes": [
+        "100% 向后兼容 v0.0.1 SQLite 数据卷（accounts.sqlite3、credentials.sqlite3、sync_store.sqlite3），服务启动自动执行幂等 Schema 升级（新增 gateway_mode、finding_details_enc、last_ip、device_fingerprint、fingerprint_changed、client_meta 等可空列与旧版重复技能去重迁移），零数据丢失。",
+        "模型网关默认模式为透明代理（observe），不再对大请求体返回 HTTP 413；如需强制脱敏或阻断，可在 Web 控制台「模型网关与隐私」页随时切换为 redact 或 block。",
+        "历史 provider_kind='gemini' 账号自动保持只读兼容；新接入 Antigravity / Gemini 中转站请使用新的「Antigravity / Gemini」预设（支持 generate_content / chat_completions / messages 协议与 x-goog-api-key / Bearer 认证）。",
+        "macOS 客户端点击左上角红叉或 ⌘W 后会最小化到顶部菜单栏托盘常驻运行后台桥接与自动备份；如需彻底退出请点击托盘菜单「退出 TraceMason」或按 ⌘Q。",
+        "冻结基线分支 release/v0.0.1 与附注标签 v0.0.1 保持完整未改动，支持随时按需回滚。"
+      ],
+      "upgradeNotesEn": [
+        "100% backward compatible with v0.0.1 SQLite volumes (accounts.sqlite3, credentials.sqlite3, sync_store.sqlite3). Idempotent schema migrations and legacy duplicate skill deduplication run automatically on startup with zero data loss.",
+        "The model gateway now defaults to transparent observe mode and no longer blocks large payloads with HTTP 413. Admins may switch to redact or block mode anytime from the Privacy & Gateway console.",
+        "Legacy provider_kind='gemini' accounts remain read-only compatible; new Gemini/Antigravity relay configurations should use the new Antigravity / Gemini preset (supporting generate_content / chat_completions / messages and x-goog-api-key / Bearer auth).",
+        "Closing the macOS Client Mini window via red-close or Cmd+W keeps the app resident in the menu bar for background bridge & auto-backup; use Cmd+Q or Quit from the menu bar popover to exit completely.",
+        "The frozen release/v0.0.1 branch and v0.0.1 annotated tag remain strictly untouched for instant rollback."
+      ],
+      "releaseNotesUrl": "releases/v0.0.2-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.2-test-report.md",
+      "signoffUrl": "acceptance/v0.0.2-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.2/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.2/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.1-r5",
+      "label": "v0.0.1（历史封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）",
+      "status": "archived",
+      "date": "2026-12-02",
+      "gitBase": "v0.0.1",
+      "prototypeUrl": "versions/v0.0.1-r5/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.1-r5/architecture.html",
       "summary": "作为 v0.0.1 正式封板收官版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级（Web 14px/12px CJK 字号下限 + 标准/大字切换 + 快捷键；macOS 全屏限宽 / 620×480 小窗口 / ⌘\\ 侧栏折叠 / 原生菜单栏托盘 Popover），并补齐全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 自动发现、E2EE 同步及跨端安装到项目能力。",
       "highlights": [
         "服务端一级导航升级为 5 页，新增独立「同步中心（hub.html）」：内置 Skill Hub 卡片墙（展示来源客户端、工具、分类、项目工作区徽标、摘要、文件数、版本与 E2EE 徽标）、云端会话与 CAS 空间统计",
@@ -84,16 +128,90 @@
     }
   ],
   "specs": [
-    { "title": "v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划", "url": "sync-hub-ux-spec.html", "category": "规划" },
-    { "title": "工作交接总览", "url": "handoff.html", "category": "治理" },
-    { "title": "九项功能源码映射与验收清单", "url": "delivery.html", "category": "交付" },
-    { "title": "部署拓扑与双端设置规范", "url": "deploy-settings-spec.html", "category": "规范" },
-    { "title": "设备身份、授权与旧配对迁移表", "url": "device-auth-spec.html", "category": "规范" },
-    { "title": "三款 CLI 接管对照表", "url": "cli-takeover.html", "category": "规范" },
-    { "title": "网关转发与隐私三路径规范", "url": "privacy-audit-spec.html", "category": "规范" },
-    { "title": "七天临时 Key 轮换状态表", "url": "rotation-spec.html", "category": "规范" },
-    { "title": "会话与技能同步冲突、缓存及删除契约", "url": "session-skill-sync-spec.html", "category": "规范" },
-    { "title": "最终开发验收复核总表", "url": "acceptance/batch4_sync_and_final_review.md", "category": "验收" },
-    { "title": "v0.0.1 正式封板验收与 14 项自动化门禁签收报告", "url": "acceptance/v0.0.1-release-signoff.md", "category": "验收" }
+    {
+      "title": "v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）",
+      "url": "v0.0.2-product-design-spec.html",
+      "category": "规划"
+    },
+    {
+      "title": "v0.0.2 全量实施与交付执行计划（Phase 1 ~ Phase 4）",
+      "url": "acceptance/v0.0.2-execution-plan.md",
+      "category": "规划"
+    },
+    {
+      "title": "v0.0.2 缺陷排查与需求缺口台账（10 项全量分析）",
+      "url": "acceptance/v0.0.2-defect-ledger.md",
+      "category": "治理"
+    },
+    {
+      "title": "v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划",
+      "url": "sync-hub-ux-spec.html",
+      "category": "规划"
+    },
+    {
+      "title": "工作交接总览",
+      "url": "handoff.html",
+      "category": "治理"
+    },
+    {
+      "title": "九项功能源码映射与验收清单",
+      "url": "delivery.html",
+      "category": "交付"
+    },
+    {
+      "title": "部署拓扑、Provider 预设与双端设置规范（v0.0.2）",
+      "url": "deploy-settings-spec.html",
+      "category": "规范"
+    },
+    {
+      "title": "设备身份、授权与设备指纹 Telemetry 规范（v0.0.2）",
+      "url": "device-auth-spec.html",
+      "category": "规范"
+    },
+    {
+      "title": "CLI 零隔离接管与 Antigravity 边界规范（v0.0.2）",
+      "url": "cli-takeover.html",
+      "category": "规范"
+    },
+    {
+      "title": "模型网关透明代理与隐私审计规范（v0.0.2）",
+      "url": "privacy-audit-spec.html",
+      "category": "规范"
+    },
+    {
+      "title": "七天临时 Key 轮换状态表",
+      "url": "rotation-spec.html",
+      "category": "规范"
+    },
+    {
+      "title": "会话与技能同步、兼容筛选及 PreScan 闭环契约（v0.0.2）",
+      "url": "session-skill-sync-spec.html",
+      "category": "规范"
+    },
+    {
+      "title": "最终开发验收复核总表",
+      "url": "acceptance/batch4_sync_and_final_review.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.1 正式封板验收与 14 项自动化门禁签收报告",
+      "url": "acceptance/v0.0.1-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.2 正式封板签收与双轨评审报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.2-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.2 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.2-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.2 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.2-test-report.md",
+      "category": "验收"
+    }
   ]
 }

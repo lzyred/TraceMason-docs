@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 设备身份、授权与旧配对迁移规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.warn{background:#fff8eb;border-left:4px solid #b56500;padding:12px 16px;border-radius:6px;margin:14px 0}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
-<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
-<h1>设备身份、账号授权与旧配对迁移规范（v0.0.1）</h1>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason v0.0.2 · 设备身份、授权与设备指纹 Telemetry 规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.warn{background:#fff8eb;border-left:4px solid #b56500;padding:12px 16px;border-radius:6px;margin:14px 0}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="index.html">← 统一文档门户</a> · <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a> · <a href="architecture.html">双端技术架构</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
+<h1>设备身份、账号授权、在线态与设备指纹规范（v0.0.2）</h1>
 <p>源码基线：<code>TraceMason-Service/accounts/clients.py</code>、<code>http_api/devices.py</code>、<code>web/clients.js</code>、<code>device_sync.py</code>、<code>backup/store.py</code> 与 <code>TraceMason-App/Sources/Device/GatewayDevice.swift</code>。</p>
 
 <h2>1. 设备身份与授权状态迁移表</h2>
@@ -37,4 +37,14 @@
 <li><strong>认证与历史版本记录兼容</strong>：<code>backup/routes.py</code> 鉴权仍按 <code>token</code> 哈希查询，已配对旧客户端持有的存量 Bearer 令牌升级后立即可用，无需重配；<code>versions.device</code> 继续记录显示标签（并在详情/历史中可区分来源）。</li>
 <li><strong>回退方案</strong>：因为迁移只新增可空列 <code>device_id</code> 且未破坏 <code>(token, name)</code> 两列语义，若需回退旧版代码，现有 <code>SELECT name FROM devices WHERE token=?</code> 仍可直接工作，只需在回退前确保没有依赖新列的新脚本写入即可。</li>
 </ol>
+
+<h2>4. v0.0.2 客户端在线态、Telemetry 上报与设备指纹契约（D-08）</h2>
+<div class="note">
+<ul>
+  <li><strong>数据库幂等扩展（<code>accounts.sqlite3</code> <code>clients</code> 表）</strong>：新增可空列 <code>last_ip TEXT</code>、<code>device_fingerprint TEXT</code>、<code>fingerprint_changed INTEGER DEFAULT 0</code>、<code>client_meta TEXT</code>（JSON，记录 <code>os_name</code>、<code>os_version</code>、<code>arch</code>、<code>hostname</code>、<code>device_model</code>、<code>app_version</code>、<code>app_build</code>、<code>client_time</code>、<code>timezone</code>、<code>clock_skew_sec</code>），完全向后兼容旧版客户端。</li>
+  <li><strong>隐私安全设备指纹（<code>tmfp_&lt;16hex&gt;</code>）</strong>：Client Mini 对 <code>"tracemason-fp-v1:" + IOPlatformUUID</code>（无硬件 UUID 时回退 Keychain 随机持久化 UUID）计算单向 <code>SHA-256</code> 取前 16 位十六进制，<strong>绝不上报真实硬件序列号</strong>；经 <code>POST /device/activate</code> 与每 60 秒 <code>POST /device/heartbeat</code> 上报服务端。同一 <code>client_id</code> 指纹突变时标记 <code>fingerprint_changed=1</code> 并在管理台预警。</li>
+  <li><strong>在线判定与时钟偏差检测</strong>：<code>online = (!revoked &amp;&amp; bound &amp;&amp; last_heartbeat != null &amp;&amp; (server_time - last_heartbeat) &lt;= 180)</code>，四态区分 <code>● 在线</code> / <code>○ 离线</code> / <code>待激活</code> / <code>已撤销</code>；当 <code>|server_time - client_time| &gt; 120s</code> 时高亮提示时钟偏差，便于排查 7 天 Key 与 TLS 证书异常。</li>
+  <li><strong>双端一致呈现</strong>：服务端 <code>clients.html</code> 列表卡片直接呈现「在线态 + 来源 IP + 系统/版本 + 同步资产数」并提供「设备详情与指纹」抽屉；客户端「设置 → 设备与服务器」同步展示本机指纹与上报 Telemetry。</li>
+</ul>
+</div>
 </main></html>

@@ -1,6 +1,6 @@
-# TraceMason v0.0.1 统一文档与交互原型
+# TraceMason v0.0.2 统一文档与交互原型
 
-TraceMason `v0.0.1` 的产品交互原型、架构与工程设计、版本演进规划、专题规范、封板签收报告与历史版本快照已整合至统一门户入口（当前正式封板：**`v0.0.1`** / 规划基线 `v0.0.1-r5`）。
+TraceMason `v0.0.2` 的产品与交互设计总规范、执行计划、缺陷台账、系统架构、五大专题规范、封板签收报告与不可变历史快照已整合至统一门户入口（当前演进版本：**`v0.0.2`**）。
 
 - **本地预览统一门户**：
   ```sh
@@ -8,8 +8,9 @@ TraceMason `v0.0.1` 的产品交互原型、架构与工程设计、版本演进
   ```
   启动后打开 `http://127.0.0.1:8773/`（入口 [index.html](index.html)）：
   - ① **产品交互原型**：[design/gemini-vision/index.html](design/gemini-vision/index.html)
-  - ② **架构与工程设计**：[architecture.html](architecture.html)
-  - ③ **`v0.0.1-r5` 收官规划（Skill Hub、双端对齐与现代 UX 重构）**：[sync-hub-ux-spec.html](sync-hub-ux-spec.html)
-  - ④ **专题规范与封板验收**：[session-skill-sync-spec.html](session-skill-sync-spec.html)、[handoff.html](handoff.html)、[delivery.html](delivery.html)、[acceptance/v0.0.1-release-signoff.md](acceptance/v0.0.1-release-signoff.md)
-  - ⑤ **版本管理与快照清单**：[versions/manifest.json](versions/manifest.json)（已不可变归档 `v0.0.1-r4`、`v0.0.1-r3`、`v0.0.1-r2` 与 `v0.0.1-r1` 快照于 `versions/`）
+  - ② **系统架构总览**：[architecture.html](architecture.html)
+  - ③ **`v0.0.2` 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）**：[v0.0.2-product-design-spec.html](v0.0.2-product-design-spec.html)
+  - ④ **`v0.0.2` 执行计划与缺陷台账**：[acceptance/v0.0.2-execution-plan.md](acceptance/v0.0.2-execution-plan.md)、[acceptance/v0.0.2-defect-ledger.md](acceptance/v0.0.2-defect-ledger.md)
+  - ⑤ **五大专题规范（已对齐 `v0.0.2`）**：[cli-takeover.html](cli-takeover.html)、[privacy-audit-spec.html](privacy-audit-spec.html)、[session-skill-sync-spec.html](session-skill-sync-spec.html)、[device-auth-spec.html](device-auth-spec.html)、[deploy-settings-spec.html](deploy-settings-spec.html)
+  - ⑥ **版本管理、发布说明与不可变快照**：[versions/manifest.json](versions/manifest.json)、[v0.0.2 中英双语发布说明](releases/v0.0.2-release-notes.md)、[v0.0.2 测试报告](acceptance/v0.0.2-test-report.md)、[v0.0.2 封板签收报告](acceptance/v0.0.2-release-signoff.md)（已不可变归档 `versions/v0.0.2/` 与 `versions/v0.0.1-r1..r5/`）
 - 在仓库根目录运行 `npm test`（等价于 `node acceptance/verify_repairs.js`）可复查全部 26 项原型契约回归。
