@@ -398,66 +398,48 @@
         <div id="versions-list"></div>
 
         <div class="section-head">
-          <h2>v0.0.1-r1 → v0.0.1-r2 → v0.0.1-r3 三代架构演进对照矩阵</h2>
+          <h2>v0.0.1-r1 → v0.0.1 封板（r5）→ v0.0.2 全代际架构演进对照矩阵</h2>
         </div>
         <div style="overflow-x:auto">
           <table>
             <thead>
               <tr>
                 <th style="width:14%">演进维度</th>
-                <th style="width:24%">v0.0.1-r1（原始基线 · 8375b23）</th>
-                <th style="width:28%">v0.0.1-r2（初轮审查 · 06cb8c1）</th>
-                <th style="width:34%">v0.0.1-r3（v0.0.1 逻辑清零基线）</th>
+                <th style="width:22%">v0.0.1-r1（原始基线 · 8375b23）</th>
+                <th style="width:30%">v0.0.1 封板（r5 · 单端口 + Sync Hub）</th>
+                <th style="width:34%">v0.0.2（当前定稿 · 零隔离 + 透明审计）</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>端口与管理安全</strong></td>
                 <td>8766(管理+同步) + 8768(本机代理) + 8769(设备)，零密码回环管理</td>
-                <td>仍保留 8766 + 8768 + 8769 三端口；仅把 /sync 迁到 8769</td>
-                <td><strong>单一端口 8769（生产反代 443）</strong>，彻底废除 8766/8768；首次启动强制 Passkey/密码登录 + 可选 CIDR 白名单</td>
+                <td><strong>单一端口 8769（生产反代 443）</strong>，废除 8766/8768；首次启动强制管理员密码 + 7 天 SQLite 持久 Cookie + CSRF + 可选 CIDR 白名单</td>
+                <td>延续单端口 8769 + 首字节 TLS <code>MSG_PEEK</code> 分流，增强反代 <code>X-Forwarded-Proto</code>/<code>X-Forwarded-For</code> 显式信任开关、全量中英双语 i18n 与未登录零元数据泄露</td>
               </tr>
               <tr>
-                <td><strong>CLI 托管与证书体验</strong></td>
-                <td>直连 Server 端口，无自签证书处理，7 天轮换需手工步进重写 CLI 文件</td>
-                <td>新增一键接管，但仍默认 CLI 直连自签 8769 且保留 5 步人工考卷轮换</td>
-                <td><strong>主推 Mini 本机回环桥接（127.0.0.1:18769）</strong>，外部 CLI 零自签证书坑、内存静默热切 7 天凭据（0 次改文件）；同时保留可选正规 TLS 直连</td>
+                <td><strong>CLI 托管与零隔离</strong></td>
+                <td>直连 Server 端口，无自签证书处理，切换强制写 <code>custom</code> 隔离历史会话</td>
+                <td><strong>主推 Mini 本机回环桥接（127.0.0.1:18769）</strong>，零自签证书报错、内存静默热切 7 天凭据</td>
+                <td><strong>真流式 SSE + <code>/bridge/account/{id}</code> 多账号隔离 + Codex 原地保留 <code>model_provider</code> ID（零 Session 隔离）</strong>；Claude Code 自动保留认证形态；Antigravity 本地无侵入治理</td>
               </tr>
               <tr>
-                <td><strong>C/S 全局配对标识</strong></td>
-                <td>Mini 侧栏写死本机名，必须点进二级设置页才知道是否配对</td>
-                <td>仅设置页展示双 Scope，全局侧栏/顶栏仍未呈现实时配对态</td>
-                <td><strong>双端全局常驻状态胶囊</strong>（已配对/未配对/离线/已撤销/过期）+ Server 全局配对计数与最近心跳时间</td>
+                <td><strong>模型网关与隐私审计</strong></td>
+                <td>64 KiB 硬拒收（HTTP 413），默认主动脱敏/阻断且无详情回看</td>
+                <td>统一至 8769，保留 <code>redact</code>/<code>block</code> 隐私防线与工作台</td>
+                <td><strong>默认 <code>observe</code> 透明代理（零篡改、解除 64 KiB 限制、8 MiB 安全上限 + gzip 副本扫描）</strong> + <code>AES-256-GCM</code> 敏感明细加密存证按需解密查看；保留可选 <code>redact</code>/<code>block</code></td>
               </tr>
               <tr>
-                <td><strong>配对与凭据一致性</strong></td>
-                <td>设备激活 + 静态全局备份码两套独立配对</td>
-                <td>统一激活双 Scope，但界面仍残留旧静态共享码且 Sync 无过期轮换</td>
-                <td><strong>彻底废除旧静态全局配对码</strong>；<code>tmk_</code> 与 <code>tmsync_</code> 同享 7 天静默自动轮换，消除安全等级倒挂</td>
+                <td><strong>自动备份与同步闭环</strong></td>
+                <td>纯手工逐条点备份，无加密，Skill 无统一目录</td>
+                <td>默认客户端 <strong><code>ChaCha20-Poly1305</code> E2EE</strong> 盲存 + 服务端 Sync Hub / Skill Hub + 三模式删除</td>
+                <td><strong>双端 <code>compatible_tools</code> 统一筛选 + 递归 <code>FSEventStream</code> 15s 防抖 + 单文件命令同步 + 墓碑一键解除 + PreScan 头尾大文件扫描与 SHA-256 绑定放行/记忆跳过</strong></td>
               </tr>
               <tr>
-                <td><strong>自动备份与隐私闭环</strong></td>
-                <td>纯手工逐条点备份，无加密</td>
-                <td>支持自动备份，但原始会话直传服务端存在“前门拦密、后门泄密”风险</td>
-                <td><strong>默认客户端 E2EE（XChaCha20-Poly1305）盲存</strong>（Server 管理员不可解密原文）+ <strong>出机前本地隐私扫描拦停提醒</strong></td>
-              </tr>
-              <tr>
-                <td><strong>认证 vs 协议边界</strong></td>
-                <td>同协议直通</td>
-                <td>笼统表述“自动转换协议”，未区隔跨协议语义损耗</td>
-                <td>明确分层：<strong>100% 自动无损认证转换</strong> + <strong>同协议原生透传 / 显式标注的跨协议兼容适配器</strong></td>
-              </tr>
-              <tr>
-                <td><strong>Skill 基线 &amp; Monorepo</strong></td>
-                <td>按裸目录名分组，Skill 仅靠“同名内容不同”判冲突</td>
-                <td>按 Git Remote 哈希分组（Monorepo 子目录混在一起），Skill 缺版本基线</td>
-                <td><strong>Monorepo 粒度 <code>(gitRemote, subpath)</code></strong> 隔离 + FTS5 索引；<strong>Skill/Session 统一 <code>baseRev + sha256</code> 乐观锁</strong>区分快进与 409 分叉</td>
-              </tr>
-              <tr>
-                <td><strong>回归锁定与门户</strong></td>
-                <td>14 项契约回归，文档分散</td>
-                <td>20 项契约回归，双版本门户</td>
-                <td><strong>26 项契约回归全绿</strong> + 三代快照对照门户 + 全视口真机复验</td>
+                <td><strong>设备可观测与发布治理</strong></td>
+                <td>无在线态/指纹感知，手工汇总测试报告</td>
+                <td>全局配对状态胶囊 + 14 项自动化门禁</td>
+                <td><strong>客户端在线态/IP 变更历史/OS/时钟偏差 + <code>tmfp_*</code> 隐私安全指纹</strong> + <strong>15 项 0 告警门禁 + 26 项动态探针 + 6 角色评审 + 自动化版本归档</strong></td>
               </tr>
             </tbody>
           </table>
@@ -515,6 +497,7 @@
             gitBase: 'v0.0.1',
             prototypeUrl: 'versions/v0.0.1-r5/design/gemini-vision/index.html',
             architectureUrl: 'versions/v0.0.1-r5/architecture.html',
+            signoffUrl: 'acceptance/v0.0.1-release-signoff.md',
             summary: '作为 v0.0.1 正式封板版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级、全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 全链路 E2EE 同步及跨端安装到项目能力，并通过 14 项自动化门禁与 5 角色联合评审清零全部 P0/P1。',
             highlights: [
               '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、项目工作区徽标、摘要、文件数与 E2EE）+ 云端会话',
@@ -618,7 +601,10 @@
         const tab = params.get('tab');
         const ver = params.get('ver');
         if (['prototype', 'architecture', 'specs', 'versions'].includes(tab)) currentTab = tab;
-        if (ver && manifest.versions.some((v) => v.id === ver)) currentVerId = ver;
+        if (ver) {
+          const matched = manifest.versions.find((v) => v.id === ver || v.gitBase === ver);
+          if (matched) currentVerId = matched.id;
+        }
       }
 
       function syncHash() {

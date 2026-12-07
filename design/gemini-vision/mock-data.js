@@ -285,8 +285,8 @@
     const cfgRemote = '# preserve-user-config (远端版)\n编辑 TOML/JSON/.env 时原位替换并创建恢复点。';
 
     return {
-      appVersion: '0.0.1',
-      docRevision: 'v0.0.1-r3',
+      appVersion: '0.0.2',
+      docRevision: 'v0.0.2',
       surface: 'client',
       reviewBarOpen: false,
       dark: false,
@@ -358,21 +358,21 @@
         autoSilentRotate: true,
       },
 
-      // v0.0.1-r3 Client-Side E2EE + Pre-Upload Local Privacy Pre-Scan (Zero-Knowledge Sync)
+      // v0.0.2 Client-Side E2EE + Pre-Upload Local Privacy Pre-Scan (Zero-Knowledge Sync)
       e2ee: {
         enabled: true,
-        cipherSuite: 'XChaCha20-Poly1305',
+        cipherSuite: 'ChaCha20-Poly1305',
         keyFingerprint: 'e2ee-7a4c-91e2',
         recoveryKitBackedUp: true,
         preUploadPrivacyScan: true,
         lastBlockedSecrets: 0,
       },
 
-      // v0.0.1-r3 Single-Port Mandatory Admin Auth & CIDR Allowlist
+      // v0.0.2 Single-Port Mandatory Admin Auth & CIDR Allowlist
       serverAuth: {
         initialized: true,
         adminUser: 'admin',
-        authMethod: 'Passkey + Password',
+        authMethod: 'Password + Cookie + CSRF',
         adminCidrMode: 'loopback_only', // 'loopback_only' | 'lan_vpn'
         allowedCidrs: ['127.0.0.1/32', '::1/128'],
         sessionLocked: false,
@@ -548,8 +548,8 @@
           name: 'Antigravity / Gemini',
           cliInstalled: true,
           binaryPath: '/opt/homebrew/bin/gemini',
-          cliVersion: 'gemini-cli 0.9.4',
-          installCmd: 'npm install -g @google/gemini-cli',
+          cliVersion: 'Antigravity 2.0 (Relay)',
+          installCmd: '# Antigravity 桌面客户端本地无侵入，服务端通过 Provider 预设接入',
           configDir: '~/.gemini',
           configReadState: 'empty',
           configRevision: 0,

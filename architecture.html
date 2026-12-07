@@ -118,7 +118,7 @@
         <a href="versions/v0.0.1-r4/architecture.html">对照 v0.0.1-r4</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.2 全栈架构设计定稿 · 2026-12-04</span>
+      <span class="ver-pill">v0.0.2 全栈架构设计定稿 · 2026-12-07</span>
     </div>
 
     <header class="hero">
@@ -192,43 +192,43 @@
 
     <!-- SECTION 1 -->
     <section id="sec-diagnosis" class="card">
-      <h2>1. 当前实现底座诊断 vs 生产级目标栈 <small>告别原始脚本级底座</small></h2>
+      <h2>1. 技术底座演进对比与 <code>v0.0.2</code> 实装架构栈 <small>零外部重型依赖 · 单容器开箱即用</small></h2>
       <p class="lead">
-        在进入新一轮编码前，先明确当前三仓原型级实现与 <code>v0.0.1-r3</code> 生产目标栈的代差：核心保留<strong>Rust 原子配置编辑器</strong>与<strong>Fail-Closed 隐私规则引擎</strong>，其余后端、存储、前端与桌面状态层全面工程化升级。
+        自 <code>v0.0.1-r1</code> 起完成向 <code>v0.0.2</code> 生产底座的收敛：核心保留<strong>Rust 原子配置编辑器</strong>与<strong>可审计隐私引擎</strong>，采用轻量零外置数据库的单容器架构（内置 SQLite WAL，无需额外运维外部数据库或前端构建链），确保个人与团队 NAS / macOS 零运维开箱即用。
       </p>
       <table>
         <thead>
           <tr>
             <th style="width:14%">技术域</th>
-            <th style="width:36%">当前代码现状（原始原型级）</th>
-            <th style="width:50%">v0.0.1-r3 生产级目标架构</th>
+            <th style="width:36%">早期基线（v0.0.1-r1 / r2）</th>
+            <th style="width:50%">v0.0.2 现行生产架构栈</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>Server 后端</strong></td>
-            <td>手工 <code>aiohttp</code> 路由拼接 + 3 端口（8766/8768/8769）硬编码 + 无 Schema 校验 + 同步磁盘 I/O 阻塞事件循环</td>
-            <td><strong>FastAPI / Starlette + Pydantic v2 + Uvicorn（单端口 8769）</strong>，自动 OpenAPI 契约、统一路径与 Scope 鉴权中间件、全链路异步 I/O</td>
+            <td>3 端口拆分（8766/8768/8769）+ 8766 零密码回环管理 + 无统一 TLS 复用</td>
+            <td><strong>Python 3 + <code>aiohttp</code> 单端口 8769 异步服务</strong>（首字节 TLS <code>MSG_PEEK</code> 自动分流本机 HTTP 与远程强制 HTTPS 1.3），统一路径鉴权、同源/CSRF 防护与可选 CIDR 白名单</td>
           </tr>
           <tr>
             <td><strong>数据与存储</strong></td>
-            <td>3 个 SQLite 文件 + 裸 JSON 文件混用、无迁移框架、备份对象以大 BLOB 塞库且无 GC、无端到端加密</td>
-            <td><strong>单一关系库（SQLite WAL / PostgreSQL）+ Alembic 迁移</strong>管元数据；<strong>内容寻址文件存储 CAS（<code>/data/cas/{aa}/{bb}/{sha256}.e2ee</code>）</strong>仅存客户端 E2EE 盲密文块 + 引用计数定期 GC</td>
+            <td>裸 JSON 混用、备份无端到端加密、无孤儿块清理</td>
+            <td><strong>3 个职责分离 SQLite WAL 数据库</strong>（<code>accounts.sqlite3</code>、<code>privacy.sqlite3</code>、<code>device-sync.sqlite3</code>）+ 启动幂等 Schema 迁移；<strong>内容寻址文件存储 CAS（<code>/data/cas/{aa}/{bb}/{sha256}.bin</code>）</strong> + 进程内并发锁与引用计数 GC</td>
           </tr>
           <tr>
             <td><strong>Server 前端</strong></td>
-            <td>手工拼接 HTML 模板占位符 + 原生 DOM/innerHTML，无组件化与类型安全，无登录态与配对实时反馈</td>
-            <td><strong>Vite + React/Preact + TypeScript SPA</strong>，由 OpenAPI 自动生成类型客户端，内置管理员登录态、SSE/轮询实时配对状态与统一设计系统</td>
+            <td>无登录态、无同步中心、纯中文界面、缺乏配对实时反馈</td>
+            <td><strong>零构建、严格 CSP 合规的原生 HTML/CSS/JS（5 页统一 <code>.app-shell</code>）</strong> + <code>web/i18n.js</code> 中英文自动检测与持久化记忆、SQLite 持久管理员会话、Skill Hub 卡片墙与加密敏感详情抽屉</td>
           </tr>
           <tr>
             <td><strong>Client Mini</strong></td>
-            <td>裸 <code>swiftc</code> 拼接编译、全局侧栏写死本机名无配对标识、搜索逐次全盘解析 JSONL、仅支持手工备份、无 XCUITest</td>
-            <td><strong>SwiftPM（<code>Package.swift</code>）多模块分层</strong>（<code>Core / BridgeProxy / CryptoE2EE / IndexFTS5 / SyncEngine / UI</code>），内置本机回环桥接、全局配对状态栏、SQLite FTS5、FSEvents 自动备份队列与 XCTest/XCUITest</td>
+            <td>侧栏写死本机名、全盘急切解析 JSONL、仅手工备份、无桥接</td>
+            <td><strong>Universal macOS 13.0+（<code>swiftc</code> <code>x86_64</code>+<code>arm64</code>）+ 独立 Rust <code>tracemason-config-editor</code> 进程</strong>：内置真流式 SSE <code>LocalBridgeServer</code>（<code>127.0.0.1:18769</code>）、<code>AppLifecycleDelegate</code> 菜单栏常驻、SQLite FTS5 索引、递归 <code>FSEventStream</code> 15s 自动备份队列与本机 AES-256-GCM 独立加密保险库（<code>vault.enc</code> + <code>0600 .vault.key</code>）</td>
           </tr>
           <tr>
             <td><strong>安装与分发</strong></td>
-            <td><code>ad-hoc</code> 签名导致每次升级 Keychain ACL 失效；Docker 暴露 3 端口且 8766 零密码</td>
-            <td><strong>Apple Developer ID 签名 + Notarization</strong> 保持 Keychain 持久继承；Docker 仅 <strong><code>EXPOSE 8769</code></strong> + 首次启动强制管理员初始化 + 非 root 只读根文件系统</td>
+            <td>Docker 暴露 3 端口且 8766 零密码；升级易触发系统钥匙串弹窗</td>
+            <td><strong>Docker 仅 <code>EXPOSE 8769</code></strong> + 非 root UID 10001 + 只读根文件系统 + 首次启动强制管理员密码；macOS Universal DMG（内部使用采用 ad-hoc 签名并由应用独立加密 Vault 持久保留凭据，零钥匙串弹窗；公开分发可选 Apple Developer ID + Notarization）</td>
           </tr>
         </tbody>
       </table>
@@ -297,13 +297,13 @@
           <text x="432" y="193" font-size="11" fill="#14282e"><tspan font-weight="700" fill="#6d28d9">/sync/*</tspan> · 同步 tmsync_（7天静默轮换 · 仅收发 E2EE 盲密文）</text>
 
           <rect x="422" y="212" width="368" height="30" rx="6" fill="#fff8eb" stroke="#e2b97b"/>
-          <text x="432" y="231" font-size="11" fill="#7a4200"><tspan font-weight="700">/admin/*</tspan> · 强制密码/Passkey + CSRF + 可选 CIDR 白名单</text>
+          <text x="432" y="231" font-size="11" fill="#7a4200"><tspan font-weight="700">Web 页面 &amp; /api/*</tspan> · 强制管理员密码 + 7天持久 Cookie + CSRF + CIDR</text>
 
           <rect x="410" y="260" width="392" height="84" rx="8" fill="#10242a" stroke="#10242a"/>
-          <text x="422" y="280" font-size="12" font-weight="650" fill="#89e2cc">统一数据与零知识存储层（全异步 + Alembic 迁移）</text>
-          <text x="422" y="299" font-size="10.5" fill="#d9ece7">• 关系元数据库（WAL / PG）：accounts · clients · grants · audit · sync</text>
-          <text x="422" y="317" font-size="10.5" fill="#d9ece7">• CAS 对象库：/data/cas/*.e2ee（客户端 E2EE 盲密文 + 引用计数 GC）</text>
-          <text x="422" y="335" font-size="10.5" fill="#9bd3c6">• 密钥隔离：/keys/master.key 仅加密上游 API Key，绝不触碰用户备份明文</text>
+          <text x="422" y="280" font-size="12" font-weight="650" fill="#89e2cc">统一 SQLite WAL 与零知识 CAS 存储层（幂等迁移）</text>
+          <text x="422" y="299" font-size="10.5" fill="#d9ece7">• 3 库分离：accounts.sqlite3 · privacy.sqlite3 · device-sync.sqlite3</text>
+          <text x="422" y="317" font-size="10.5" fill="#d9ece7">• CAS 对象库：/data/cas/{aa}/{bb}/{sha256}.bin（E2EE 盲密文 + 并发安全 GC）</text>
+          <text x="422" y="335" font-size="10.5" fill="#9bd3c6">• 密钥隔离：/keys/master.key 加密上游 Key、隐私明细密文及服务端 CAS 静态加密</text>
 
           <!-- Upstream Zone -->
           <rect x="912" y="88" width="156" height="148" rx="12" fill="#eef4ff" stroke="#9ab8eb" stroke-width="1.5"/>
@@ -333,14 +333,14 @@
         </thead>
         <tbody>
           <tr>
-            <td><code>/admin/*</code> &amp; <code>/api/admin/*</code></td>
-            <td>管理员密码 / Passkey 登录 → <code>HttpOnly + SameSite=Strict</code> Cookie + CSRF</td>
-            <td>首次启动强制初始化管理员凭据；支持配置来源 CIDR 白名单（默认仅本机回环 <code>127.0.0.1/32</code>，NAS/远端运维可按需放行内网或 Tailscale 网段）</td>
+            <td>Web 控制台页面（<code>/</code>、<code>/hub.html</code> 等）&amp; <code>/api/*</code></td>
+            <td>管理员密码登录 → 7 天 SQLite 持久 <code>HttpOnly + SameSite=Strict</code> Cookie + <code>X-TraceMason-Token</code> CSRF</td>
+            <td>首次启动自动生成随机引导密码写入卷内 <code>/data/admin-bootstrap.txt</code>（或经 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定）；支持配置来源 CIDR 白名单（默认仅本机回环 <code>127.0.0.1/32</code>，NAS/远端运维可按需放行内网、Tailscale 或自定义网段）</td>
           </tr>
           <tr>
             <td><code>/device/*</code></td>
             <td>一次性激活码 <code>tma_</code>（仅 <code>/activate</code>）与设备会话 <code>tms_</code></td>
-            <td>承载激活、身份/路由清单下发、在线心跳、30 天滑动续期、静默轮换、隐私探针（<code>/device/verifications</code>）；绝不可访问 <code>/admin/*</code></td>
+            <td>承载激活、身份/路由清单下发、在线心跳、30 天滑动续期、静默轮换、隐私探针（<code>/device/verifications</code>）；绝不可访问 <code>/api/*</code> 管理接口</td>
           </tr>
           <tr>
             <td><code>/proxy/{account_id}/*</code> &amp; <code>/catalog/{account_id}</code></td>
@@ -382,7 +382,7 @@
           </tr>
           <tr>
             <td><strong>7 天 Key 轮换体验</strong></td>
-            <td><strong>100% 静默内存热切</strong>：Mini 后台自动换新 <code>tmk_</code> 并存入 Keychain，<strong>无需等 CLI 空闲、无需重写磁盘文件</strong>，明文 <code>tmk_</code> 永不落 CLI 磁盘</td>
+            <td><strong>100% 静默内存热切</strong>：Mini 后台自动换新 <code>tmk_</code> 并存入本机加密 Vault（<code>vault.enc</code>），<strong>无需等 CLI 空闲、无需重写磁盘文件</strong>，明文 <code>tmk_</code> 永不落 CLI 磁盘</td>
             <td>保留已验证的 86400s 窗口 + 空闲原子改写 + CLI 验证确认机制（允许退出 Mini 后 CLI 独立运行）</td>
           </tr>
           <tr>
@@ -478,7 +478,7 @@
       <h2>5. 客户端 E2EE 自动备份、统一 Skill 乐观锁与 Monorepo 工作区 <small>堵死后门泄密</small></h2>
 
       <div class="callout">
-        <strong>核心闭环 · 解决“前门网关拦密、后门备份传原文”</strong>：本地 CLI 会话日志可能包含尚未脱敏的代码片段或被拦截的凭据。<code>v0.0.1-r3</code> 规定同步内容<strong>默认在 Client Mini 本机执行端到端加密（<code>XChaCha20-Poly1305</code>）后再分块上传</strong>，Server 仅作为盲密文 CAS 仓库，连服务端管理员都无法解密查看会话正文；同时支持开启<strong>出机前本地隐私扫描提醒</strong>，发现疑似高危密钥时主动提醒用户确认或排除该工作区。
+        <strong>核心闭环 · 解决“前门网关拦密、后门备份传原文”</strong>：本地 CLI 会话日志可能包含尚未脱敏的代码片段或被拦截的凭据。同步内容<strong>默认在 Client Mini 本机执行端到端加密（<code>ChaCha20-Poly1305</code> + <code>PBKDF2-HMAC-SHA256</code> 260,000 轮口令派生，兼容旧版 HKDF 解密）后再分块上传</strong>，Server 仅作为盲密文 CAS 仓库，连服务端管理员都无法解密查看会话正文；同时支持开启<strong>出机前本地隐私扫描提醒</strong>（大文件自动扫头尾各 2 MiB），发现疑似高危密钥时主动提醒用户展开行号上下文、按内容 SHA-256 确认放行或永久记忆跳过。
       </div>
 
       <div class="grid-2">
@@ -486,17 +486,17 @@
           <strong>5.1 Monorepo 安全的规范工作区标识（<code>workspace_id</code>）</strong>
           <ul class="compact">
             <li>提取 CLI 会话的真实 <code>cwd</code>，解析 <code>.git</code> 根（兼容 <code>git worktree</code>，追溯主仓库 <code>commondir</code>）及归一化 <code>remote.origin.url</code>。</li>
-            <li><strong>Monorepo 子路径粒度</strong>：<code>workspace_id = sha256(normalized_remote + "::" + repo_relative_subpath)</code>。同仓库下的 <code>packages/pay-core</code> 与 <code>packages/atlas-api</code> 严格独立成两个工作区，绝不混为一谈。</li>
-            <li>无 Git 仓库目录回退为 <code>local::{folder_name}::{dir_fingerprint}</code>，并支持在 Mini 中一键建立/修改 <code>workspace_id → 本机绝对路径</code> 映射。</li>
+            <li><strong>Monorepo 子路径粒度</strong>：<code>workspace_id = git:&lt;normalized_remote&gt;#&lt;repo_relative_subpath&gt;</code>（根目录可省子路径）。同仓库下的 <code>packages/pay-core</code> 与 <code>packages/atlas-api</code> 严格独立成两个工作区，绝不混为一谈。</li>
+            <li>无 Git 仓库目录回退为 <code>local:&lt;folder_name&gt;#&lt;16hex_sha256&gt;</code>，并支持在 Mini 中一键建立/修改 <code>workspace_id → 本机绝对路径</code> 映射。</li>
             <li><strong>客户端 SQLite FTS5 全文索引</strong>：本地明文建索引（2,000+ 会话 &lt; 15ms 毫秒检索），密文上传服务端，兼得极致检索体验与零知识隐私保护。</li>
           </ul>
         </div>
         <div class="box">
           <strong>5.2 Skill &amp; Session 统一乐观锁与可配置自动备份</strong>
           <ul class="compact">
-            <li><strong>统一 <code>base_rev + content_sha256</code> 契约</strong>：Skill 与 Session 共用完全一致的版本乐观锁。本地改动若 <code>base_rev == remote_latest_rev</code>，自动备份安全<strong>快进（Fast-Forward）</strong>至 <code>v(N+1)</code>；若另一台 Mac 已抢先提交，返回 <strong>HTTP 409</strong>，自动保留双方分支并提醒人工比较，绝不静默覆盖！</li>
-            <li><strong>FSEvents + 15 秒防抖队列</strong>：可分别配置「自动备份会话」「自动备份技能」、触发策略（空闲 15s / 保存即传 / 定时 / 手动）、工作区排除名单、以及首轮冷启动限速与单对象体积上限。</li>
-            <li><strong>多 Mac 同步密钥分发</strong>：新 Mac 激活后，通过用户输入的 Recovery Passphrase（或 Apple Keychain 恢复套件）派生同一把客户端 <code>E2EE Sync Key</code> 解密历史盲密文块。</li>
+            <li><strong>统一 <code>base_rev + content_sha256</code> 契约</strong>：Skill 与 Session 共用完全一致的版本乐观锁。本地改动若 <code>base_rev == remote_latest_rev</code>，自动备份安全<strong>快进（Fast-Forward）</strong>至 <code>v(N+1)</code>；若另一台 Mac 已抢先提交，返回 <strong>HTTP 409</strong>（附 <code>current_revision</code>），自动保留双方分支并提醒人工比较，绝不静默覆盖！</li>
+            <li><strong>递归 <code>FSEventStream</code> + 15 秒防抖队列</strong>：可分别配置「自动备份会话」「自动备份技能」、触发策略（变更静默 15s / 每 5 分钟 / 仅手动）、工作区排除名单与单对象 128 MiB 上限。</li>
+            <li><strong>多 Mac 同步密钥分发</strong>：新 Mac 激活后，在「设置 → 设备与服务器」输入同一恢复口令（PBKDF2 260,000 轮派生并存入本机 AES-256-GCM 加密 Vault）即可无缝解密历史盲密文块。</li>
           </ul>
         </div>
       </div>
@@ -628,16 +628,16 @@
         <div class="box">
           <strong>服务端首次启动与单端口部署</strong>
           <ul class="compact">
-            <li><strong>拒绝零密码管理口</strong>：容器首次启动时生成高熵一次性引导口令（输出至标准日志或本机初始化文件），管理员首次打开 <code>https://&lt;host&gt;:8769/admin</code> 设置管理员密码 / Passkey 后方可管理账号与设备。</li>
-            <li><strong>单端口容器规范</strong>：Dockerfile 仅 <code>EXPOSE 8769</code>，非 root UID <code>10001</code>，只读根文件系统 + <code>cap_drop: ALL</code>，卷严格分离 <code>/data</code>（DB + E2EE CAS）与 <code>/keys</code>（<code>master.key</code>）。</li>
-            <li><strong>可选 CIDR 白名单</strong>：管理路径 <code>/admin/*</code> 默认仅放行本机回环；NAS/内网部署可在安全设置中一键加入局域网或 Tailscale CIDR，无需 SSH 隧道。</li>
+            <li><strong>拒绝零密码管理口</strong>：容器首次启动时生成高熵随机引导密码并安全写入数据卷内 <code>/data/admin-bootstrap.txt</code>（可通过 <code>docker compose exec api cat /data/admin-bootstrap.txt</code> 读取，或启动前由 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定，绝不向标准日志明文输出），管理员打开 <code>http://127.0.0.1:8769</code>（远程须 <code>https://&lt;host&gt;:8769</code>）登录后管理账号与设备。</li>
+            <li><strong>单端口容器规范</strong>：Dockerfile 仅 <code>EXPOSE 8769</code>，非 root UID <code>10001</code>，只读根文件系统 + <code>cap_drop: ALL</code>，卷严格分离 <code>/data</code>（3 个 SQLite DB + CAS <code>.bin</code>）与 <code>/keys</code>（<code>master.key</code>）。</li>
+            <li><strong>可选 CIDR 白名单</strong>：管理页面与 <code>/api/*</code> 默认仅放行本机回环；NAS/内网部署可在安全设置中一键加入局域网、Tailscale 或自定义 CIDR，无需 SSH 隧道。</li>
           </ul>
         </div>
         <div class="box">
-          <strong>客户端正式签名、公证与零摩擦安装</strong>
+          <strong>客户端 Universal 构建、本地加密保险库与零摩擦安装</strong>
           <ul class="compact">
-            <li><strong>Apple Developer ID 签名 + Notarization</strong>：升级 Build N → N+1 时 macOS Keychain ACL（<code>tms_</code> 设备会话、<code>tmk_</code>、<code>tmsync_</code>、<code>E2EE Sync Key</code>）无损继承，彻底杜绝 ad-hoc 升级丢绑定。</li>
-            <li><strong>首次安装三步完成入网</strong>：① 填入唯一 Server 地址（如 <code>https://nas.local:8769</code>）并核对证书指纹；② 粘贴管理员一次性激活码；③ 一键确认开启桥接接管与 E2EE 自动备份。</li>
+            <li><strong>零弹窗本地 AES-256-GCM 独立 Vault</strong>：内部使用采用 Universal（<code>x86_64</code> + <code>arm64</code>）ad-hoc 签名，全部设备会话（<code>tms_</code>）、网关/同步凭据（<code>tmk_</code>/<code>tmsync_</code>）与 E2EE 密钥均加密存于 <code>~/Library/Application Support/TraceMason Client/vault.enc</code>（配套 <code>0600 .vault.key</code>），升级覆盖安装 100% 无损继承且零 Keychain ACL 弹窗；对外公开分发可选配 Apple Developer ID 签名与 Notarization。</li>
+            <li><strong>首次安装三步完成入网</strong>：① 填入唯一 Server 地址（如 <code>https://nas.local:8769</code>）并核对证书指纹；② 粘贴管理员一次性激活码（<code>tma_*</code>）；③ 一键确认开启桥接接管与 E2EE 自动备份。</li>
             <li><strong>原子配置保护</strong>：Rust <code>config-editor</code> 独立进程保持保注释写回、写前快照、失败回滚，保护用户原有 <code>hooks</code> / <code>permissions</code> / <code>auth.json</code>。</li>
           </ul>
         </div>
@@ -652,10 +652,10 @@
           <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 演进需求</th><th style="width:46%">v0.0.1-r3 / r4 / r5 根治方案与状态</th></tr>
         </thead>
         <tbody>
-          <tr><td><span class="badge b-blue">r5-1</span> 服务端 Skill Hub 缺失</td><td>服务端仅有云端会话，无 Skill Hub 卡片墙、来源设备/工具/分类展示及管理接口</td><td>新增一级导航「同步中心（<code>hub.html</code>）」与 <code>/api/backup/overview</code>、<code>/api/backup/skills</code>、历史与墓碑删除接口（<strong>规划已定稿 · Phase 1</strong>）</td></tr>
-          <tr><td><span class="badge b-blue">r5-2</span> 双端 8 项能力/元数据割裂</td><td>服务端只见原始文件名无标题；技能无一键入库/三模式删除；自动备份漏原生技能；设备无同步统计；默认协议与版本漂移</td><td>扩展清单可选 <code>title/category/summary</code>；技能补一键入库与三模式删除；自动备份与工作区排除对齐；统一本机 HTTP 与版本读取（<strong>规划已定稿 · Phase 1</strong>）</td></tr>
-          <tr><td><span class="badge b-blue">r5-3</span> Web 控制台隐藏过深与原始交互</td><td>Provider 搜索筛选藏在页脚折叠盒；<code>&lt;details&gt;</code> 行菜单不自动收起；网关页骨架割裂；删除无确认与裸 <code>&lt;output&gt;</code></td><td>顶部常驻工具栏 + 标准 Popover + 网关统一 <code>.app-shell</code> 默认审计首屏 + 全站确认弹窗与悬浮 Toast + 设置卡片化（<strong>规划已定稿 · Phase 2</strong>）</td></tr>
-          <tr><td><span class="badge b-blue">r5-4</span> 客户端顶栏冗余、视觉割裂与多级埋藏</td><td>自动备份/冲突藏 3 层设置；顶栏重复状态+常驻语言框；工具页深蓝块/30pt 异常字/重复按钮；技能老式翻页/纯文本/二级开关</td><td>顶栏同步告警 Popover + 工具页统一浅色卡片与更多工具入口 + 会话横向 Chip/一键直达工作区 + 技能常驻 <code>SkillStore</code>/Markdown/内联开关/Sheet 比对（<strong>规划已定稿 · Phase 3</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-1</span> 服务端 Skill Hub 缺失</td><td>服务端仅有云端会话，无 Skill Hub 卡片墙、来源设备/工具/分类展示及管理接口</td><td>新增一级导航「同步中心（<code>hub.html</code>）」与 <code>/api/backup/overview</code>、<code>/api/backup/skills</code>、历史与墓碑删除/解除接口（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-2</span> 双端 8 项能力/元数据割裂</td><td>服务端只见原始文件名无标题；技能无一键入库/三模式删除；自动备份漏原生技能；设备无同步统计；默认协议与版本漂移</td><td>扩展清单可选 <code>title/category/summary/compatible_tools</code>；技能补一键入库与三模式删除；自动备份与工作区排除对齐；统一本机 HTTP 与版本读取（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-3</span> Web 控制台隐藏过深与原始交互</td><td>Provider 搜索筛选藏在页脚折叠盒；<code>&lt;details&gt;</code> 行菜单不自动收起；网关页骨架割裂；删除无确认与裸 <code>&lt;output&gt;</code></td><td>顶部常驻工具栏 + 标准 Popover + 网关统一 <code>.app-shell</code> 默认审计首屏 + 全站确认弹窗与悬浮 Toast + 设置卡片化 + 全量中英双语（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-4</span> 客户端顶栏冗余、视觉割裂与多级埋藏</td><td>自动备份/冲突藏 3 层设置；顶栏重复状态+常驻语言框；工具页深蓝块/30pt 异常字/重复按钮；技能老式翻页/纯文本/二级开关</td><td>顶栏同步告警 Popover + 工具页统一浅色卡片与更多工具入口 + 会话横向 Chip/一键直达工作区 + 技能全景条/Markdown/内联开关/Sheet 比对（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
           <tr><td><span class="badge b-purple">r4-6</span> 四工具扫描与 316MB 会话卡顿</td><td>未接入 Antigravity 与 Gemini/Claude 扩展命令；316MB 会话全量解析冻结主线程且首屏加载 2,149 条</td><td>四工具统一扫描分类 + 常驻 <code>SessionStore</code>（默认近 7 天活跃）+ 30ms 字节流尾窗预筛解析 + <code>LazyVStack</code> 虚拟化渲染（<strong>已落地 · Build 21</strong>）</td></tr>
           <tr><td><span class="badge b-purple">r4-1</span> 客户端记录删除</td><td>撤销后的测试/旧设备长期滞留列表无法清理</td><td>新增 <code>DELETE /api/clients/{id}</code>（级联撤销并物理删除）与 <code>POST /api/clients/purge-revoked</code> 批量清理已撤销记录</td></tr>
           <tr><td><span class="badge b-purple">r4-2</span> Session 懒加载/缓存/倒序</td><td>会话全盘急切解析 JSONL、无详情缓存、无分页与排序切换</td><td>建立 L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 缓存 + L3 服务端分页目录，默认倒序（<code>updated_at DESC</code>）并支持倒/正序切换</td></tr>
@@ -665,7 +665,7 @@
           <tr><td><span class="badge b-red">r3-1</span> 多端口冗余</td><td>拆成 8766 / 8768 / 8769 三端口，Docker 难用且靠端口假装安全</td><td>废除 8766 与 8768，全服务收敛至单一 <code>8769</code>（反代 443）+ 路径鉴权 + 可选 CIDR</td></tr>
           <tr><td><span class="badge b-red">r3-2</span> 无全局配对标识</td><td>Mini 侧栏写死本机名，Server 无在线/已配对感知</td><td>双端全局常驻配对状态胶囊（4 态）+ Server 配对数角标 + 实时心跳时间</td></tr>
           <tr><td><span class="badge b-red">r3-3</span> CLI 自签证书坑</td><td>外部 Node/Rust CLI 拒绝自签 HTTPS，换 Key 需反复停 CLI 改文件</td><td>主推 Mini 本机回环桥接（零证书坑 + 内存静默热切）+ 保留正规 TLS 直连模式</td></tr>
-          <tr><td><span class="badge b-red">r3-4</span> 备份后门泄密</td><td>前门网关拦密，后门自动备份却把原始会话明文传上服务端</td><td>默认客户端 <code>XChaCha20-Poly1305</code> E2EE 盲存 + 上传前本地隐私扫描提醒</td></tr>
+          <tr><td><span class="badge b-red">r3-4</span> 备份后门泄密</td><td>前门网关拦密，后门自动备份却把原始会话明文传上服务端</td><td>默认客户端 <code>ChaCha20-Poly1305</code> E2EE 盲存 + 上传前本地隐私扫描提醒</td></tr>
           <tr><td><span class="badge b-warn">r3-5</span> 协议转换边界模糊</td><td>混为一谈“鉴权替换”与“跨协议翻译”</td><td>明确区分「100% 原生认证转换 + 同协议透传」与「显式标注的跨协议适配器」</td></tr>
           <tr><td><span class="badge b-warn">r3-6</span> 残留旧静态配对码</td><td>统一激活与旧静态共享码并存，安全与认知双混乱</td><td>彻底下线主流程静态共享备份码，全部统一为每设备独立可吊销凭据</td></tr>
           <tr><td><span class="badge b-warn">r3-7</span> 轮换倒挂与考卷 UI</td><td>Sync 令牌无过期策略；网关 Key 轮换让用户手工点 5 步</td><td><code>tmk_</code> 与 <code>tmsync_</code> 同享 7 天静默自动轮换；UI 仅呈健康态与强制轮换</td></tr>

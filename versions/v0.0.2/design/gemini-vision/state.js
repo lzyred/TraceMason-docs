@@ -1795,7 +1795,7 @@
       state.serverAuth = { ...(state.serverAuth || {}), sessionLocked: !(state.serverAuth && state.serverAuth.sessionLocked) };
       toast(state.serverAuth.sessionLocked
         ? tr('', '已锁定管理员会话（演示单端口 /admin/* 强制鉴权门禁）', 'Admin session locked (demonstrating mandatory /admin/* auth gate)')
-        : tr('', '管理员 Passkey / 密码鉴权通过，已解锁控制台', 'Admin authenticated via Passkey / password'));
+        : tr('', '管理员密码鉴权通过，已解锁控制台', 'Admin authenticated via password'));
       emit();
     },
 

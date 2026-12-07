@@ -284,7 +284,7 @@
     const tr = global.TM.tr;
     const sep = global.TMI18n.sep(state.lang);
     const sub = state.serverSettingsSub;
-    const auth = state.serverAuth || { adminUser: 'admin', authMethod: 'Passkey + Password', adminCidrMode: 'loopback_only', allowedCidrs: ['127.0.0.1/32', '::1/128'] };
+    const auth = state.serverAuth || { adminUser: 'admin', authMethod: 'Password + Cookie + CSRF', adminCidrMode: 'loopback_only', allowedCidrs: ['127.0.0.1/32', '::1/128'] };
 
     return `
       <div class="heading">
@@ -332,7 +332,7 @@
         <div class="sec-title"><span>${tr('', '单端口 8769 四域路径与凭据隔离表', 'Single-Port 8769 Path & Scope Boundaries')}</span></div>
         <div class="panel">
           <table class="kv-table">
-            <tr><th><code>/admin/*</code></th><td>${tr('', '强制 Passkey/密码登录 + HttpOnly Cookie + CSRF + 上述 CIDR 白名单；管理上游账号、设备授权与独立吊销。', 'Mandatory Passkey/Password + CSRF + CIDR allowlist.')}</td></tr>
+            <tr><th><code>Web &amp; /api/*</code></th><td>${tr('', '强制管理员密码登录 + 7 天 SQLite 持久 HttpOnly Cookie + CSRF + 上述 CIDR 白名单；管理上游账号、设备授权与独立吊销。', 'Mandatory Admin Password + 7d HttpOnly Cookie + CSRF + CIDR allowlist.')}</td></tr>
             <tr><th><code>/device/*</code></th><td>${tr('', '仅凭 30 天滑动设备会话（tms_）；承载激活、心跳、静默轮换与隐私验证探针（/device/verifications）。', '30d sliding device session (tms_) for enrollment, heartbeat, silent rotation & probes.')}</td></tr>
             <tr><th><code>/proxy/{id}/*</code></th><td>${tr('', '仅凭 7 天网关 Key（tmk_）；Fail-Closed 隐私检查 + 100% 认证自动转换 + 同协议透传/跨协议适配。', '7d gateway key (tmk_) with privacy check & automatic upstream auth conversion.')}</td></tr>
             <tr><th><code>/sync/*</code></th><td>${tr('', '仅凭 7 天独立同步 Key（tmsync_）；仅传输客户端 E2EE 盲密文 CAS 分块，可单独吊销且永不访问 /proxy/*。', '7d independent sync key (tmsync_) transferring client E2EE blind ciphertext only.')}</td></tr>
@@ -343,7 +343,7 @@
           return `
             <div class="callout ok" style="margin-bottom:12px">
               <strong>🔒 ${tr('', '零知识 E2EE 盲存加密已生效（旧静态共享配对码已彻底废除）', 'Zero-Knowledge E2EE Active (Legacy Static Pairing Token Retired)')}</strong>
-              <div style="font-size:12px;margin-top:3px">${tr('', '服务端 CAS 仓库仅存储客户端 XChaCha20-Poly1305 加密后的密文块，管理员无法解密任何会话原文；所有同步凭据按设备独立签发、7 天静默轮换并支持逐台吊销。', 'Server CAS stores client-encrypted XChaCha20-Poly1305 chunks only; per-device 7d rotating sync tokens replace legacy static tokens.')}</div>
+              <div style="font-size:12px;margin-top:3px">${tr('', '服务端 CAS 仓库仅存储客户端 ChaCha20-Poly1305 加密后的密文块，管理员无法解密任何会话原文；所有同步凭据按设备独立签发、7 天静默轮换并支持逐台吊销。', 'Server CAS stores client-encrypted ChaCha20-Poly1305 chunks only; per-device 7d rotating sync tokens replace legacy static tokens.')}</div>
             </div>
             <div class="sec-title" style="margin-top:0"><span>${tr('', '已签发同步凭据的客户端设备（7 天静默轮换 · 支持逐台独立吊销）', 'Paired Sync Devices (7d Rotation · Independent Revocation)')} (${syncDevices.length})</span></div>
             <div class="panel">
@@ -383,9 +383,9 @@
         body = `
           <div class="panel panel-pad" style="max-width:460px;margin:48px auto;text-align:center">
             <div style="font-size:28px;margin-bottom:8px">🔒</div>
-            <h2 style="margin:0 0 6px;font-size:17px">${tr('', '管理员鉴权门禁（单端口 8769 /admin/*）', 'Admin Auth Gate (Single Port 8769)')}</h2>
-            <p style="font-size:12.5px;color:var(--text-3);margin:0 0 14px">${tr('', '首次部署已强制初始化管理员凭据（Passkey / 密码 + CSRF），拒绝无鉴权回环访问。', 'Mandatory Passkey / Password authentication required for /admin/*.')}</p>
-            <button type="button" class="btn btn-primary" data-act="toggle-admin-lock">${tr('', '使用 Passkey / 密码登录解锁', 'Authenticate & Unlock Console')}</button>
+            <h2 style="margin:0 0 6px;font-size:17px">${tr('', '管理员鉴权门禁（单端口 8769 Web & /api/*）', 'Admin Auth Gate (Single Port 8769)')}</h2>
+            <p style="font-size:12.5px;color:var(--text-3);margin:0 0 14px">${tr('', '首次部署已强制初始化管理员密码（7 天持久 Cookie + CSRF），拒绝无鉴权访问。', 'Mandatory Password + Cookie + CSRF authentication required for admin console & /api/*.')}</p>
+            <button type="button" class="btn btn-primary" data-act="toggle-admin-lock">${tr('', '使用管理员密码登录解锁', 'Authenticate & Unlock Console')}</button>
           </div>`;
       } else if (nav === 'providers') body = renderProviders(state);
       else if (nav === 'gateway') body = renderGateway(state);

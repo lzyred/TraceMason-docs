@@ -29,18 +29,18 @@
         "Server Capabilities, i18n & Release Automation (D-05..D-08): First-class Antigravity / Gemini (generate_content) provider preset (ADR-01), client online status, IP, OS/arch/version, clock skew warning, and salted-SHA256 tmfp_* device fingerprinting, full zh-CN/English Web Console i18n with browser language auto-detection, and automated release bundle generation with Gate 15 verification."
       ],
       "upgradeNotes": [
-        "100% 向后兼容 v0.0.1 SQLite 数据卷（accounts.sqlite3、credentials.sqlite3、sync_store.sqlite3），服务启动自动执行幂等 Schema 升级（新增 gateway_mode、finding_details_enc、last_ip、device_fingerprint、fingerprint_changed、client_meta 等可空列与旧版重复技能去重迁移），零数据丢失。",
-        "模型网关默认模式为透明代理（observe），不再对大请求体返回 HTTP 413；如需强制脱敏或阻断，可在 Web 控制台「模型网关与隐私」页随时切换为 redact 或 block。",
+        "100% 向后兼容 v0.0.1 SQLite 数据卷（accounts.sqlite3、privacy.sqlite3、device-sync.sqlite3）与 /keys/master.key，服务启动自动执行幂等 Schema 升级（新增 gateway_mode、finding_details_enc、last_ip、device_fingerprint、fingerprint_changed、client_meta、versions.client_id 等可空列与旧版重复技能去重迁移），零数据丢失。",
+        "模型网关默认模式为透明代理（observe），不再对大请求体返回 64 KiB HTTP 413（支持 <= 8 MiB 安全上限透传；<= 512 KiB 全量扫描、> 512 KiB 分段采样）；如需强制脱敏或阻断，可在 Web 控制台「模型网关与隐私」页随时切换为 redact 或 block。",
         "历史 provider_kind='gemini' 账号自动保持只读兼容；新接入 Antigravity / Gemini 中转站请使用新的「Antigravity / Gemini」预设（支持 generate_content / chat_completions / messages 协议与 x-goog-api-key / Bearer 认证）。",
-        "macOS 客户端点击左上角红叉或 ⌘W 后会最小化到顶部菜单栏托盘常驻运行后台桥接与自动备份；如需彻底退出请点击托盘菜单「退出 TraceMason」或按 ⌘Q。",
-        "冻结基线分支 release/v0.0.1 与附注标签 v0.0.1 保持完整未改动，支持随时按需回滚。"
+        "macOS 客户端点击左上角红叉或 ⌘W 后会最小化到顶部菜单栏托盘常驻运行后台桥接与递归 FSEvents 自动备份；如需彻底退出请点击托盘菜单「退出 TraceMason」或按 ⌘Q。",
+        "回滚须知：冻结基线分支 release/v0.0.1 与附注标签 v0.0.1 保持完整未改动。由于 v0.0.2 向 privacy.sqlite3（policies / policy_changes）扩展了新列而 v0.0.1 使用无列名 INSERT，若需从 v0.0.2 回滚至 v0.0.1，请先还原升级前备份的 /data/{accounts,privacy,device-sync}.sqlite3，切勿直接用 v0.0.1 镜像挂载 v0.0.2 已迁移的数据卷。"
       ],
       "upgradeNotesEn": [
-        "100% backward compatible with v0.0.1 SQLite volumes (accounts.sqlite3, credentials.sqlite3, sync_store.sqlite3). Idempotent schema migrations and legacy duplicate skill deduplication run automatically on startup with zero data loss.",
-        "The model gateway now defaults to transparent observe mode and no longer blocks large payloads with HTTP 413. Admins may switch to redact or block mode anytime from the Privacy & Gateway console.",
+        "100% backward compatible with v0.0.1 SQLite volumes (accounts.sqlite3, privacy.sqlite3, device-sync.sqlite3) and /keys/master.key. Idempotent schema migrations (gateway_mode, finding_details_enc, last_ip, device_fingerprint, fingerprint_changed, client_meta, versions.client_id) and legacy duplicate skill deduplication run automatically on startup with zero data loss.",
+        "The model gateway now defaults to transparent observe mode and no longer blocks large payloads with the 64 KiB HTTP 413 cap (up to an 8 MiB observe safety cap; full scan <= 512 KiB, sampled scan > 512 KiB). Admins may switch to redact or block mode anytime from the Privacy & Gateway console.",
         "Legacy provider_kind='gemini' accounts remain read-only compatible; new Gemini/Antigravity relay configurations should use the new Antigravity / Gemini preset (supporting generate_content / chat_completions / messages and x-goog-api-key / Bearer auth).",
-        "Closing the macOS Client Mini window via red-close or Cmd+W keeps the app resident in the menu bar for background bridge & auto-backup; use Cmd+Q or Quit from the menu bar popover to exit completely.",
-        "The frozen release/v0.0.1 branch and v0.0.1 annotated tag remain strictly untouched for instant rollback."
+        "Closing the macOS Client Mini window via red-close or Cmd+W keeps the app resident in the menu bar for background bridge & recursive FSEvents auto-backup; use Cmd+Q or Quit from the menu bar popover to exit completely.",
+        "Rollback note: the frozen release/v0.0.1 branch and v0.0.1 annotated tag remain strictly untouched. Because v0.0.2 adds columns to privacy.sqlite3 (policies, policy_changes) and v0.0.1 uses column-less INSERT statements, rolling back from v0.0.2 to v0.0.1 requires restoring a pre-upgrade backup of /data/{accounts,privacy,device-sync}.sqlite3 (never mount a v0.0.2-migrated /data volume directly into v0.0.1)."
       ],
       "releaseNotesUrl": "releases/v0.0.2-release-notes.md",
       "testReportUrl": "acceptance/v0.0.2-test-report.md",
@@ -56,6 +56,7 @@
       "gitBase": "v0.0.1",
       "prototypeUrl": "versions/v0.0.1-r5/design/gemini-vision/index.html",
       "architectureUrl": "versions/v0.0.1-r5/architecture.html",
+      "signoffUrl": "acceptance/v0.0.1-release-signoff.md",
       "summary": "作为 v0.0.1 正式封板收官版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级（Web 14px/12px CJK 字号下限 + 标准/大字切换 + 快捷键；macOS 全屏限宽 / 620×480 小窗口 / ⌘\\ 侧栏折叠 / 原生菜单栏托盘 Popover），并补齐全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 自动发现、E2EE 同步及跨端安装到项目能力。",
       "highlights": [
         "服务端一级导航升级为 5 页，新增独立「同步中心（hub.html）」：内置 Skill Hub 卡片墙（展示来源客户端、工具、分类、项目工作区徽标、摘要、文件数、版本与 E2EE 徽标）、云端会话与 CAS 空间统计",

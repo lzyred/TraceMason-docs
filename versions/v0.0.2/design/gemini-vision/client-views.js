@@ -692,7 +692,7 @@
 
         ${(() => {
           const ab = state.autoBackup || { enabled: true, includeSessions: true, includeSkills: true, triggerMode: 'idle_15s', conflictPolicy: 'preserve_branch', excludedWorkspaces: [] };
-          const e2 = state.e2ee || { enabled: true, cipherSuite: 'XChaCha20-Poly1305', keyFingerprint: 'e2ee-7a4c-91e2', preUploadPrivacyScan: true };
+          const e2 = state.e2ee || { enabled: true, cipherSuite: 'ChaCha20-Poly1305', keyFingerprint: 'e2ee-7a4c-91e2', preUploadPrivacyScan: true };
           const pend = global.TM.getAutoBackupPendingSummary ? global.TM.getAutoBackupPendingSummary() : { pendingSessionsCount: 0, pendingSkillsCount: 0, conflictedSkillsCount: 0, excludedSessionsCount: 0 };
           const excludedSet = new Set(ab.excludedWorkspaces || []);
           return `

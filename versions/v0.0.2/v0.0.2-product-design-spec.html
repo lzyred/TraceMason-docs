@@ -220,14 +220,14 @@
             <td><code>observe</code><br><strong>透明代理 · 识别打标</strong></td>
             <td><span class="badge b-ok">默认开启</span></td>
             <td><strong>零篡改、零阻断</strong>，原始 HTTP 请求体 100% 透传上游（仅按规则替换认证头）。</td>
-            <td>彻底解除 <code>64 KiB</code> 拒收（零 <code>HTTP 413</code> / <code>422</code>）：<code>≤ 512 KiB</code> 全量扫描；<code>&gt; 512 KiB</code> 全量透传 + 头部/尾部/最新对话窗口分段采样识别，记 <code>scan_scope="sampled"</code>。</td>
+            <td>彻底解除原 <code>64 KiB</code> 拒收（透明模式支持至 <code>8 MiB</code> 内存安全上限，超出返回 <code>413 privacy_observe_too_large</code>）：<code>≤ 512 KiB</code> 全量扫描；<code>&gt; 512 KiB</code> 全量透传 + 头部/尾部/最新对话窗口分段采样识别，记 <code>scan_scope="sampled"</code>。</td>
             <td><code>透明代理 · 命中高危秘密 ×N</code> / <code>透明代理 · 命中身份 ×N</code> / <code>透明代理 · 未命中</code></td>
           </tr>
           <tr>
             <td><code>redact</code><br><strong>脱敏放行</strong></td>
             <td><span class="badge b-blue">按账号可选</span></td>
             <td>对命中的敏感文本按规则替换为占位符/掩码后再发往上游。</td>
-            <td>支持提升上限后的 JSON 安全改写，不可改写结构按策略提示。</td>
+            <td>维持严格 <code>64 KiB</code> JSON 安全改写边界（超出返回 <code>413 privacy_too_large</code>），不可检查结构 Fail-Closed 返回 <code>422</code>。</td>
             <td><code>已脱敏放行</code>（附规则明细）</td>
           </tr>
           <tr>
@@ -246,14 +246,14 @@
           <strong>SQLite 幂等扩展（<code>privacy.sqlite3</code>）</strong>
           <ul class="compact">
             <li><code>records</code> 新增列：<code>gateway_mode TEXT DEFAULT 'observe'</code>、<code>scan_scope TEXT DEFAULT 'full'</code>、<code>finding_count INTEGER DEFAULT 0</code>、<code>finding_details_enc BLOB</code>。</li>
-            <li><strong>加密机制</strong>：使用服务端 <code>/keys/master.key</code> 经 HKDF 派生独立子密钥执行 <code>AES-256-GCM</code> 加密，<code>AAD = record_id</code> 防密文移花接木。</li>
-            <li><strong>生命周期控制</strong>：随审计记录 TTL（默认 7 天）自动物理清理；管理台设置提供总开关「记录敏感命中加密明细」（默认开启）与「一键清空全部敏感明细」按钮。</li>
+            <li><strong>加密机制</strong>：使用服务端 <code>/keys/master.key</code> 经 HKDF 派生独立子密钥执行 <code>AES-256-GCM</code> 加密，<code>AAD = privacy-detail:{record_id}</code> 防密文移花接木。</li>
+            <li><strong>生命周期控制</strong>：随审计记录 TTL（默认 30 天，由 <code>RETENTION_DAYS</code> 控制）自动物理清理；管理台设置提供总开关「记录敏感命中加密明细」（默认开启）与「一键清空全部敏感明细」按钮。</li>
           </ul>
         </div>
         <div class="box">
           <strong>前端隐私边界与交互流（<code>privacy.html</code>）</strong>
           <ul class="compact">
-            <li><code>GET /api/privacy/records</code> 列表接口<strong>绝不返回敏感明文</strong>，仅返回 <code>gateway_mode</code>、<code>scan_scope</code>、<code>finding_summary</code>（按分类计数与掩码预览）及 <code>has_sensitive_details: boolean</code>。</li>
+            <li><code>GET /api/privacy/records</code> 列表接口<strong>绝不返回敏感明文</strong>，仅返回 <code>gateway_mode</code>、<code>scan_scope</code>、<code>findings</code> / <code>finding_count</code>（按分类计数与脱敏预览）及 <code>has_sensitive_details: boolean</code>。</li>
             <li>管理员点开某条外发记录抽屉时，默认仅展示字段路径（<code>json_path</code>）+ 规则标签 + 掩码预览（如 <code>sk-pr…9a</code>）。</li>
             <li>显式点击 <strong>「查看敏感内容详情」</strong> → 调用 <code>GET /api/privacy/records/{id}/details</code>（强制管理员 Cookie + CSRF，写访问审计）→ 抽屉内高亮渲染 <code>context_before + [matched_text] + context_after</code>，支持一键收起。</li>
           </ul>
@@ -288,7 +288,7 @@
           <strong>D-01 · 统一双端 Skill 筛选口径</strong>
           <ul class="compact">
             <li><code>PUT /sync/versions/{id}</code> 扩展可选数组 <code>compatible_tools</code>（如项目 <code>.agents/skills</code> 与通用 <code>~/.agents/skills</code> 默认为 <code>["antigravity","codex","claude"]</code>；历史记录由服务端按 <code>tool</code> 自动推导）。</li>
-            <li>服务端 <code>GET /api/backup/skills</code> 拆分为清晰双维：<strong>作用域</strong>（<code>全部 / 项目技能 / 通用技能 / 工具专属</code>）+ <strong>工具视角</strong>（选 <code>Antigravity</code> 默认展示「专属 + 兼容项目/通用技能」并标注来源徽标，可切「仅专属」）。</li>
+            <li>服务端 <code>GET /api/backup/skills</code> 拆分为清晰双维：<strong>作用域</strong>（<code>scope=all|project|shared|exclusive</code>，兼容 <code>scope=tool</code>）+ <strong>工具视角</strong>（选 <code>Antigravity</code> 默认展示「专属 + 兼容项目/通用技能」并标注来源徽标，可切 <code>exclusive_only=1</code>「仅专属」）。</li>
             <li>客户端上传成功 Toast 明确播报服务端归属位置（如 <code>已同步至服务端 · 项目技能（TraceMason）· Antigravity 可见</code>）。</li>
           </ul>
         </div>
@@ -376,10 +376,10 @@
 
 // GET /api/clients 返回单台设备扩展视图
 {
-  "id": "dev_...",
+  "client_id": "dev_...",
   "name": "jq's MacBook Pro",
   "online": true,
-  "online_state": "online",            // online (<=180s) | offline | pending | revoked
+  "status": "online",                  // online (<=180s) | offline | pending | revoked
   "last_ip": "127.0.0.1",
   "device_fingerprint": "tmfp_8c3e1a90f4b27d11",
   "fingerprint_changed": false,
@@ -415,7 +415,7 @@
           <tr>
             <td><strong>② 版本验收签收报告</strong></td>
             <td><code>TraceMason-docs/acceptance/vX.Y.Z-release-signoff.md</code></td>
-            <td>自动注入三仓 HEAD commit SHA、Docker 镜像摘要、Universal macOS DMG 文件名与 SHA-256、门禁通过率及 5 角色联合评审签收栏。</td>
+            <td>自动注入三仓 HEAD commit SHA、Docker 镜像摘要、Universal macOS DMG 文件名与 SHA-256、门禁通过率及 6 角色联合评审签收栏。</td>
           </tr>
           <tr>
             <td><strong>③ 不可变产品与架构快照</strong></td>
