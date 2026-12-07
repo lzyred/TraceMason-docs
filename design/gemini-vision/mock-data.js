@@ -478,7 +478,7 @@
         },
         {
           id: 'acct-c',
-          name: 'Gemini 官方账号',
+          name: 'Antigravity / Gemini 中转账号',
           protocol: 'gemini',
           baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
           hasCredential: true,
@@ -545,7 +545,7 @@
         },
         gemini: {
           id: 'gemini',
-          name: 'Gemini CLI',
+          name: 'Antigravity / Gemini',
           cliInstalled: true,
           binaryPath: '/opt/homebrew/bin/gemini',
           cliVersion: 'gemini-cli 0.9.4',

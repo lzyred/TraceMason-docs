@@ -259,7 +259,7 @@
           <option value="all">${tr('', '全部工具', 'All tools')}</option>
           <option value="codex" ${state.sessionFilterTool==='codex'?'selected':''}>Codex</option>
           <option value="claude" ${state.sessionFilterTool==='claude'?'selected':''}>Claude Code</option>
-          <option value="gemini" ${state.sessionFilterTool==='gemini'?'selected':''}>Gemini CLI</option>
+          <option value="gemini" ${state.sessionFilterTool==='gemini'?'selected':''}>Antigravity / Gemini</option>
         </select>
         <select id="sf-proj" class="select" aria-label="${tr('', '按工作区筛选', 'Filter by workspace')}" style="width:146px">
           <option value="all">${tr('', '全部工作区 (Git)', 'All workspaces')}</option>
@@ -466,7 +466,7 @@
           <option value="all">${tr('', '全部工具', 'All tools')}</option>
           <option value="codex" ${state.skillFilterTool==='codex'?'selected':''}>Codex</option>
           <option value="claude" ${state.skillFilterTool==='claude'?'selected':''}>Claude Code</option>
-          <option value="gemini" ${state.skillFilterTool==='gemini'?'selected':''}>Gemini CLI</option>
+          <option value="gemini" ${state.skillFilterTool==='gemini'?'selected':''}>Antigravity / Gemini</option>
         </select>
         <select id="sk-src" class="select" aria-label="${tr('', '按来源筛选', 'Filter by source')}" style="width:110px">
           <option value="all">${tr('', '全部来源', 'All sources')}</option>

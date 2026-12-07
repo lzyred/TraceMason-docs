@@ -1,18 +1,18 @@
 {
   "version": "v0.0.2",
-  "frozenAt": "2026-12-07T03:18:31Z",
+  "frozenAt": "2026-12-07T06:48:29Z",
   "releaseDate": "2026-12-07",
   "fileCount": 10,
   "files": {
     "architecture.html": "1c6f11c2debbcd20bcdfabe920051e521ea73f10e72ea3acdd4a7310ead13fd0",
-    "design/gemini-vision/app.js": "301aa385893f73fd1808fa8a7785cf8a3f707515151f68d48726528f05f69078",
-    "design/gemini-vision/client-views.js": "1f06acf701bafb585c3a2d0256f137f93c3fc7e89dfc1107bb8fdc66b10b77a9",
+    "design/gemini-vision/app.js": "efe19d1acaf97e4f112f764fd69424d8deeedffde25966dd5ba39f24fc4bce48",
+    "design/gemini-vision/client-views.js": "346c5da8cbe4f4d96ad37b4d759cea0ca7263fd8301b47306ed68a5e6d3e9d76",
     "design/gemini-vision/i18n.js": "c38a17ed413367f519f7775eb188ef52fbef03fe06353625757527ec8a35e027",
     "design/gemini-vision/index.html": "07c104933dd9ad31a3bebe6afcd77785d9c0c18e330b129fc8b2560fb81e4a40",
-    "design/gemini-vision/mock-data.js": "8b5dc68d4ebc6e89d040b716fcab9e94064af8a3e5ec622c09dc3b8a956cc168",
+    "design/gemini-vision/mock-data.js": "8bdd237ec6b465d3f6c7f94ceb49d146f8e89fd976abd5cbd9f6989925b1b900",
     "design/gemini-vision/service-views.js": "7972aca30c170d86883be5e0a31b182058a95b407e5b619bda2bf4d3b66764d3",
     "design/gemini-vision/state.js": "c0c91cfe30d8184eb5b4b14e1912518955deb44d32fc7afee7ae8921932e8c3c",
     "design/gemini-vision/styles.css": "ae5d27080f501b1b17364023311b7536961da540e78661389b9a99b6cc84acb8",
-    "v0.0.2-product-design-spec.html": "ab6176848e80c779904e67085a04fff2631f3db776a13e3750ee3273269ce5e4"
+    "v0.0.2-product-design-spec.html": "f1131dcffcc8b7bde0b0807848512d10f28eeb207139144c20344cc5a3855a26"
   }
 }

@@ -387,7 +387,7 @@
   "client_meta": { "os_name": "macOS", "os_version": "15.3.1", "arch": "arm64", "app_version": "0.0.2", "app_build": "33", "hostname": "...", "timezone": "Asia/Shanghai" }
 }</pre>
       <div class="callout">
-        <strong>隐私安全指纹规则</strong>：<code>device_fingerprint</code> 由客户端对 <code>"tracemason-fp-v1:" + IOPlatformUUID</code>（无硬件 UUID 时回退 Keychain 随机持久化 UUID）执行单向 <code>SHA-256</code> 取前 16 位十六进制，拼为 <code>tmfp_&lt;16hex&gt;</code>，<strong>绝不上传原始硬件序列号</strong>。同一 <code>client_id</code> 若指纹突变，服务端记 <code>fingerprint_changed=1</code> 并在管理台设备卡片与详情抽屉给出安全提示。
+        <strong>隐私安全指纹规则</strong>：<code>device_fingerprint</code> 由客户端对 <code>"tracemason:device-fp:v1:" + IOPlatformUUID</code>（无硬件 UUID 时回退本地持久化随机 UUID）执行单向 <code>SHA-256</code> 取前 16 位十六进制，拼为 <code>tmfp_&lt;16hex&gt;</code>，<strong>绝不上传原始硬件序列号</strong>。同一 <code>client_id</code> 若指纹突变，服务端记 <code>fingerprint_changed=1</code> 并在管理台设备卡片与详情抽屉给出安全提示。
       </div>
 
       <h3>6.3 D-06 · 服务端 Web 控制台全量中英文国际化（<code>web/i18n.js</code>）</h3>
