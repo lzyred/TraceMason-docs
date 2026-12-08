@@ -13,4 +13,5 @@ TraceMason `v0.0.2` 的产品与交互设计总规范、执行计划、缺陷台
   - ④ **`v0.0.2` 执行计划与缺陷台账**：[acceptance/v0.0.2-execution-plan.md](acceptance/v0.0.2-execution-plan.md)、[acceptance/v0.0.2-defect-ledger.md](acceptance/v0.0.2-defect-ledger.md)
   - ⑤ **五大专题规范（已对齐 `v0.0.2`）**：[cli-takeover.html](cli-takeover.html)、[privacy-audit-spec.html](privacy-audit-spec.html)、[session-skill-sync-spec.html](session-skill-sync-spec.html)、[device-auth-spec.html](device-auth-spec.html)、[deploy-settings-spec.html](deploy-settings-spec.html)
   - ⑥ **版本管理、发布说明与不可变快照**：[versions/manifest.json](versions/manifest.json)、[v0.0.2 中英双语发布说明](releases/v0.0.2-release-notes.md)、[v0.0.2 测试报告](acceptance/v0.0.2-test-report.md)、[v0.0.2 封板签收报告](acceptance/v0.0.2-release-signoff.md)（已不可变归档 `versions/v0.0.2/` 与 `versions/v0.0.1-r1..r5/`）
+  - ⑦ **下一步演进架构与小版本路线图（`v0.0.3` → `v0.3.0`）**：[roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md](roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md)（2026 三家官方规范基线、四层个人智能体认知总线、防烂尾 9 小版路线与 ROI 出口评估）
 - 在仓库根目录运行 `npm test`（等价于 `node acceptance/verify_repairs.js`）可复查全部 26 项原型契约回归。
