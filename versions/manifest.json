@@ -18,8 +18,20 @@
         "透明代理模型网关（ADR-02 / D-10）：默认 observe 零篡改零阻断并彻底解除 64 KiB HTTP 413 拒收（<= 512 KiB 全量扫描、> 512 KiB 采样扫描 + gzip 解压副本扫描原样透传），敏感命中内容经主密钥 AES-256-GCM 加密存证供管理员按需审计查看，保留可选 redact/block",
         "真流式 LocalBridgeServer（SSE 实时分块 + 断连即时取消 + /bridge/account/{id} 多账号隔离）与 macOS 红叉最小化菜单栏常驻（AppLifecycleDelegate + 15s FSEvents 防抖）",
         "Skill 同步闭环与 PreScan 人工处置（D-01..D-04）：双端 compatible_tools 与作用域双维筛选、单文件 .md/.toml 命令虚拟打包、本地 Skill 同步全景条、PreScan 多处行号列号上下文 + SHA-256 内容绑定人工放行与记忆跳过、Antigravity 等宽双栏卡片布局与一键创建技能目录",
-        "服务端能力与工程治理补齐（D-05..D-08）：Antigravity / Gemini（generate_content + x-goog-api-key）一等预设（ADR-01）、客户端在线态/IP/OS/时钟偏差与 tmfp_* 隐私安全设备指纹、Web 控制台全量中英文自动检测与记忆（无污染 localStorage），以及 Release Skill 自动化产出测试报告、签收报告、不可变文档快照与双语 Release Notes"
+        "服务端能力与工程治理补齐（D-05..D-08）：Antigravity / Gemini（generate_content + x-goog-api-key）一等预设（ADR-01）、客户端在线态/IP/OS/时钟偏差与 tmfp_* 隐私安全设备指纹、Web 控制台全量中英文自动检测与记忆（无污染 localStorage），以及 Release Skill 自动化产出测试报告、签收报告、不可变文档快照与双语 Release Notes",
+        "架构评审缺陷清零与全端「曜石月白玄玉太极」品牌统一（build 40–42）：修复 E2EE 多口令密钥环、墓碑幂等、零读块 HEAD /sync/chunks、流式增量自动备份、多账号接管偏好持久化与 300s GC 保护窗，并统一 macOS AppIcon / SwiftUI / 菜单栏托盘、Server Web Console 与文档门户太极图标"
       ],
+      "repos": {
+        "TraceMason-Service": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "590c093" },
+        "TraceMason-App": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "8e9ccf8", "build": 42 },
+        "TraceMason-docs": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "4e79c39" }
+      },
+      "artifacts": {
+        "dmg": "TraceMason-Client-Mini-0.0.2-build42-macOS-universal.dmg",
+        "dmgSha256": "b3e1e7da17a14c59298566f3ab792fac8b9afb5bb70583fc0c02ce874f133881",
+        "dockerImage": "tracemason:v0.0.2",
+        "dockerDigest": "sha256:321f1ded8143c088c168bc8a49bbdce7bdda10ecd4cdd0615c281de70b08e8b2"
+      },
       "summaryEn": "Builds on the frozen v0.0.1 baseline with full-stack runtime hardening and 10 end-to-end architectural deliverables (D-01..D-10, ADR-01..03): true chunked SSE streaming in macOS LocalBridgeServer with /bridge/account/{accountId} multi-account isolation and menu-bar-resident window close behavior; zero-isolation Codex in-place model_provider preservation and Claude Code takeover (keeping Antigravity non-intrusive locally); transparent observe-by-default model gateway removing the 64 KiB HTTP 413 payload cap, scanning gzip payloads without mutating upstream bytes, and storing AES-256-GCM encrypted finding details for on-demand admin inspection (with optional redact/block modes preserved); unified compatible_tools Skill Hub filtering, single-file command packaging, and sync panorama badges; interactive PreScan review with line/column context and SHA-256-bound approval/remember-skip; first-class Antigravity / Gemini (generate_content) provider preset; client online status, IP, OS/arch/version, clock skew, and privacy-safe tmfp_* device fingerprinting; full Chinese/English Web Console i18n with browser auto-detection and persistence; and automated versioned release bundle generation.",
       "highlightsEn": [
         "Zero-Isolation Local CLI Takeover (ADR-03 / D-09): Codex preserves existing model_provider IDs, model_catalog_url, and review settings in place so historical sessions remain intact; Claude Code auto-preserves ANTHROPIC_AUTH_TOKEN; Antigravity remains non-intrusive locally while syncing sessions and skills.",
@@ -52,11 +64,23 @@
       "id": "v0.0.1-r5",
       "label": "v0.0.1（历史封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）",
       "status": "archived",
-      "date": "2026-12-02",
+      "date": "2026-12-03",
       "gitBase": "v0.0.1",
       "prototypeUrl": "versions/v0.0.1-r5/design/gemini-vision/index.html",
       "architectureUrl": "versions/v0.0.1-r5/architecture.html",
+      "releaseNotesUrl": "releases/v0.0.1-release-notes.md",
       "signoffUrl": "acceptance/v0.0.1-release-signoff.md",
+      "repos": {
+        "TraceMason-Service": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "74d76cd" },
+        "TraceMason-App": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "cb78a55", "build": 30 },
+        "TraceMason-docs": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "3cd347d" }
+      },
+      "artifacts": {
+        "dmg": "TraceMason-Client-Mini-0.0.1-build30-macOS-universal.dmg",
+        "dmgSha256": "693156d20638ccce56d32b70013ce4aacc4ba20608bb7c289d9136990e20eaec",
+        "dockerImage": "tracemason:v0.0.1",
+        "dockerDigest": "sha256:2cd14e6c42282b34ce98b2b3eb60fa7b30fbe5695402a"
+      },
       "summary": "作为 v0.0.1 正式封板收官版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级（Web 14px/12px CJK 字号下限 + 标准/大字切换 + 快捷键；macOS 全屏限宽 / 620×480 小窗口 / ⌘\\ 侧栏折叠 / 原生菜单栏托盘 Popover），并补齐全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 自动发现、E2EE 同步及跨端安装到项目能力。",
       "highlights": [
         "服务端一级导航升级为 5 页，新增独立「同步中心（hub.html）」：内置 Skill Hub 卡片墙（展示来源客户端、工具、分类、项目工作区徽标、摘要、文件数、版本与 E2EE 徽标）、云端会话与 CAS 空间统计",
@@ -129,6 +153,16 @@
     }
   ],
   "specs": [
+    {
+      "title": "下一步演进架构与小版本路线图（v0.0.3 → v0.3.0 个人智能体认知总线）",
+      "url": "roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md",
+      "category": "规划"
+    },
+    {
+      "title": "三仓已发布 Tag 版本总台账与产物校验（v0.0.1 / v0.0.2）",
+      "url": "releases/RELEASE_LEDGER.md",
+      "category": "交付"
+    },
     {
       "title": "v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）",
       "url": "v0.0.2-product-design-spec.html",
@@ -203,6 +237,11 @@
       "title": "v0.0.2 正式封板签收与双轨评审报告（Release Sign-Off）",
       "url": "acceptance/v0.0.2-release-signoff.md",
       "category": "验收"
+    },
+    {
+      "title": "v0.0.1 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.1-release-notes.md",
+      "category": "交付"
     },
     {
       "title": "v0.0.2 中英双语发布说明（Release Notes）",
