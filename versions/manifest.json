@@ -2,13 +2,13 @@
   "product": "TraceMason",
   "release": "v0.0.2",
   "current": "v0.0.2",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "versions": [
     {
       "id": "v0.0.2",
       "label": "v0.0.2（当前版本 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）",
       "status": "current",
-      "date": "2026-12-07",
+      "date": "2026-12-08",
       "gitBase": "v0.0.2",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
