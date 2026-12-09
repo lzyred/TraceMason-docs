@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.2 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.3 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -111,33 +111,35 @@
     <div class="topbar">
       <nav>
         <a href="index.html">← 统一文档门户</a>
+        <a href="roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md">v0.0.3–v0.3.0 演进规范</a>
         <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
         <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.2/architecture.html">对照 v0.0.2 封板</a>
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
-        <a href="versions/v0.0.1-r4/architecture.html">对照 v0.0.1-r4</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.2 全栈架构设计定稿 · 2026-12-07</span>
+      <span class="ver-pill">v0.0.3 全栈架构定稿 · 2026-12-09</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.2</code> · 透明审计网关、零隔离本机接管、真流式桥接与全栈治理架构</h1>
+      <h1>TraceMason <code>v0.0.3</code> · 6 类一等资产协议底座、Antigravity 三运行面全量采集与双端多类资产中心</h1>
       <p>
-        本版架构在 <code>v0.0.1</code> 封板基线（单端口 8769 智能 HTTP/HTTPS、Sync Hub 卡片墙、零知识 E2EE 盲存与双端 Flagship UX）基础上，完成全栈运行时加固与核心产品架构演进：① <strong>零 Session 隔离本机接管（ADR-03 / D-09）</strong>：Codex 原地保留既有 <code>model_provider</code> ID（不隔离历史会话）、Claude Code 原地接管 <code>settings.json</code>，Antigravity 桌面客户端本地无侵入治理会话与 Skill；② <strong>透明代理模型网关与敏感详情审计（ADR-02 / D-10）</strong>：默认切为 <code>observe</code> 透明代理（零篡改、零阻断、解除 64 KiB 拒收），命中敏感内容经主密钥 <code>AES-256-GCM</code> 加密存证并支持管理员按需查看详情，保留可选 <code>redact</code>/<code>block</code>；③ <strong>真流式桥接与常驻运行</strong>：<code>LocalBridgeServer</code> 实时 SSE 分块转发、断连取消、<code>/bridge/account/{accountId}</code> 隔离与 macOS 红叉最小化菜单栏常驻；④ <strong>双端闭环与可观测治理（D-01..D-08）</strong>：双端 <code>compatible_tools</code> Skill Hub 口径统一、本地 Skill 同步全景、PreScan 展开/SHA 绑定放行/记忆跳过、服务端 <code>Antigravity / Gemini</code> 预设（ADR-01）、客户端在线态与 <code>tmfp_*</code> 设备指纹、Web 控制台全量双语 i18n 与 Release Skill 自动化交付流水线。
+        本版架构承接 <code>v0.0.2</code> 封板基线（单端口 8769 智能传输、零隔离接管、透明观察网关、真流式桥接与全端太极品牌视觉），正式迈出个人智能体认知总线演进第一步：① <strong>6 类一等资产与 3 级作用域协议</strong>：服务端扩展 <code>TraceBundle</code> / <code>Memory</code> / <code>Rule</code> / <code>Skill</code> / <code>Artifact</code> / <code>McpProfile</code> 与 <code>global</code> / <code>machine</code> / <code>workspace</code> 域，裸 <code>GET /sync/catalog</code> 保持对 <code>v0.0.2</code> 老客户端 100% 兼容；② <strong>Antigravity 三运行面一等采集 + 路径校准</strong>：覆盖 <code>antigravity/</code>、<code>antigravity-ide/</code>、<code>antigravity-cli/</code> 的 <code>transcript_full.jsonl</code> + 子 Agent 树、<code>brain/*.md</code> 产物、<code>knowledge/</code> 长程知识、<code>hooks.json</code>、<code>plugins/</code> 及旧版 <code>.agent/</code> 只读兼容，内置多路径校准报告与升级回归夹具；③ <strong>三家记忆/规则/脱敏 MCP 闭环</strong>：同步采集 Claude Code 原生 <code>MEMORY.md</code>/<code>plans/</code>/<code>CLAUDE.local.md</code> 与 Codex <code>AGENTS.md</code>（32 KiB 链预算）/<code>memories/</code>/<code>memories_1.sqlite</code>/<code>rules/</code>，所有 <code>McpProfile</code> 强制经 <code>StructuredSecretScrubber</code> 脱敏替换为 <code>&lt;REDACTED_BY_TRACEMASON&gt;</code>（fail-closed 零明文出机）；④ <strong>双端多类资产中心</strong>：macOS Client Mini 新增一级「记忆与资产」工作区（<code>⌘4</code>，支持脱敏快照预览、行内放行暂缓项、一键上传/解密恢复与 640px 紧凑无截断布局），Web 同步中心新增「记忆与多类资产」标签页、5 维 KPI、版本历史、双模式删除及客户端多类同步资产统计。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">零隔离接管：Codex 原地保留 Provider ID + Claude Code</span>
-        <span class="hero-tag">透明代理网关 (observe) + 大包透传 + AES-GCM 敏感明细</span>
-        <span class="hero-tag">LocalBridge 真流式 SSE + /bridge/account/{id} 隔离</span>
-        <span class="hero-tag">macOS 红叉最小化托盘 + Antigravity 专用客户端</span>
-        <span class="hero-tag">Antigravity/Gemini 预设 + 客户端设备指纹 + Web 双语 i18n</span>
-        <span class="hero-tag">Skill 兼容筛选 + PreScan 人工放行 + Release 自动化归档</span>
+        <span class="hero-tag">6 类一等资产 × 3 级域（100% 兼容 v0.0.2）</span>
+        <span class="hero-tag">Antigravity 3 运行面 + 子 Agent 树 + brain/ + knowledge/</span>
+        <span class="hero-tag">Claude/Codex 原生 Memory &amp; Rules + 32 KiB 预算</span>
+        <span class="hero-tag">McpProfile 结构化脱敏（Fail-Closed 零明文）</span>
+        <span class="hero-tag">双端多类资产中心（⌘4 工作区 + Web 5 维 KPI/历史）</span>
+        <span class="hero-tag">延续 v0.0.2 零隔离接管 + 透明代理网关 + 真流式 SSE</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
-      <a href="#sec-v002-upgrades">0. v0.0.2 架构演进总览 (ADR &amp; D-01..D-10)</a>
+      <a href="#sec-v003-upgrades">0A. v0.0.3 多类资产底座与三端采集</a>
+      <a href="#sec-v002-upgrades">0B. v0.0.2 透明网关与零隔离底座</a>
       <a href="#sec-diagnosis">1. 技术底座演进与目标栈</a>
       <a href="#sec-single-port">2. 单端口拓扑与智能传输</a>
       <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议边界</a>
@@ -148,6 +150,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 0A: v0.0.3 ARCHITECTURE DELTA -->
+    <section id="sec-v003-upgrades" class="card">
+      <h2>0A. <code>v0.0.3</code> 多类资产协议底座、Antigravity 三运行面与双端资产中心 <small>v0.0.3 新增核心章</small></h2>
+      <p class="lead">
+        完整演进架构、2026 三家官方文档基线与 <code>v0.0.3</code>–<code>v0.3.0</code> 小版本路线见 <a href="roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md"><code>roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md</code></a>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 6 类一等资产 × 3 级作用域（100% 向后兼容 v0.0.2）</strong>
+          服务端 <code>backup/routes.py</code> 与 <code>backup/store.py</code> 平滑扩展 <code>ASSET_KINDS</code>（<code>Session</code>、<code>Skill</code>、<code>TraceBundle</code>、<code>Memory</code>、<code>Rule</code>、<code>Artifact</code>、<code>McpProfile</code>）与 <code>scope</code>（<code>global</code> / <code>machine</code> / <code>workspace</code>）、<code>machine_id</code>、<code>source_surface</code>、<code>legacy_path</code> 元数据；老版客户端调用裸 <code>GET /sync/catalog</code> 仍只返回 <code>Session</code> / <code>Skill</code>，新客户端携带 <code>include_all_kinds=1</code> 获取全量目录。
+        </div>
+        <div class="box">
+          <strong>2. Antigravity 三运行面一等采集 + 路径漂移校准</strong>
+          <code>AssetCaptureEngine.swift</code> 同时探测 <code>antigravity/</code>、<code>antigravity-ide/</code>、<code>antigravity-cli/</code> 三运行面的 <code>transcript_full.jsonl</code> 与子 Agent 树（打包 <code>trace_manifest.json</code>）、<code>brain/*.md</code> Artifacts、<code>knowledge/</code> KI、<code>hooks.json</code>、<code>plugins/</code>，并对旧版 <code>.agent/</code> 及历史配置路径实行「读宽写严」只读兼容，附带本机多路径校准报告与升级路径回归测试夹具。
+        </div>
+        <div class="box">
+          <strong>3. 三家记忆/规则采集 + McpProfile 结构化脱敏（Fail-Closed）</strong>
+          同步覆盖 Claude Code（<code>MEMORY.md</code>/topic、<code>plans/</code>、<code>CLAUDE.local.md</code> 本机域、<code>.claude/rules/</code>、<code>settings.json</code>/<code>~/.claude.json</code>）与 Codex（<code>AGENTS.md</code> 32 KiB 链预算、<code>memories/</code> 与 <code>memories_1.sqlite</code> WAL 只读快照、<code>rules/</code>、<code>agents/</code>、<code>config.toml</code>）；上传前由 <code>StructuredSecretScrubber</code>（JSON/JSONC/TOML + 0 字节安全规整）剥离所有密钥值替换为 <code>&lt;REDACTED_BY_TRACEMASON&gt;</code>，并叠加残留密钥检测与目录级 PreScan 复检。
+        </div>
+        <div class="box">
+          <strong>4. 双端「记忆与多类资产中心」闭环</strong>
+          macOS 客户端新增一级「记忆与资产」工作区（<code>⌘4</code>），支持 5 类芯片筛选、作用域筛选、脱敏快照预览、行内放行暂缓项、按需上传/解密恢复与 640px 紧凑三档自适应布局；Web 控制台同步中心新增 5 维 KPI、「记忆与多类资产」Tab、版本历史弹窗、双模式删除及客户端页 <code>synced_multi_assets_count</code> 实时联动，全量中英双语零泄露。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 0: v0.0.2 ARCHITECTURE DELTA -->
     <section id="sec-v002-upgrades" class="card">

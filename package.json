@@ -1,8 +1,8 @@
 {
   "name": "tracemason-docs",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
-  "description": "TraceMason 0.0.2 dual-surface interactive prototype, architecture docs, and acceptance checks",
+  "description": "TraceMason 0.0.3 dual-surface interactive prototype, architecture docs, and acceptance checks",
   "scripts": {
     "test": "node acceptance/verify_repairs.js"
   }

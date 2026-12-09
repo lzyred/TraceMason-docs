@@ -1,17 +1,82 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.2",
-  "current": "v0.0.2",
-  "updatedAt": "2026-12-08",
+  "release": "v0.0.3",
+  "current": "v0.0.3",
+  "updatedAt": "2026-12-09",
   "versions": [
     {
-      "id": "v0.0.2",
-      "label": "v0.0.2（当前版本 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）",
+      "id": "v0.0.3",
+      "label": "v0.0.3（当前版本 · 6 类一等资产底座、Antigravity 三运行面全量采集、脱敏 MCP 与双端资产中心）",
       "status": "current",
-      "date": "2026-12-08",
-      "gitBase": "v0.0.2",
+      "date": "2026-12-09",
+      "gitBase": "v0.0.3",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "在 v0.0.2 封板基线上正式落地个人智能体认知总线的第一块核心底座：服务端与客户端同步扩展 6 类一等资产（TraceBundle / Memory / Rule / Skill / Artifact / McpProfile）与 3 级作用域（global / machine / workspace），同时保证 v0.0.2 老客户端零回归；完成 Google Antigravity 三运行面（app / ide / cli）一等采集、Claude Code 与 Codex 原生记忆/规则采集、McpProfile 结构化密钥剥离（fail-closed 零明文出机）以及 macOS 客户端独立「记忆与资产」工作区（⌘4）与 Web 同步中心多类资产闭环。",
+      "highlights": [
+        "6 类一等资产与 3 级作用域协议（100% 兼容 v0.0.2）：服务端扩展 ASSET_KINDS 与 global/machine/workspace 作用域、machine_id、source_surface、legacy_path 元数据，新增 /api/backup/assets（保留兄弟分类计数）、版本历史与双模式删除接口；老版客户端裸 GET /sync/catalog 保持只返回 Session/Skill 零回归",
+        "Antigravity 三运行面一等采集与路径校准：AssetCaptureEngine 同时覆盖 antigravity/、antigravity-ide/、antigravity-cli/ 的 transcript_full.jsonl + 子 Agent 树（TraceBundle + trace_manifest.json）、brain/*.md Artifacts、knowledge/ 长程知识、hooks.json、plugins/ 及旧版 .agent/ 路径只读兼容，内置本机多路径校准报告与升级回归夹具",
+        "Claude Code & Codex 全量记忆/规则与 McpProfile 结构化脱敏：采集 Claude MEMORY.md/topic、plans/、CLAUDE.local.md（machine 域）、.claude/rules/ 与 Codex AGENTS.md（32 KiB 链预算）、memories/ + memories_1.sqlite（WAL 只读快照）、rules/、agents/、config.toml；所有 McpProfile 上传前经 StructuredSecretScrubber（JSON/JSONC/TOML + 0 字节规整）剥离全部密钥为 <REDACTED_BY_TRACEMASON> 并叠加残留密钥 fail-closed 复检",
+        "双端「记忆与多类资产中心」与目录级 PreScan 闭环：macOS Client Mini 新增一级「记忆与资产」工作区（⌘4），支持 5 类/作用域筛选、脱敏快照预览、行内放行暂缓项、一键重传/跨机解密恢复与 640px 紧凑无截断三档自适应卡片，FSEvents 自动监听扩展至全部多类资产目录；Web 同步中心新增 5 维 KPI、「记忆与多类资产」Tab、版本历史弹窗、双模式删除、全量中英双语（零泄露）及客户端页 synced_multi_assets_count 实时联动"
+      ],
+      "repos": {
+        "TraceMason-Service": {
+          "branch": "release/v0.0.3",
+          "tag": "v0.0.3",
+          "commit": "455f821"
+        },
+        "TraceMason-App": {
+          "branch": "release/v0.0.3",
+          "tag": "v0.0.3",
+          "commit": "7bd7d17",
+          "build": 47
+        },
+        "TraceMason-docs": {
+          "branch": "release/v0.0.3",
+          "tag": "v0.0.3"
+        }
+      },
+      "artifacts": {
+        "dmg": "TraceMason-Client-Mini-0.0.3-build47-macOS-universal.dmg",
+        "dmgSha256": "d49a2b3166c462a17ea516a01c07d4cec17fc13df83e724195e875682eebebda",
+        "dockerImage": "tracemason:v0.0.3",
+        "dockerDigest": "sha256:89245468b1047636ceff18c176034624df6f71f9f6524b0929634f2c21483784"
+      },
+      "summaryEn": "Builds on the frozen v0.0.2 baseline to deliver the foundational multi-asset layer for TraceMason's personal agent cognitive bus: extends both Server and Client Mini to 6 first-class asset kinds (TraceBundle, Memory, Rule, Skill, Artifact, McpProfile) across 3 scopes (global, machine, workspace) with 100% v0.0.2 backward compatibility; adds first-class 3-surface Google Antigravity capture, Claude Code & Codex native memory/rule capture, fail-closed structured secret scrubbing for McpProfile, and unified Memory & Multi-Class Asset Centers across macOS Client Mini (Cmd+4) and the Web Console.",
+      "highlightsEn": [
+        "6 First-Class Asset Kinds & 3 Scopes (100% v0.0.2 Compatible): Extends server backup storage and API with TraceBundle, Memory, Rule, Skill, Artifact, and McpProfile plus global/machine/workspace scope, machine_id, source_surface, and legacy_path metadata; adds /api/backup/assets (preserving sibling kind facet counts), version history, and dual-mode delete while keeping bare GET /sync/catalog strictly v0.0.2-compatible.",
+        "First-Class 3-Surface Antigravity Capture & Path Calibration: AssetCaptureEngine discovers antigravity/, antigravity-ide/, and antigravity-cli/ surfaces including transcript_full.jsonl with bundled subagent trees (TraceBundle + trace_manifest.json), brain/*.md Artifacts, knowledge/ KIs, hooks.json, plugins/, and read-only legacy .agent/ compatibility, backed by a live PathCalibrationReport and upgrade-path regression tests.",
+        "Claude Code & Codex Native Memory/Rules + Fail-Closed McpProfile Scrubbing: Captures Claude MEMORY.md/topics, plans/, machine-scoped CLAUDE.local.md, .claude/rules/ and Codex AGENTS.md (32 KiB chain budget), memories/ + read-only WAL memories_1.sqlite snapshots, rules/, agents/, and config.toml; StructuredSecretScrubber strips all credential values to <REDACTED_BY_TRACEMASON> across JSON/JSONC/TOML (including 0-byte configs) with fail-closed residual secret verification.",
+        "Dual-Surface Memory & Multi-Class Asset Center: macOS Client Mini adds a top-level Memory & Assets workspace (Cmd+4) with kind/scope filters, post-scrub preview sheet, inline Approve & Sync for privacy-held items, cloud E2EE restore, responsive 640px compact cards, and expanded FSEvents watching; Web Console adds a 5-card KPI header, Memory & Multi-Class Assets tab, history modal, dual-mode delete, full zh-CN/EN i18n, and per-device synced_multi_assets_count telemetry."
+      ],
+      "upgradeNotes": [
+        "100% 向后兼容 v0.0.2 SQLite 数据卷（accounts.sqlite3、privacy.sqlite3、device-sync.sqlite3）与 /keys/master.key，服务端启动自动执行幂等 Schema 迁移（扩展 versions 表 scope、machine_id、source_surface、legacy_path 可空列），零数据丢失。",
+        "老版本 v0.0.2 客户端可无缝继续连接 v0.0.3 服务端：未携带 include_all_kinds=1 的裸 GET /sync/catalog 仅返回 Session 与 Skill，绝不触发老客户端反序列化异常。",
+        "本机隔离域（scope=machine，如 McpProfile 与 CLAUDE.local.md）强制绑定 machine_id；异机只作只读可见与手动解密恢复，默认绝不自动覆盖另一台 Mac 的本机配置。",
+        "所有 McpProfile 在离开本机前均执行结构化脱敏（原文件零改动）并叠加 E2EE 端到端加密与本地 PreScan 复检；TraceBundle 等大文件如命中敏感模式会进入「预检暂缓」，可在客户端「记忆与资产」工作区或同步面板核验后行内放行。",
+        "回滚须知：冻结基线分支 release/v0.0.2 与附注标签 v0.0.2 保持完整未改动。如需回滚至 v0.0.2，请先备份/还原升级前的 /data/device-sync.sqlite3 再切换容器镜像至 tracemason:v0.0.2，并覆盖安装 v0.0.2 build 42 DMG。"
+      ],
+      "upgradeNotesEn": [
+        "100% backward compatible with v0.0.2 SQLite volumes (accounts.sqlite3, privacy.sqlite3, device-sync.sqlite3) and /keys/master.key; idempotent schema migrations add nullable scope, machine_id, source_surface, and legacy_path columns on startup with zero data loss.",
+        "Legacy v0.0.2 clients continue syncing cleanly against a v0.0.3 server: bare GET /sync/catalog without include_all_kinds=1 returns only Session and Skill records.",
+        "Machine-scoped assets (scope=machine, including McpProfile and CLAUDE.local.md) are bound to machine_id and never auto-overwrite another Mac's local files (manual E2EE restore remains available).",
+        "All McpProfile configs undergo fail-closed structured secret scrubbing (<REDACTED_BY_TRACEMASON>) without modifying original files, layered with client-side E2EE and local PreScan; held items can be reviewed and approved inline from the Memory & Assets workspace.",
+        "Rollback note: the frozen release/v0.0.2 branch and v0.0.2 annotated tag remain untouched. To roll back to v0.0.2, restore a pre-upgrade backup of /data/device-sync.sqlite3, switch the container image to tracemason:v0.0.2, and reinstall the v0.0.2 build 42 DMG."
+      ],
+      "releaseNotesUrl": "releases/v0.0.3-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.3-test-report.md",
+      "signoffUrl": "acceptance/v0.0.3-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.3/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.3/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.2",
+      "label": "v0.0.2（历史封板 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）",
+      "status": "archived",
+      "date": "2026-12-08",
+      "gitBase": "v0.0.2",
+      "prototypeUrl": "versions/v0.0.2/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.2/architecture.html",
       "summary": "在 v0.0.1 封板基线上完成全栈运行时加固与核心产品架构演进：macOS LocalBridgeServer 升级为实时 SSE 分块流式转发与 /bridge/account/{accountId} 多账号隔离，窗口红叉/⌘W 隐藏至菜单栏常驻；基于 ADR-01..03 完成 10 项核心改进交付（D-01..D-10）：Codex 原地保留 model_provider ID 实现与 Claude Code 零 Session 隔离接管（Antigravity 本地无侵入治理）、模型网关切为默认 observe 透明代理（解除 64 KiB 拒收 + gzip 零篡改扫描 + AES-256-GCM 敏感明细按需查看 + 保留可选 redact/block）、双端 compatible_tools Skill Hub 口径统一、单文件命令打包与同步全景徽标、PreScan 多处行号上下文与 SHA 绑定放行/记忆跳过、服务端 Antigravity/Gemini 预设、客户端在线态/IP/OS/时钟偏差与 tmfp_* 设备指纹、Web 控制台全量中英文自动检测与记忆，以及 Release Skill 自动化交付流水线。",
       "highlights": [
         "零隔离本机接管（ADR-03 / D-09）：Codex 原地保留既有 model_provider ID 与 model_catalog_url/review_model 保护历史会话零隔离，Claude Code 自动保留 ANTHROPIC_AUTH_TOKEN，Antigravity 本地无侵入同步会话与技能",
@@ -22,9 +87,22 @@
         "架构评审缺陷清零与全端「曜石月白玄玉太极」品牌统一（build 40–42）：修复 E2EE 多口令密钥环、墓碑幂等、零读块 HEAD /sync/chunks、流式增量自动备份、多账号接管偏好持久化与 300s GC 保护窗，并统一 macOS AppIcon / SwiftUI / 菜单栏托盘、Server Web Console 与文档门户太极图标"
       ],
       "repos": {
-        "TraceMason-Service": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "590c093" },
-        "TraceMason-App": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "8e9ccf8", "build": 42 },
-        "TraceMason-docs": { "branch": "release/v0.0.2", "tag": "v0.0.2", "commit": "4e79c39" }
+        "TraceMason-Service": {
+          "branch": "release/v0.0.2",
+          "tag": "v0.0.2",
+          "commit": "590c093"
+        },
+        "TraceMason-App": {
+          "branch": "release/v0.0.2",
+          "tag": "v0.0.2",
+          "commit": "8e9ccf8",
+          "build": 42
+        },
+        "TraceMason-docs": {
+          "branch": "release/v0.0.2",
+          "tag": "v0.0.2",
+          "commit": "4e79c39"
+        }
       },
       "artifacts": {
         "dmg": "TraceMason-Client-Mini-0.0.2-build42-macOS-universal.dmg",
@@ -71,9 +149,22 @@
       "releaseNotesUrl": "releases/v0.0.1-release-notes.md",
       "signoffUrl": "acceptance/v0.0.1-release-signoff.md",
       "repos": {
-        "TraceMason-Service": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "74d76cd" },
-        "TraceMason-App": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "cb78a55", "build": 30 },
-        "TraceMason-docs": { "branch": "release/v0.0.1", "tag": "v0.0.1", "commit": "3cd347d" }
+        "TraceMason-Service": {
+          "branch": "release/v0.0.1",
+          "tag": "v0.0.1",
+          "commit": "74d76cd"
+        },
+        "TraceMason-App": {
+          "branch": "release/v0.0.1",
+          "tag": "v0.0.1",
+          "commit": "cb78a55",
+          "build": 30
+        },
+        "TraceMason-docs": {
+          "branch": "release/v0.0.1",
+          "tag": "v0.0.1",
+          "commit": "3cd347d"
+        }
       },
       "artifacts": {
         "dmg": "TraceMason-Client-Mini-0.0.1-build30-macOS-universal.dmg",
@@ -159,9 +250,24 @@
       "category": "规划"
     },
     {
-      "title": "三仓已发布 Tag 版本总台账与产物校验（v0.0.1 / v0.0.2）",
+      "title": "三仓已发布 Tag 版本总台账与产物校验（v0.0.1 / v0.0.2 / v0.0.3）",
       "url": "releases/RELEASE_LEDGER.md",
       "category": "交付"
+    },
+    {
+      "title": "v0.0.3 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.3-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.3 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.3-test-report.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.3 正式封板签收与双轨评审报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.3-release-signoff.md",
+      "category": "验收"
     },
     {
       "title": "v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）",
