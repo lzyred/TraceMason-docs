@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.3 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.4 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -115,29 +115,30 @@
         <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
         <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
         <a href="versions/v0.0.2/architecture.html">对照 v0.0.2 封板</a>
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.3 全栈架构定稿 · 2026-12-09</span>
+      <span class="ver-pill">v0.0.4 全栈架构定稿 · 2026-12-10</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.3</code> · 6 类一等资产协议底座、Antigravity 三运行面全量采集与双端多类资产中心</h1>
+      <h1>TraceMason <code>v0.0.4</code> · 无头原生 <code>tracemason-mcp</code>（Stdio · 3 工具）、跨端实时召回与热接力</h1>
       <p>
-        本版架构承接 <code>v0.0.2</code> 封板基线（单端口 8769 智能传输、零隔离接管、透明观察网关、真流式桥接与全端太极品牌视觉），正式迈出个人智能体认知总线演进第一步：① <strong>6 类一等资产与 3 级作用域协议</strong>：服务端扩展 <code>TraceBundle</code> / <code>Memory</code> / <code>Rule</code> / <code>Skill</code> / <code>Artifact</code> / <code>McpProfile</code> 与 <code>global</code> / <code>machine</code> / <code>workspace</code> 域，裸 <code>GET /sync/catalog</code> 保持对 <code>v0.0.2</code> 老客户端 100% 兼容；② <strong>Antigravity 三运行面一等采集 + 路径校准</strong>：覆盖 <code>antigravity/</code>、<code>antigravity-ide/</code>、<code>antigravity-cli/</code> 的 <code>transcript_full.jsonl</code> + 子 Agent 树、<code>brain/*.md</code> 产物、<code>knowledge/</code> 长程知识、<code>hooks.json</code>、<code>plugins/</code> 及旧版 <code>.agent/</code> 只读兼容，内置多路径校准报告与升级回归夹具；③ <strong>三家记忆/规则/脱敏 MCP 闭环</strong>：同步采集 Claude Code 原生 <code>MEMORY.md</code>/<code>plans/</code>/<code>CLAUDE.local.md</code> 与 Codex <code>AGENTS.md</code>（32 KiB 链预算）/<code>memories/</code>/<code>memories_1.sqlite</code>/<code>rules/</code>，所有 <code>McpProfile</code> 强制经 <code>StructuredSecretScrubber</code> 脱敏替换为 <code>&lt;REDACTED_BY_TRACEMASON&gt;</code>（fail-closed 零明文出机）；④ <strong>双端多类资产中心</strong>：macOS Client Mini 新增一级「记忆与资产」工作区（<code>⌘4</code>，支持脱敏快照预览、行内放行暂缓项、一键上传/解密恢复与 640px 紧凑无截断布局），Web 同步中心新增「记忆与多类资产」标签页、5 维 KPI、版本历史、双模式删除及客户端多类同步资产统计。
+        本版架构承接 <code>v0.0.3</code> 6 类一等资产封板底座，正式打通 <strong>Google Antigravity / Claude Code / OpenAI Codex 跨端实时召回与上下文热接力闭环</strong>：① <strong>纯无头原生编译型 <code>tracemason-mcp</code></strong>：仅编译 Foundation/SQLite3/CryptoKit 核心（零 SwiftUI/AppKit/Metal 依赖），支持 NDJSON 与 LSP <code>Content-Length</code> 零崩溃抗畸形帧解析与 <code>SIGPIPE</code> 安全退出；② <strong>本地 0600 加固 FTS5 知识库与工作区硬边界隔离</strong>：全量索引三端记忆（含 Claude Auto Memory 真实工作区反解）、产物（自动提取 <code>.metadata.json</code> 真实摘要并剔除噪音）、规则、技能、三端近期会话、轻量 <code>TraceBundle</code> 清单（零百兆日志阻塞，亚秒级召回）与跨端接力包；5 列 BM25 加权排序 + 全资产自由文本/TOML/JSON 脱敏 + 严格遵守 <code>excludedWorkspaces</code>/<code>rememberSkip</code>/软链越界拦截；③ <strong>非破坏式三端一键装配</strong>：Antigravity 官方原生插件（<code>tracemason_memory</code>，零改 <code>config.json</code>）、Claude Code（<code>~/.claude.json</code>）与 Codex（<code>~/.codex/config.toml</code>），保留原 <code>0600</code> 权限与 dotfile 软链，拒绝非 UTF-8 覆写，提供规则引导片段、断链自愈与无污染 7 日真实调用统计。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">6 类一等资产 × 3 级域（100% 兼容 v0.0.2）</span>
-        <span class="hero-tag">Antigravity 3 运行面 + 子 Agent 树 + brain/ + knowledge/</span>
-        <span class="hero-tag">Claude/Codex 原生 Memory &amp; Rules + 32 KiB 预算</span>
-        <span class="hero-tag">McpProfile 结构化脱敏（Fail-Closed 零明文）</span>
-        <span class="hero-tag">双端多类资产中心（⌘4 工作区 + Web 5 维 KPI/历史）</span>
-        <span class="hero-tag">延续 v0.0.2 零隔离接管 + 透明代理网关 + 真流式 SSE</span>
+        <span class="hero-tag">无头原生 tracemason-mcp（Stdio · 3 工具 ≤ 6 KiB Schema）</span>
+        <span class="hero-tag">工作区硬隔离（0 跨仓串味 · 全资产 0 明文入库）</span>
+        <span class="hero-tag">5 列 BM25 + 轻量 TraceBundle + 三端会话与 Auto Memory</span>
+        <span class="hero-tag">0600 原子安全写入 + Antigravity tracemason_memory 插件</span>
+        <span class="hero-tag">延续 v0.0.3 6 类资产 + v0.0.2 零隔离与透明网关</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v004-upgrades">00. v0.0.4 跨端 MCP 实时召回与热接力</a>
       <a href="#sec-v003-upgrades">0A. v0.0.3 多类资产底座与三端采集</a>
       <a href="#sec-v002-upgrades">0B. v0.0.2 透明网关与零隔离底座</a>
       <a href="#sec-diagnosis">1. 技术底座演进与目标栈</a>
@@ -150,6 +151,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 00: v0.0.4 ARCHITECTURE DELTA -->
+    <section id="sec-v004-upgrades" class="card">
+      <h2>00. <code>v0.0.4</code> 无头原生 <code>tracemason-mcp</code>、跨端实时召回与热接力 <small>v0.0.4 新增核心章</small></h2>
+      <p class="lead">
+        内置于 <code>TraceMason Client Mini.app/Contents/MacOS/tracemason-mcp</code> 并通过原子软链 <code>~/.tracemason/bin/tracemason-mcp</code> 暴露给三端客户端；所有本地数据库、备份与配置文件严格落实 <code>0700</code>/<code>0600</code> 权限与跨进程统一 <code>~/.tracemason/machine_id</code>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 严格 3 工具面与工作区硬边界隔离（0 跨仓串味）</strong>
+          仅暴露 <code>tm_recall</code>、<code>tm_inspect</code>、<code>tm_handoff</code> 三个高内聚工具（拒绝工具膨胀）；全部 3 工具强制要求 <code>workspace</code> 参数并校对 <code>workspaceMatches</code>（拒绝泛化父目录 <code>~/Documents</code>、拦截跨仓 <code>CLAUDE.local.md</code> 与 <code>tm_inspect</code>/<code>tm_handoff</code> 越界读取/修改，支持 Monorepo 嵌套子包前缀匹配与 macOS 13 空格/中文/<code>#</code> <code>file://</code> URI）。
+        </div>
+        <div class="box">
+          <strong>2. 亚秒级 5 列 BM25 FTS5 与全三端索引</strong>
+          <code>KnowledgeIndexStore</code> 依托轻量 <code>TraceBundle</code> 清单（零百兆日志全读）、增量新工作区按需补建与 <code>ORDER BY bm25(knowledge_fts, 0.0, 4.0, 2.0, 2.0, 1.0)</code> 彻底消除阻塞与高 rowid 截断；完整覆盖 Antigravity / Claude Code / Codex 三端会话、Claude Auto Memory 真实工作区解析、Artifact 真实摘要提取与无代码围栏干扰的 Markdown 章节抽取。
+        </div>
+        <div class="box">
+          <strong>3. 全资产零明文入库 + 0600 原子安装器</strong>
+          <code>StructuredSecretScrubber</code> 修复 CRLF/行尾 <code># comment</code> 绕过并扩展自由文本脱敏管线至所有索引资产，严格尊重 <code>excludedWorkspaces</code> / <code>rememberSkip</code> / <code>disabledRoots</code> 与技能软链越界拦截；<code>MCPClientInstaller</code> 以 <code>0600</code> 原子写入保留用户 dotfile 软链与子表，拒绝非 UTF-8 覆盖，Antigravity 插件以 <code>tracemason_memory</code> 命名避免重前缀。
+        </div>
+        <div class="box">
+          <strong>4. 无头二进制瘦身与客户端双语热接力工作台</strong>
+          <code>tracemason-mcp</code> 通过 <code>-D TRACEMASON_HEADLESS</code> 剥离 SwiftUI/AppKit/Metal 依赖；客户端 <code>MCPHandoffPanel</code> 提供全异步非阻塞操作、按客户端独立加载态、删除二次确认、完整高级交接字段与目录选择、复制规则引导片段、失效二进制红黄灯自愈及排除自检噪声的 7 日真实调用统计。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 0A: v0.0.3 ARCHITECTURE DELTA -->
     <section id="sec-v003-upgrades" class="card">
