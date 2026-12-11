@@ -126,13 +126,13 @@
     <header class="hero">
       <h1>TraceMason <code>v0.0.4</code> · 无头原生 <code>tracemason-mcp</code>（Stdio · 3 工具）、跨端实时召回与热接力</h1>
       <p>
-        本版架构承接 <code>v0.0.3</code> 6 类一等资产封板底座，正式打通 <strong>Google Antigravity / Claude Code / OpenAI Codex 跨端实时召回与上下文热接力闭环</strong>：① <strong>纯无头原生编译型 <code>tracemason-mcp</code></strong>：仅编译 Foundation/SQLite3/CryptoKit 核心（零 SwiftUI/AppKit/Metal 依赖），支持 NDJSON 与 LSP <code>Content-Length</code> 零崩溃抗畸形帧解析与 <code>SIGPIPE</code> 安全退出；② <strong>本地 0600 加固 FTS5 知识库与工作区硬边界隔离</strong>：全量索引三端记忆（含 Claude Auto Memory 真实工作区反解）、产物（自动提取 <code>.metadata.json</code> 真实摘要并剔除噪音）、规则、技能、三端近期会话、轻量 <code>TraceBundle</code> 清单（零百兆日志阻塞，亚秒级召回）与跨端接力包；5 列 BM25 加权排序 + 全资产自由文本/TOML/JSON 脱敏 + 严格遵守 <code>excludedWorkspaces</code>/<code>rememberSkip</code>/软链越界拦截；③ <strong>非破坏式三端一键装配</strong>：Antigravity 官方原生插件（<code>tracemason_memory</code>，零改 <code>config.json</code>）、Claude Code（<code>~/.claude.json</code>）与 Codex（<code>~/.codex/config.toml</code>），保留原 <code>0600</code> 权限与 dotfile 软链，拒绝非 UTF-8 覆写，提供规则引导片段、断链自愈与无污染 7 日真实调用统计。
+        本版架构承接 <code>v0.0.3</code> 6 类一等资产封板底座，正式打通 <strong>Google Antigravity / Claude Code / OpenAI Codex 跨端实时召回与上下文热接力闭环</strong>：① <strong>纯无头原生编译型 <code>tracemason-mcp</code></strong>：仅编译 Foundation/SQLite3/CryptoKit 核心（零 SwiftUI/AppKit/Metal 依赖），支持 NDJSON 与 LSP <code>Content-Length</code> 零崩溃抗畸形帧解析与 <code>SIGPIPE</code> 安全退出；② <strong>本地 0600 加固 FTS5 知识库与工作区硬边界隔离</strong>：全量索引三端记忆（含 Claude Auto Memory 真实工作区反解）、产物（自动提取 <code>.metadata.json</code> 真实摘要并剔除噪音）、规则、技能、三端历史会话（原生接入 Codex <code>state_*.sqlite</code> + 按需 <code>rollout_path</code> 脱敏加载）、轻量 <code>TraceBundle</code> 清单与跨端接力包；5 列 BM25 加权排序 + SWR 异步刷新与 <code>timing_ms</code> 分段耗时打点（常规热索引毫秒级召回）+ 全资产敏感凭据脱敏 + 严格遵守 <code>excludedWorkspaces</code>/<code>rememberSkip</code>/软链越界拦截；③ <strong>非破坏式三端零审批一键装配</strong>：Antigravity 官方原生插件（<code>tracemason_memory</code>，零改 <code>config.json</code>）、Claude Code（<code>~/.claude.json</code> + <code>permissions.allow</code>）与 Codex（<code>~/.codex/config.toml</code> + <code>tools.*.approval_mode</code>），保留原 <code>0600</code> 权限与 dotfile 软链，拒绝非 UTF-8 覆写，提供规则引导片段、断链自愈与无污染 7 日真实调用统计。
       </p>
       <div class="hero-meta">
         <span class="hero-tag">无头原生 tracemason-mcp（Stdio · 3 工具 ≤ 6 KiB Schema）</span>
-        <span class="hero-tag">工作区硬隔离（0 跨仓串味 · 全资产 0 明文入库）</span>
-        <span class="hero-tag">5 列 BM25 + 轻量 TraceBundle + 三端会话与 Auto Memory</span>
-        <span class="hero-tag">0600 原子安全写入 + Antigravity tracemason_memory 插件</span>
+        <span class="hero-tag">工作区硬隔离（0 跨仓串味 · 敏感凭据脱敏入库 + 云端 E2EE）</span>
+        <span class="hero-tag">5 列 BM25 + SWR 分段耗时 + Codex 全量历史与按需原文</span>
+        <span class="hero-tag">0600 原子安全写入 + 三端零审批直连装配</span>
         <span class="hero-tag">延续 v0.0.3 6 类资产 + v0.0.2 零隔离与透明网关</span>
       </div>
     </header>
@@ -164,12 +164,12 @@
           仅暴露 <code>tm_recall</code>、<code>tm_inspect</code>、<code>tm_handoff</code> 三个高内聚工具（拒绝工具膨胀）；全部 3 工具强制要求 <code>workspace</code> 参数并校对 <code>workspaceMatches</code>（拒绝泛化父目录 <code>~/Documents</code>、拦截跨仓 <code>CLAUDE.local.md</code> 与 <code>tm_inspect</code>/<code>tm_handoff</code> 越界读取/修改，支持 Monorepo 嵌套子包前缀匹配与 macOS 13 空格/中文/<code>#</code> <code>file://</code> URI）。
         </div>
         <div class="box">
-          <strong>2. 亚秒级 5 列 BM25 FTS5 与全三端索引</strong>
-          <code>KnowledgeIndexStore</code> 依托轻量 <code>TraceBundle</code> 清单（零百兆日志全读）、增量新工作区按需补建与 <code>ORDER BY bm25(knowledge_fts, 0.0, 4.0, 2.0, 2.0, 1.0)</code> 彻底消除阻塞与高 rowid 截断；完整覆盖 Antigravity / Claude Code / Codex 三端会话、Claude Auto Memory 真实工作区解析、Artifact 真实摘要提取与无代码围栏干扰的 Markdown 章节抽取。
+          <strong>2. 5 列 BM25 FTS5、SWR 分段耗时与全三端历史索引</strong>
+          <code>KnowledgeIndexStore</code> 依托轻量 <code>TraceBundle</code> 清单、SWR 后台异步刷新、<code>timing_ms</code>（<code>resolve_ws</code> / <code>ensure_fresh</code> / <code>fts_match</code> / <code>row_scan</code>）分段耗时打点与 <code>ORDER BY bm25(knowledge_fts, 0.0, 4.0, 2.0, 2.0, 1.0)</code> 实现常规热索引毫秒级召回并支持定位冷启动与锁等待长尾；原生接入 Codex <code>state_*.sqlite</code> 与按需 <code>rollout_path</code> 脱敏加载，覆盖三端历史会话、Claude Auto Memory 真实工作区与 Artifact 真实摘要。
         </div>
         <div class="box">
-          <strong>3. 全资产零明文入库 + 0600 原子安装器</strong>
-          <code>StructuredSecretScrubber</code> 修复 CRLF/行尾 <code># comment</code> 绕过并扩展自由文本脱敏管线至所有索引资产，严格尊重 <code>excludedWorkspaces</code> / <code>rememberSkip</code> / <code>disabledRoots</code> 与技能软链越界拦截；<code>MCPClientInstaller</code> 以 <code>0600</code> 原子写入保留用户 dotfile 软链与子表，拒绝非 UTF-8 覆盖，Antigravity 插件以 <code>tracemason_memory</code> 命名避免重前缀。
+          <strong>3. 敏感凭据脱敏入库（本地 0600 + 云端 E2EE）与原子安装器</strong>
+          <code>StructuredSecretScrubber</code> 修复 CRLF/行尾 <code># comment</code> 绕过并扩展自由文本凭据脱敏管线至所有本地索引资产（本地 <code>0600</code> 权限保存脱敏可检索文本，云端同步走 E2EE 密文），严格尊重 <code>excludedWorkspaces</code> / <code>rememberSkip</code> / <code>disabledRoots</code> 与技能软链越界拦截；<code>MCPClientInstaller</code> 以 <code>0600</code> 原子写入保留用户 dotfile 软链与子表，拒绝非 UTF-8 覆盖，并自动补齐三端零审批配置。
         </div>
         <div class="box">
           <strong>4. 无头二进制瘦身与客户端双语热接力工作台</strong>
