@@ -1,17 +1,80 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.4",
-  "current": "v0.0.4",
-  "updatedAt": "2026-12-11",
+  "release": "v0.0.5",
+  "current": "v0.0.5",
+  "updatedAt": "2026-12-13",
   "versions": [
     {
-      "id": "v0.0.4",
-      "label": "v0.0.4（当前版本 · 无头原生 tracemason-mcp Stdio 3 工具、跨端实时召回与热接力）",
+      "id": "v0.0.5",
+      "label": "v0.0.5（当前版本 · 灵魂宪章、云级架构解耦、GB 级流式上传与三端统一开发工具）",
       "status": "current",
-      "date": "2026-12-11",
-      "gitBase": "v0.0.4",
+      "date": "2026-12-13",
+      "gitBase": "v0.0.5",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "以「外如 Apple 原生应用般静谧通透、内如全球顶级云服务（AWS / 阿里云）般秩序井然」为核心灵魂宪章，在 100% 兼容 v0.0.4-fix-1 全量功能与数据卷的前提下完成全栈云级架构重构、GB 级 O(1) 流式分片默认不限上传、三端统一「官方订阅登录 + API / 托管网关」与双端克制美学升级：服务端解耦 backup/routes.py 为路由/服务/序列化三层并接入全链路 X-Request-Id、统一错误信封、/api/ops/health-summary 与三层配置中心（ops/config.py + /api/settings/runtime 热策略：默认 0 不限实际字节配额、自定义 CIDR 防误锁、定时 CAS GC）；客户端拆分 20+ 高内聚模块，实现大文件与 TraceBundle 512 KiB 流式加密上传与全文件流式 PreScan（~2 MB RAM），将 Codex / Claude Code / Antigravity 三端开发工具与托盘 100% 统一为官方订阅无损切回 + API/托管网关，升级 Apple Sequoia 色阶（TMBadge 117→38，-68%）；Server Web Console 升级为 Cloudscape × Apple 发丝概览条并完整适配浏览器记住密码与双语零泄露。",
+      "highlights": [
+        "永久灵魂宪章与双门禁落地（ARCH-HYGIENE-01 / UX-CALM-01）：写入 TraceMason-docs/design/soul-and-craft-charter.md、AGENTS.md 与 tracemason-ui-design 技能，将核心单文件行数上限（≤ 800L）、全端视觉徽标节制（≤ 48）与 CSS 零补丁战纳入永久自动化审计",
+        "服务端云级分层、三层配置中心与可观测（TraceMason-Service）：拆分 backup/routes.py（1,012→473L）为薄路由 + BackupAssetService + serializers.py；新增 ops/config.py（后端环境变量部署配置）与 ops/runtime_settings.py（SQLite 持久化 /api/settings/runtime 热生效策略：对外发布地址、默认 0 不限实际字节上传配额 0–10,240 MB、自定义 CIDR 自动保留回环与 Docker 桥接防误锁、网关空闲超时、审计留存 0 永不清理、定时 CAS GC 与凭据周期）；落位 X-Request-Id 追踪与 /api/ops/health-summary（85/85 单元测试全绿）",
+        "GB 级 O(1) 流式分片上传与三端统一开发工具（TraceMason-App）：超过 8 MiB 的会话与 Antigravity TraceBundle 自动采用 512 KiB 流式分片加密上传 + 全文件流式 PreScan（~2 MB 常驻内存，含 O_NOFOLLOW 与上传完整性校验）；Codex / Claude Code / Antigravity 三端「开发工具」与菜单栏托盘 100% 统一为「官方订阅无损切回 + API / 托管网关切换」（Antigravity API 模式严格仅写 ~/.gemini/antigravity-cli/{settings.json,.env}，绝不触碰桌面端 config.json）",
+        "macOS 客户端引擎拆分与 Apple 原生高频设置：无回归拆分 KnowledgeIndexStore（6 模块）、AssetCaptureEngine（4 模块）、MainView（6 模块）、SyncPanel（6 模块）与 R3Features 测试套（3 域）；DesignSystem 升级 Apple Sequoia 色阶，全端 TMBadge 削减 68%（117→38），中英文双语 0 CJK 泄露；系统设置新增默认不限上传配额、每工具自动同步会话数、默认会话时间窗、关闭最小化托盘开关与跨端知识库保鲜周期",
+        "Server Web Console 云控制台秩序 × Apple 克制美学：统一 Apple Sequoia Light 与 Calm Obsidian Dark 令牌，模型网关与同步中心升级为 Cloudscape 发丝分割概览条；完整适配浏览器记住密码与自动填充（username + current-password + PasswordCredential）；CSS 精简 34%（4,697→3,081L，!important = 8），UI/人体工学/双语全套门禁 0 告警通过"
+      ],
+      "repos": {
+        "TraceMason-Service": {
+          "branch": "release/v0.0.5",
+          "tag": "v0.0.5",
+          "commit": "8256204"
+        },
+        "TraceMason-App": {
+          "branch": "release/v0.0.5",
+          "tag": "v0.0.5",
+          "commit": "636939b",
+          "build": 57
+        },
+        "TraceMason-docs": {
+          "branch": "release/v0.0.5",
+          "tag": "v0.0.5"
+        }
+      },
+      "artifacts": {
+        "dmg": "TraceMason-Client-Mini-0.0.5-build57-macOS-universal.dmg",
+        "dmgSha256": "5e81452ee006736e174e30df2f90e227830cc035ab162f6e565d8481d8961e9c",
+        "dockerImage": "tracemason:v0.0.5",
+        "dockerDigest": "sha256:b8345f9c54eee69187937487e330ea29ee4216696506ae25e3b63b90dd3ce552"
+      },
+      "summaryEn": "Codifies TraceMason's permanent Soul & Engineering Charter (Apple Native calm & clarity on the surface, Global Cloud Provider order & observability under the hood) while keeping 100% backward compatibility with v0.0.4-fix-1 volumes and configs: decomposes server backup/routes.py into thin router + BackupAssetService + serializers, adds X-Request-Id tracing, unified error envelopes, /api/ops/health-summary, and 3-tier runtime settings (default 0 unlimited actual-byte upload quota, loopback-safe custom CIDRs, scheduled CAS GC); delivers O(1) constant-memory 512 KiB streaming multi-GB uploads & full-file streaming PreScan, unifies Codex, Claude Code, and Antigravity onto a single Official Subscription + API/Gateway workspace & Menu Bar Tray (keeping desktop ~/.gemini/config/config.json untouched), splits macOS core/UI into 20+ single-responsibility modules (-68% badge clutter, 0 leaked CJK in EN), and upgrades Server Web Console to Cloudscape x Apple hairline overview strips with browser password autofill and 0-warning bilingual audits.",
+      "highlightsEn": [
+        "Permanent Soul Charter & Gates (ARCH-HYGIENE-01 / UX-CALM-01): Published TraceMason-docs/design/soul-and-craft-charter.md and permanently enforced module size ceilings (<= 800 LOC), badge restraint (<= 48), and unified CSS hygiene across cross-stack audits.",
+        "Cloud-Grade Backend Decomposition, 3-Tier Config & Observability: Split backup/routes.py (1,012 -> 473 LOC) into router, BackupAssetService, and serializers; added ops/config.py and hot-reloading /api/settings/runtime (default 0 unlimited actual-byte upload cap 0-10,240 MB, loopback/Docker-safe custom CIDR allowlists, audit retention=0 preservation, scheduled CAS GC), X-Request-Id propagation, unified error envelopes, and /api/ops/health-summary (85/85 unit tests green).",
+        "Multi-GB O(1) Streaming Upload & Unified 3-Client Workspace: Sessions & Antigravity TraceBundles > 8 MiB stream in 512 KiB encrypted chunks (~2 MB constant RAM) with full-file O(1) streaming PreScan, O_NOFOLLOW, and upload integrity checks; Codex, Claude Code, and Antigravity share an identical Official Subscription + API/Managed Gateway UI and Menu Bar quick-switch (writing only ~/.gemini/antigravity-cli/{settings.json,.env} without touching desktop config.json).",
+        "macOS Kernel Split & Apple Native UI Craft: Split KnowledgeIndexStore (6 modules), AssetCaptureEngine (4 modules), MainView (6 modules), SyncPanel (6 modules), and R3Features tests (3 suites); upgraded DesignSystem to Apple Sequoia neutrals with TMInsetGroup and TMTechnicalDetailsDisclosure, slashing TMBadge count from 117 to 38 (-68%), closing English-mode CJK leaks, and adding high-frequency Settings controls.",
+        "Server Web Console Cloudscape x Apple Restraint: Unified Apple Sequoia Light and Calm Obsidian Dark tokens, single-bar hairline Overview Strips for Model Gateway & Sync Hub, de-badged Client & Skill rows, full browser password-manager autofill compatibility, and 34% slimmer CSS (4,697 -> 3,081 LOC, !important = 8) passing all UI, ergonomics, bilingual, and contract checks with 0 warnings."
+      ],
+      "upgradeNotes": [
+        "100% 向后兼容 v0.0.4 / v0.0.4-fix-1 服务端 SQLite 数据卷、/keys/master.key、本地 FTS5 知识库与三端 MCP 装配配置，零 Schema 破坏、零数据迁移风险。",
+        "服务端新增只读运维摘要接口 /api/ops/health-summary 并为所有响应统一附带 X-Request-Id 头与错误信封 request_id，老客户端完全兼容无感知。",
+        "回滚须知：冻结基线分支 release/v0.0.4 与附注标签 v0.0.4 / v0.0.4-fix-1 保持完整未改动。如需回滚，重装 v0.0.4-build53 DMG 并将服务端容器切回 tracemason:v0.0.4 即可无损恢复。"
+      ],
+      "upgradeNotesEn": [
+        "100% backward compatible with v0.0.4 / v0.0.4-fix-1 server SQLite volumes, /keys/master.key, local FTS5 knowledge store, and 3-client MCP integrations; zero breaking schema changes.",
+        "Server adds read-only /api/ops/health-summary and universal X-Request-Id headers + structured error request_id envelopes while remaining fully compatible with legacy clients.",
+        "Rollback note: frozen tags v0.0.4 and v0.0.4-fix-1 remain untouched; reinstall build 53 DMG and switch server image back to tracemason:v0.0.4 for lossless rollback."
+      ],
+      "releaseNotesUrl": "releases/v0.0.5-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.5-test-report.md",
+      "signoffUrl": "acceptance/v0.0.5-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.5/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.5/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.4",
+      "label": "v0.0.4（历史封板 · 无头原生 tracemason-mcp Stdio 3 工具、跨端实时召回与热接力 · 含 0.0.4-fix-1）",
+      "status": "archived",
+      "date": "2026-12-11",
+      "gitBase": "v0.0.4",
+      "prototypeUrl": "versions/v0.0.4/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.4/architecture.html",
       "summary": "在 v0.0.3 6 类一等资产封板底座上交付个人智能体跨端实时召回与热接力闭环：随 macOS Client Mini 内置纯无头编译型 tracemason-mcp（Stdio JSON-RPC 2.0，零 SwiftUI/AppKit/Metal 依赖），严格暴露 3 个高内聚工具（tm_recall / tm_inspect / tm_handoff），依托本地 0600 加固 SQLite3 WAL + CJK/Latin 5 列 BM25 FTS5 知识库实现 Antigravity / Claude Code / Codex 三端全资产与会话常规热索引毫秒级召回（含刷新/查询分段耗时可观测）、工作区硬边界隔离（0 跨仓串味）、全资产敏感凭据脱敏入库（云同步链路叠加密文 E2EE）以及三端非破坏式零审批装配与热接力箱。",
       "highlights": [
         "无头原生编译型 tracemason-mcp（Stdio · 3 工具 ≤ 6 KiB Schema）：剥离 SwiftUI/AppKit/Metal 依赖，重构零崩溃抗畸形帧解析器（免疫负 Content-Length / 溢出 / 前导空白 / SIGPIPE），严格暴露 tm_recall、tm_inspect、tm_handoff 三工具并全量强制 workspace 隔离（封堵跨仓 tm_inspect / tm_handoff / CLAUDE.local.md / ~/Documents 泛化容器泄露）",
@@ -308,12 +371,17 @@
   ],
   "specs": [
     {
+      "title": "永久产品灵魂与工程工艺宪章（v0.0.5+ Apple × 顶级云服务标准）",
+      "url": "design/soul-and-craft-charter.md",
+      "category": "宪章"
+    },
+    {
       "title": "下一步演进架构与小版本路线图（v0.0.3 → v0.3.0 个人智能体认知总线）",
       "url": "roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md",
       "category": "规划"
     },
     {
-      "title": "三仓已发布 Tag 版本总台账与产物校验（v0.0.1 / v0.0.2 / v0.0.3）",
+      "title": "三仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.5）",
       "url": "releases/RELEASE_LEDGER.md",
       "category": "交付"
     },
@@ -435,6 +503,21 @@
     {
       "title": "v0.0.4 正式封板签收与双轨评审报告（Release Sign-Off）",
       "url": "acceptance/v0.0.4-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.5 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.5-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.5 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.5-test-report.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.5 正式封板签收与双轨评审报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.5-release-signoff.md",
       "category": "验收"
     }
   ]
