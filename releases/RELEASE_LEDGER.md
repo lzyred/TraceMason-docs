@@ -2,7 +2,7 @@
 
 > **更新时间**：2026-12-14  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新正式封板基线**：`v0.0.5-fix-1`（`build 58`，基于 `v0.0.5`） · **历史封板基线**：`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新正式封板基线**：`v0.0.5-fix-2`（`build 59`，基于 `v0.0.5-fix-1`） · **历史封板基线**：`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -16,7 +16,8 @@
 | **`v0.0.4`** | `release/v0.0.4` | `2026-12-10 22:35 +0800` | `af76836` | `a558381`（`build 52`） | `295e300` | Universal DMG `build 52`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
 | **`v0.0.4-fix-1`** | `fix/v0.0.4-fix-1` | `2026-12-11` | `af76836`（沿用 `v0.0.4`） | `0c26677`（`build 53`） | `9aeff8a` | Universal DMG `build 53`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
 | **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
-| **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `fix/v0.0.5-fix-1`（见 `v0.0.5-fix-1` Tag） | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 当前维护封板 |
+| **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
+| **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `fix/v0.0.5-fix-1`（见 `v0.0.5-fix-2` Tag） | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 当前维护封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -24,7 +25,20 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0B. `v0.0.5-fix-1`（当前维护封板 · 2026-12-14，基于 `v0.0.5`）
+### 0C. `v0.0.5-fix-2`（当前维护封板 · 2026-12-14，真机全量直连终验补丁）
+- **修补定位**：在真机将全量客户端与服务端切至直连服务端（`http://127.0.0.1:8769/proxy/<accountId>`）并实测真实 `codex-cli 0.172.0` 与 `claude 2.1.332` 过程中，捕获并彻底修复 3 项仅在真实上游流式环境下暴露的边界缺陷：
+  1. **修复 OpenAI `>2 KiB` `response.completed` SSE 事件误判 `cancelled`（`TraceMason-Service/provider/transport.py`）**：原 `sse_tail = (sse_tail + chunk)[-2048:]` 会在匹配前截断 OpenAI Responses API ~3 KiB 终态事件，导致 `codex exec` 已返回 `OK` 但服务端记录 `forward_state = cancelled`（进而阻塞直连 7 天凭据自动轮换校验）；改为先在完整 `sse_tail + chunk` 窗口匹配终态标记再保留 128B 跨块重叠，并补齐回归单测（服务端 `87/87 PASS`）。
+  2. **切换直连 / 托管 Codex 后即时同步心跳（`TraceMason-App/Sources/Device/GatewayDevice.swift`）**：`switchTransportMode` 与 `onboardLocalCodexProvider` 立即触发 `sendHeartbeat()`，确保服务端控制台毫秒级切换显示为 `直连服务端`（不再滞后显示旧 `local_bridge`）。
+  3. **自动清理已删除/停用旧中继残留线路（`TraceMason-App/Sources/Configuration/ConfigurationStore.swift`）**：`provisionManagedRoutes` 自动清除服务端已删账号的旧 `(Bridge)` 连接并平滑迁移停用/旧 `gemini` 线路至直连地址。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.5-build59-macOS-universal.dmg`（`14M`，`build 59`）
+  - SHA-256：`97eea1f1288e39388701dc34f01b943b74c3ff9d7efd8a67dcf708807d980c4b`
+- **Server Docker 镜像**：
+  - 镜像：`tracemason:v0.0.5-fix-2`
+  - Digest：`sha256:a2c2e8535f5c9fda28d6153e1f73679685b3e9b8f2c54501baa8c282ff7ceff9`（`running (healthy)`）
+- **真机直连双端终验实绩**：桌面端关闭且 `:18769` 零监听下，真实 `codex exec`（`OpenAI` 槽位锁定、本地敏感头已剥离、2,118 条历史会话零隔离）与真实 `claude -p` 均返回 `OK` 且服务端审计均记录 `forward_state = completed`；双端隐私探针均 `HTTP 200`；直连 E2EE 同步目录 `HTTP 200`（112 项）；`build 59` 客户端启动后 `:18769` 保持 `0` 监听且服务端遥测实时显示 `direct_tls / build 59`。
+
+### 0B. `v0.0.5-fix-1`（历史维护封板 · 2026-12-14，基于 `v0.0.5`）
 - **修补定位**：在不改动已冻结 `v0.0.5` 标签与快照的前提下，针对真实宿主 Codex 迁移、直连服务端易用性与技能中心语义四项体验根因落地完整修复，并确立永久防退化架构记录 [ADR-005](../design/adr-005-direct-gateway-codex-migration-skills.md) 与自动化守卫 `ADR-005-INVARIANTS`：
   1. **`INV-DIRECT-01`（默认直连服务端，去 L1 桥接噪声）**：将默认 CLI 接入模式由本地回环中继改为直连服务端（`direct_tls`，`<server>/proxy/<accountId>[/v1]`），移除 L1 页面、菜单栏托盘与路由后缀中的 `:18769` / `Bridge` 干扰，仅将自签名 HTTPS 中继保留在 L3「技术细节」折叠层；为旧版中继绑定提供「一键切为直连」（自动规范化本机回环 `https://127.0.0.1:8769` → `http://127.0.0.1:8769` 并清理自签名指纹），桌面端关闭后三端 CLI 仍直连可用。
   2. **`INV-CODEX-SLOT-01`（Codex 1 键加密上云与零会话隔离）**：服务端 `accounts` 表幂等新增 `extra_headers_blob`（AES-256-GCM 加密存储自定义上游请求头如 `x-openai-actor-authorization`，对外仅返回脱敏头名列表，转发时自动剔除客户端重复头并服务端注入）；新增 `POST /device/providers/onboard`（预检连通 + 防同名覆盖 409 + 自动授权当前设备）；Rust `config-editor` 跨官方订阅往返永久锁定原始 `codex_provider_id`（如 `OpenAI`，不再回退为 `custom`）并在托管后清理本地敏感 `http_headers`；客户端在 `开发工具 → Codex` 提供一键「托管到服务端」向导，2,118+ 条历史会话 100% 连续不隔离。

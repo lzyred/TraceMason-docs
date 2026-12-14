@@ -6,7 +6,7 @@
   "versions": [
     {
       "id": "v0.0.5",
-      "label": "v0.0.5（当前版本 · 灵魂宪章、云级架构解耦、GB 级流式上传、三端统一工具 · 含 v0.0.5-fix-1）",
+      "label": "v0.0.5（当前版本 · 灵魂宪章、云级架构解耦、GB 级流式上传、三端统一工具 · 含 v0.0.5-fix-2）",
       "status": "current",
       "date": "2026-12-14",
       "gitBase": "v0.0.5",
@@ -19,30 +19,30 @@
         "GB 级 O(1) 流式分片上传与三端统一开发工具（TraceMason-App）：超过 8 MiB 的会话与 Antigravity TraceBundle 自动采用 512 KiB 流式分片加密上传 + 全文件流式 PreScan（~2 MB 常驻内存，含 O_NOFOLLOW 与上传完整性校验）；Codex / Claude Code / Antigravity 三端「开发工具」与菜单栏托盘 100% 统一为「官方订阅无损切回 + API / 托管网关切换」（Antigravity API 模式严格仅写 ~/.gemini/antigravity-cli/{settings.json,.env}，绝不触碰桌面端 config.json）",
         "macOS 客户端引擎拆分与 Apple 原生高频设置：无回归拆分 KnowledgeIndexStore（6 模块）、AssetCaptureEngine（4 模块）、MainView（6 模块）、SyncPanel（6 模块）与 R3Features 测试套（3 域）；DesignSystem 升级 Apple Sequoia 色阶，全端 TMBadge 削减 68%（117→38），中英文双语 0 CJK 泄露；系统设置新增默认不限上传配额、每工具自动同步会话数、默认会话时间窗、关闭最小化托盘开关与跨端知识库保鲜周期",
         "Server Web Console 云控制台秩序 × Apple 克制美学：统一 Apple Sequoia Light 与 Calm Obsidian Dark 令牌，模型网关与同步中心升级为 Cloudscape 发丝分割概览条；完整适配浏览器记住密码与自动填充（username + current-password + PasswordCredential）；CSS 精简 34%（4,697→3,081L，!important = 8），UI/人体工学/双语全套门禁 0 告警通过",
-        "维护补丁 v0.0.5-fix-1（ADR-005 永久不变量）：CLI 默认改为直连服务端（INV-DIRECT-01，移除一级页面与托盘中的 :18769/Bridge 噪声并提供旧中继一键切直连）；服务端支持加密 extra_headers、codex_provider_id 槽位锁定与 POST /device/providers/onboard，客户端提供一键「托管到服务端」向导确保 Codex 历史会话零隔离（INV-CODEX-SLOT-01）；技能矩阵明确区分「项目生效」与全局开关（提权需确认）并以可点「原生常驻 / 同名占用 / 内置」胶囊替代置灰开关（INV-SKILL-SCOPE-01）；adoptIntoLibrary 改为原子复制并替换原生目录为受管软链，彻底根除同名占用死锁（INV-SKILL-ADOPT-01）"
+        "维护补丁 v0.0.5-fix-1 / v0.0.5-fix-2（ADR-005 永久不变量 + 真机直连闭环）：CLI 默认改为直连服务端（INV-DIRECT-01，移除一级页面与托盘中的 :18769/Bridge 噪声，一键切直连即时推送心跳并自动清理旧中继失效线路）；服务端支持加密 extra_headers、codex_provider_id 槽位锁定、POST /device/providers/onboard，并修复 OpenAI >2 KiB response.completed SSE 事件提前截断导致审计误记 cancelled 的真机缺陷（INV-CODEX-SLOT-01）；技能矩阵明确区分「项目生效」与全局开关并以可点胶囊替代置灰开关（INV-SKILL-SCOPE-01）；adoptIntoLibrary 改为原子复制并替换受管软链（INV-SKILL-ADOPT-01）"
       ],
       "repos": {
         "TraceMason-Service": {
           "branch": "fix/v0.0.5-fix-1",
-          "tag": "v0.0.5-fix-1",
-          "commit": "be98950"
+          "tag": "v0.0.5-fix-2",
+          "commit": "a047ee8"
         },
         "TraceMason-App": {
           "branch": "fix/v0.0.5-fix-1",
-          "tag": "v0.0.5-fix-1",
-          "commit": "bf5726e",
-          "build": 58
+          "tag": "v0.0.5-fix-2",
+          "commit": "bbc2c9c",
+          "build": 59
         },
         "TraceMason-docs": {
           "branch": "fix/v0.0.5-fix-1",
-          "tag": "v0.0.5-fix-1"
+          "tag": "v0.0.5-fix-2"
         }
       },
       "artifacts": {
-        "dmg": "TraceMason-Client-Mini-0.0.5-build58-macOS-universal.dmg",
-        "dmgSha256": "08b4f0bca99623028bca5738c2afab646b09d46f71cd8f2f176606412e9b4182",
-        "dockerImage": "tracemason:v0.0.5-fix-1",
-        "dockerDigest": "sha256:5804ee140d1754e803e3120542ec3ec77bf30e65027fdf61569c551eb31c2b00"
+        "dmg": "TraceMason-Client-Mini-0.0.5-build59-macOS-universal.dmg",
+        "dmgSha256": "97eea1f1288e39388701dc34f01b943b74c3ff9d7efd8a67dcf708807d980c4b",
+        "dockerImage": "tracemason:v0.0.5-fix-2",
+        "dockerDigest": "sha256:a2c2e8535f5c9fda28d6153e1f73679685b3e9b8f2c54501baa8c282ff7ceff9"
       },
       "summaryEn": "Codifies TraceMason's permanent Soul & Engineering Charter (Apple Native calm & clarity on the surface, Global Cloud Provider order & observability under the hood) while keeping 100% backward compatibility with v0.0.4-fix-1 volumes and configs: decomposes server backup/routes.py into thin router + BackupAssetService + serializers, adds X-Request-Id tracing, unified error envelopes, /api/ops/health-summary, and 3-tier runtime settings (default 0 unlimited actual-byte upload quota, loopback-safe custom CIDRs, scheduled CAS GC); delivers O(1) constant-memory 512 KiB streaming multi-GB uploads & full-file streaming PreScan, unifies Codex, Claude Code, and Antigravity onto a single Official Subscription + API/Gateway workspace & Menu Bar Tray (keeping desktop ~/.gemini/config/config.json untouched), splits macOS core/UI into 20+ single-responsibility modules (-68% badge clutter, 0 leaked CJK in EN), and upgrades Server Web Console to Cloudscape x Apple hairline overview strips with browser password autofill and 0-warning bilingual audits.",
       "highlightsEn": [
