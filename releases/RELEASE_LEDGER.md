@@ -1,8 +1,8 @@
 # TraceMason 已发布版本总台账（三仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-13  
+> **更新时间**：2026-12-14  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新正式封板基线**：`v0.0.5`（`build 57`） · **历史封板基线**：`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新正式封板基线**：`v0.0.5-fix-1`（`build 58`，基于 `v0.0.5`） · **历史封板基线**：`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -15,7 +15,8 @@
 | **`v0.0.3`** | `release/v0.0.3` | `2026-12-09 20:50 +0800` | `455f821` | `7bd7d17`（`build 47`） | `45153bd` | Universal DMG `build 47`（11 MB）+ Docker `tracemason:v0.0.3` | 已冻结（不可变） |
 | **`v0.0.4`** | `release/v0.0.4` | `2026-12-10 22:35 +0800` | `af76836` | `a558381`（`build 52`） | `295e300` | Universal DMG `build 52`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
 | **`v0.0.4-fix-1`** | `fix/v0.0.4-fix-1` | `2026-12-11` | `af76836`（沿用 `v0.0.4`） | `0c26677`（`build 53`） | `9aeff8a` | Universal DMG `build 53`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
-| **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `release/v0.0.5`（见 `v0.0.5` Tag） | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 当前正式封板 |
+| **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
+| **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `fix/v0.0.5-fix-1`（见 `v0.0.5-fix-1` Tag） | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 当前维护封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -23,7 +24,22 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0A. `v0.0.5`（当前正式封板基线 · 2026-12-13）
+### 0B. `v0.0.5-fix-1`（当前维护封板 · 2026-12-14，基于 `v0.0.5`）
+- **修补定位**：在不改动已冻结 `v0.0.5` 标签与快照的前提下，针对真实宿主 Codex 迁移、直连服务端易用性与技能中心语义四项体验根因落地完整修复，并确立永久防退化架构记录 [ADR-005](../design/adr-005-direct-gateway-codex-migration-skills.md) 与自动化守卫 `ADR-005-INVARIANTS`：
+  1. **`INV-DIRECT-01`（默认直连服务端，去 L1 桥接噪声）**：将默认 CLI 接入模式由本地回环中继改为直连服务端（`direct_tls`，`<server>/proxy/<accountId>[/v1]`），移除 L1 页面、菜单栏托盘与路由后缀中的 `:18769` / `Bridge` 干扰，仅将自签名 HTTPS 中继保留在 L3「技术细节」折叠层；为旧版中继绑定提供「一键切为直连」（自动规范化本机回环 `https://127.0.0.1:8769` → `http://127.0.0.1:8769` 并清理自签名指纹），桌面端关闭后三端 CLI 仍直连可用。
+  2. **`INV-CODEX-SLOT-01`（Codex 1 键加密上云与零会话隔离）**：服务端 `accounts` 表幂等新增 `extra_headers_blob`（AES-256-GCM 加密存储自定义上游请求头如 `x-openai-actor-authorization`，对外仅返回脱敏头名列表，转发时自动剔除客户端重复头并服务端注入）；新增 `POST /device/providers/onboard`（预检连通 + 防同名覆盖 409 + 自动授权当前设备）；Rust `config-editor` 跨官方订阅往返永久锁定原始 `codex_provider_id`（如 `OpenAI`，不再回退为 `custom`）并在托管后清理本地敏感 `http_headers`；客户端在 `开发工具 → Codex` 提供一键「托管到服务端」向导，2,118+ 条历史会话 100% 连续不隔离。
+  3. **`INV-SKILL-SCOPE-01`（技能矩阵明确区分项目生效与全局开关）**：矩阵表头清晰标注「全局启用（跨项目）」，项目级技能行以 `• 项目生效` 清晰呈现当前工作区自动加载态，开启任意全局开关前弹出确认提示（防误提权至全局）；以可点击 `原生常驻` / `同名占用` / `内置` 胶囊替换难以辨认的置灰开关，并增强 `TMToolSwitch` 关闭态对比度。
+  4. **`INV-SKILL-ADOPT-01`（原生技能原子入库转软链，根除同名占用死锁）**：`SkillStateInspector.adoptIntoLibrary` 升级为原子复制至 `~/.tracemason/skills/<name>` 并将原生工具全局目录替换为受管软链（失败自动回滚恢复原目录），实现一键纳管后立即可三端自由开关、零重复行、零 `.occupied` 死锁。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.5-build58-macOS-universal.dmg`（`14M`，`build 58`）
+  - SHA-256：`08b4f0bca99623028bca5738c2afab646b09d46f71cd8f2f176606412e9b4182`
+- **Server Docker 镜像**：
+  - 镜像：`tracemason:v0.0.5-fix-1`
+  - Digest：`sha256:5804ee140d1754e803e3120542ec3ec77bf30e65027fdf61569c551eb31c2b00`（`running (healthy)`）
+- **门禁与验证**：`TraceMason-Service` `86/86 PASS`、`TraceMason-App` 6 套件（含 74/74 Rust + ADR-005 专项回归）全绿、跨栈红队审计 `15/15 PASS`（含 `ADR-005-INVARIANTS`）、Web UI / 人体工学 / 双语 `0` 告警、`audit_macos_ux.sh` / `audit_swiftui_ui.sh` `0` 违规、2× Retina 双端实图验片闭环与运行时探针 `29/29 PASS`。
+- **永久架构记录**：[ADR-005 永久不变量](../design/adr-005-direct-gateway-codex-migration-skills.md) · [灵魂宪章](../design/soul-and-craft-charter.md)
+
+### 0A. `v0.0.5`（历史正式封板基线 · 2026-12-13）
 - **版本定位**：正式确立 TraceMason 永久灵魂与工程工艺宪章（`design/soul-and-craft-charter.md` ——「外如 Apple 原生应用般静谧通透，内如全球顶级云服务般秩序井然」），在 100% 兼容 `v0.0.4-fix-1` 数据卷与三端配置的前提下完成全栈云级架构解耦（服务端三层拆分 + `X-Request-Id` + `/api/ops/health-summary` + 三层配置中心 `/api/settings/runtime`；客户端 20+ 单一职责模块拆分）、**GB 级 O(1) 512 KiB 流式分片上传与默认 `0` 不限实际字节配额**、**Codex / Claude Code / Antigravity 三端 100% 统一「官方订阅登录无损切回 + API / 托管网关」与托盘快捷切换**，以及双端 Apple Sequoia × Cloudscape 克制美学升级（`TMBadge` 削减 68% 至 38 处，Web 完整适配浏览器记住密码与双语零泄露）。
 - **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
   - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.5-build57-macOS-universal.dmg`（`14M`，`build 57`）
@@ -100,6 +116,6 @@
 | **`v0.0.3` → `v0.0.2`（回滚）** | 冻结基线 `release/v0.0.2` 与标签 `v0.0.2` 完整保留；如需回滚，先还原升级前备份的 `/data/device-sync.sqlite3`，切回容器镜像 `tracemason:v0.0.2` 并重装 `build 42` DMG。 |
 | **`v0.0.3` → `v0.0.4` / `v0.0.4-fix-1`** | **100% 向前平滑兼容**：沿用既有服务端数据卷与客户端配置；本地 `knowledge_fts.sqlite3` 自动幂等扩展 `fresh_ms` / `query_ms` 分段耗时列，零数据丢失。 |
 | **`v0.0.4-fix-1` → `v0.0.3`（回滚）** | 冻结基线 `release/v0.0.3` 与标签 `v0.0.3` 完整保留；卸载三端 MCP 装配后重装 `build 47` DMG 并将服务端容器切回 `tracemason:v0.0.3` 即可无损恢复。 |
-| **`v0.0.4-fix-1` → `v0.0.5`** | **100% 向前平滑兼容**：沿用既有服务端数据卷、`/keys/master.key` 与客户端三端配置，零 Schema 破坏；新增 `/api/ops/health-summary`、`/api/settings/runtime` 热配置与 `X-Request-Id` 追踪头对老客户端无感知。 |
-| **`v0.0.5` → `v0.0.4-fix-1`（回滚）** | 冻结基线 `v0.0.4` / `v0.0.4-fix-1` 完整保留；重装 `build 53` DMG 并将服务端容器切回 `tracemason:v0.0.4` 即可无损恢复。 |
+| **`v0.0.4-fix-1` → `v0.0.5` / `v0.0.5-fix-1`** | **100% 向前平滑兼容**：沿用既有服务端数据卷、`/keys/master.key` 与客户端三端配置，零 Schema 破坏；`v0.0.5-fix-1` 自动幂等新增 `accounts.extra_headers_blob` 列与 `POST /device/providers/onboard`，对老客户端无感知。 |
+| **`v0.0.5-fix-1` → `v0.0.5` / `v0.0.4-fix-1`（回滚）** | 冻结基线 `v0.0.5` / `v0.0.4-fix-1` 完整保留；重装 `build 57` 或 `build 53` DMG 并将服务端容器切回 `tracemason:v0.0.5` 或 `tracemason:v0.0.4` 即可无损恢复。 |
 | **`v0.0.5` → `v0.0.6`（后续演进）** | 详见 [灵魂宪章](../design/soul-and-craft-charter.md) 与 [v0.0.3–v0.3.0 路线图](../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md)：下一阶段 `v0.0.6` 聚焦自动化无感体验与自治自愈闭环。 |

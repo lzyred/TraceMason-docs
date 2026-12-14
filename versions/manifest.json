@@ -2,13 +2,13 @@
   "product": "TraceMason",
   "release": "v0.0.5",
   "current": "v0.0.5",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-14",
   "versions": [
     {
       "id": "v0.0.5",
-      "label": "v0.0.5（当前版本 · 灵魂宪章、云级架构解耦、GB 级流式上传与三端统一开发工具）",
+      "label": "v0.0.5（当前版本 · 灵魂宪章、云级架构解耦、GB 级流式上传、三端统一工具 · 含 v0.0.5-fix-1）",
       "status": "current",
-      "date": "2026-12-13",
+      "date": "2026-12-14",
       "gitBase": "v0.0.5",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
@@ -18,30 +18,31 @@
         "服务端云级分层、三层配置中心与可观测（TraceMason-Service）：拆分 backup/routes.py（1,012→473L）为薄路由 + BackupAssetService + serializers.py；新增 ops/config.py（后端环境变量部署配置）与 ops/runtime_settings.py（SQLite 持久化 /api/settings/runtime 热生效策略：对外发布地址、默认 0 不限实际字节上传配额 0–10,240 MB、自定义 CIDR 自动保留回环与 Docker 桥接防误锁、网关空闲超时、审计留存 0 永不清理、定时 CAS GC 与凭据周期）；落位 X-Request-Id 追踪与 /api/ops/health-summary（85/85 单元测试全绿）",
         "GB 级 O(1) 流式分片上传与三端统一开发工具（TraceMason-App）：超过 8 MiB 的会话与 Antigravity TraceBundle 自动采用 512 KiB 流式分片加密上传 + 全文件流式 PreScan（~2 MB 常驻内存，含 O_NOFOLLOW 与上传完整性校验）；Codex / Claude Code / Antigravity 三端「开发工具」与菜单栏托盘 100% 统一为「官方订阅无损切回 + API / 托管网关切换」（Antigravity API 模式严格仅写 ~/.gemini/antigravity-cli/{settings.json,.env}，绝不触碰桌面端 config.json）",
         "macOS 客户端引擎拆分与 Apple 原生高频设置：无回归拆分 KnowledgeIndexStore（6 模块）、AssetCaptureEngine（4 模块）、MainView（6 模块）、SyncPanel（6 模块）与 R3Features 测试套（3 域）；DesignSystem 升级 Apple Sequoia 色阶，全端 TMBadge 削减 68%（117→38），中英文双语 0 CJK 泄露；系统设置新增默认不限上传配额、每工具自动同步会话数、默认会话时间窗、关闭最小化托盘开关与跨端知识库保鲜周期",
-        "Server Web Console 云控制台秩序 × Apple 克制美学：统一 Apple Sequoia Light 与 Calm Obsidian Dark 令牌，模型网关与同步中心升级为 Cloudscape 发丝分割概览条；完整适配浏览器记住密码与自动填充（username + current-password + PasswordCredential）；CSS 精简 34%（4,697→3,081L，!important = 8），UI/人体工学/双语全套门禁 0 告警通过"
+        "Server Web Console 云控制台秩序 × Apple 克制美学：统一 Apple Sequoia Light 与 Calm Obsidian Dark 令牌，模型网关与同步中心升级为 Cloudscape 发丝分割概览条；完整适配浏览器记住密码与自动填充（username + current-password + PasswordCredential）；CSS 精简 34%（4,697→3,081L，!important = 8），UI/人体工学/双语全套门禁 0 告警通过",
+        "维护补丁 v0.0.5-fix-1（ADR-005 永久不变量）：CLI 默认改为直连服务端（INV-DIRECT-01，移除一级页面与托盘中的 :18769/Bridge 噪声并提供旧中继一键切直连）；服务端支持加密 extra_headers、codex_provider_id 槽位锁定与 POST /device/providers/onboard，客户端提供一键「托管到服务端」向导确保 Codex 历史会话零隔离（INV-CODEX-SLOT-01）；技能矩阵明确区分「项目生效」与全局开关（提权需确认）并以可点「原生常驻 / 同名占用 / 内置」胶囊替代置灰开关（INV-SKILL-SCOPE-01）；adoptIntoLibrary 改为原子复制并替换原生目录为受管软链，彻底根除同名占用死锁（INV-SKILL-ADOPT-01）"
       ],
       "repos": {
         "TraceMason-Service": {
-          "branch": "release/v0.0.5",
-          "tag": "v0.0.5",
-          "commit": "8256204"
+          "branch": "fix/v0.0.5-fix-1",
+          "tag": "v0.0.5-fix-1",
+          "commit": "be98950"
         },
         "TraceMason-App": {
-          "branch": "release/v0.0.5",
-          "tag": "v0.0.5",
-          "commit": "636939b",
-          "build": 57
+          "branch": "fix/v0.0.5-fix-1",
+          "tag": "v0.0.5-fix-1",
+          "commit": "bf5726e",
+          "build": 58
         },
         "TraceMason-docs": {
-          "branch": "release/v0.0.5",
-          "tag": "v0.0.5"
+          "branch": "fix/v0.0.5-fix-1",
+          "tag": "v0.0.5-fix-1"
         }
       },
       "artifacts": {
-        "dmg": "TraceMason-Client-Mini-0.0.5-build57-macOS-universal.dmg",
-        "dmgSha256": "5e81452ee006736e174e30df2f90e227830cc035ab162f6e565d8481d8961e9c",
-        "dockerImage": "tracemason:v0.0.5",
-        "dockerDigest": "sha256:b8345f9c54eee69187937487e330ea29ee4216696506ae25e3b63b90dd3ce552"
+        "dmg": "TraceMason-Client-Mini-0.0.5-build58-macOS-universal.dmg",
+        "dmgSha256": "08b4f0bca99623028bca5738c2afab646b09d46f71cd8f2f176606412e9b4182",
+        "dockerImage": "tracemason:v0.0.5-fix-1",
+        "dockerDigest": "sha256:5804ee140d1754e803e3120542ec3ec77bf30e65027fdf61569c551eb31c2b00"
       },
       "summaryEn": "Codifies TraceMason's permanent Soul & Engineering Charter (Apple Native calm & clarity on the surface, Global Cloud Provider order & observability under the hood) while keeping 100% backward compatibility with v0.0.4-fix-1 volumes and configs: decomposes server backup/routes.py into thin router + BackupAssetService + serializers, adds X-Request-Id tracing, unified error envelopes, /api/ops/health-summary, and 3-tier runtime settings (default 0 unlimited actual-byte upload quota, loopback-safe custom CIDRs, scheduled CAS GC); delivers O(1) constant-memory 512 KiB streaming multi-GB uploads & full-file streaming PreScan, unifies Codex, Claude Code, and Antigravity onto a single Official Subscription + API/Gateway workspace & Menu Bar Tray (keeping desktop ~/.gemini/config/config.json untouched), splits macOS core/UI into 20+ single-responsibility modules (-68% badge clutter, 0 leaked CJK in EN), and upgrades Server Web Console to Cloudscape x Apple hairline overview strips with browser password autofill and 0-warning bilingual audits.",
       "highlightsEn": [
@@ -49,17 +50,20 @@
         "Cloud-Grade Backend Decomposition, 3-Tier Config & Observability: Split backup/routes.py (1,012 -> 473 LOC) into router, BackupAssetService, and serializers; added ops/config.py and hot-reloading /api/settings/runtime (default 0 unlimited actual-byte upload cap 0-10,240 MB, loopback/Docker-safe custom CIDR allowlists, audit retention=0 preservation, scheduled CAS GC), X-Request-Id propagation, unified error envelopes, and /api/ops/health-summary (85/85 unit tests green).",
         "Multi-GB O(1) Streaming Upload & Unified 3-Client Workspace: Sessions & Antigravity TraceBundles > 8 MiB stream in 512 KiB encrypted chunks (~2 MB constant RAM) with full-file O(1) streaming PreScan, O_NOFOLLOW, and upload integrity checks; Codex, Claude Code, and Antigravity share an identical Official Subscription + API/Managed Gateway UI and Menu Bar quick-switch (writing only ~/.gemini/antigravity-cli/{settings.json,.env} without touching desktop config.json).",
         "macOS Kernel Split & Apple Native UI Craft: Split KnowledgeIndexStore (6 modules), AssetCaptureEngine (4 modules), MainView (6 modules), SyncPanel (6 modules), and R3Features tests (3 suites); upgraded DesignSystem to Apple Sequoia neutrals with TMInsetGroup and TMTechnicalDetailsDisclosure, slashing TMBadge count from 117 to 38 (-68%), closing English-mode CJK leaks, and adding high-frequency Settings controls.",
-        "Server Web Console Cloudscape x Apple Restraint: Unified Apple Sequoia Light and Calm Obsidian Dark tokens, single-bar hairline Overview Strips for Model Gateway & Sync Hub, de-badged Client & Skill rows, full browser password-manager autofill compatibility, and 34% slimmer CSS (4,697 -> 3,081 LOC, !important = 8) passing all UI, ergonomics, bilingual, and contract checks with 0 warnings."
+        "Server Web Console Cloudscape x Apple Restraint: Unified Apple Sequoia Light and Calm Obsidian Dark tokens, single-bar hairline Overview Strips for Model Gateway & Sync Hub, de-badged Client & Skill rows, full browser password-manager autofill compatibility, and 34% slimmer CSS (4,697 -> 3,081 LOC, !important = 8) passing all UI, ergonomics, bilingual, and contract checks with 0 warnings.",
+        "Maintenance Release v0.0.5-fix-1 (ADR-005 Permanent Invariants): Defaults CLI routing to Direct Server (INV-DIRECT-01, removing :18769/Bridge clutter from L1 UI/Tray with 1-click legacy upgrade); adds server-side AES-256-GCM encrypted extra_headers, persistent codex_provider_id slot locking across Official Subscription round-trips, POST /device/providers/onboard, and a 1-click Codex server migration sheet preserving historical sessions (INV-CODEX-SLOT-01); clarifies Project-Active vs Global Skill toggles with confirmation before global promotion and clickable Native/Occupied/Built-in pills (INV-SKILL-SCOPE-01); makes adoptIntoLibrary atomically replace native tool dirs with managed symlinks to eliminate occupied deadlocks (INV-SKILL-ADOPT-01)."
       ],
       "upgradeNotes": [
-        "100% 向后兼容 v0.0.4 / v0.0.4-fix-1 服务端 SQLite 数据卷、/keys/master.key、本地 FTS5 知识库与三端 MCP 装配配置，零 Schema 破坏、零数据迁移风险。",
-        "服务端新增只读运维摘要接口 /api/ops/health-summary 并为所有响应统一附带 X-Request-Id 头与错误信封 request_id，老客户端完全兼容无感知。",
-        "回滚须知：冻结基线分支 release/v0.0.4 与附注标签 v0.0.4 / v0.0.4-fix-1 保持完整未改动。如需回滚，重装 v0.0.4-build53 DMG 并将服务端容器切回 tracemason:v0.0.4 即可无损恢复。"
+        "100% 向后兼容 v0.0.4 / v0.0.4-fix-1 / v0.0.5 服务端 SQLite 数据卷、/keys/master.key、本地 FTS5 知识库与三端 MCP 装配配置，v0.0.5-fix-1 启动时自动幂等扩展 accounts.extra_headers_blob 列，零 Schema 破坏、零数据迁移风险。",
+        "服务端新增只读运维摘要接口 /api/ops/health-summary、设备直连导入接口 POST /device/providers/onboard，并为所有响应统一附带 X-Request-Id 头与错误信封 request_id，老客户端完全兼容无感知。",
+        "已使用旧版「本地回环中继」的设备可在「设置 → 设备与服务器」点击「一键切为直连」（自动将本机回环 https://127.0.0.1:8769 规范化为 http://127.0.0.1:8769 并关闭 18769 中继）；已在本地配置第三方 Codex 认证的用户可在「开发工具 → Codex」点击「托管到服务端」一键加密上云并锁定原始槽位名。",
+        "回滚须知：冻结基线分支 release/v0.0.5、release/v0.0.4 与附注标签 v0.0.5 / v0.0.4 / v0.0.4-fix-1 保持完整未改动。如需回滚，重装对应 build DMG 并将服务端容器切回对应标签镜像即可无损恢复。"
       ],
       "upgradeNotesEn": [
-        "100% backward compatible with v0.0.4 / v0.0.4-fix-1 server SQLite volumes, /keys/master.key, local FTS5 knowledge store, and 3-client MCP integrations; zero breaking schema changes.",
-        "Server adds read-only /api/ops/health-summary and universal X-Request-Id headers + structured error request_id envelopes while remaining fully compatible with legacy clients.",
-        "Rollback note: frozen tags v0.0.4 and v0.0.4-fix-1 remain untouched; reinstall build 53 DMG and switch server image back to tracemason:v0.0.4 for lossless rollback."
+        "100% backward compatible with v0.0.4 / v0.0.4-fix-1 / v0.0.5 server SQLite volumes, /keys/master.key, local FTS5 knowledge store, and 3-client MCP integrations; v0.0.5-fix-1 idempotently adds accounts.extra_headers_blob with zero breaking schema changes.",
+        "Server adds read-only /api/ops/health-summary, POST /device/providers/onboard for 1-click encrypted Codex migration, and universal X-Request-Id headers + structured error request_id envelopes while remaining fully compatible with legacy clients.",
+        "Devices previously using Local Bridge can click 1-Click Switch to Direct in Settings -> Devices & Server (auto-normalizing loopback https://127.0.0.1:8769 to http://127.0.0.1:8769); local custom Codex setups can use Migrate to Server under Tools -> Codex to encrypt custom headers server-side while preserving historical session provider slots.",
+        "Rollback note: frozen tags v0.0.5, v0.0.4, and v0.0.4-fix-1 remain untouched; reinstall the matching build DMG and switch the server container back to the corresponding tag image for lossless rollback."
       ],
       "releaseNotesUrl": "releases/v0.0.5-release-notes.md",
       "testReportUrl": "acceptance/v0.0.5-test-report.md",
@@ -519,6 +523,11 @@
       "title": "v0.0.5 正式封板签收与双轨评审报告（Release Sign-Off）",
       "url": "acceptance/v0.0.5-release-signoff.md",
       "category": "验收"
+    },
+    {
+      "title": "ADR-005：默认直连服务端、Codex 零隔离迁移与技能治理永久不变量（v0.0.5-fix-1）",
+      "url": "design/adr-005-direct-gateway-codex-migration-skills.md",
+      "category": "规范"
     }
   ]
 }

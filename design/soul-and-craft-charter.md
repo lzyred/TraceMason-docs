@@ -41,3 +41,4 @@
 - **`UX-CALM-01`（Apple 减噪与云秩序门禁）**：
   - 严控客户端主力视图徽章密度与 L1 黑话暴露；Web 控制台严守零 `!important` 补丁叠写、严格 CSP、DOM 契约与全量中英双语零泄露。
 - **既有红线零退让**：15 项发布冻结门禁 + 29 项全栈运行时探针（含 `DATA-PARITY-01` 逐条交集与 `SKIP` 不误报）+ 零改写 `~/.gemini/config/config.json` + 100% 向前兼容既有数据卷与配置。
+- **`ADR-005-INVARIANTS`（`v0.0.5-fix-1`+ 永久架构铁律）**：详见 [adr-005-direct-gateway-codex-migration-skills.md](adr-005-direct-gateway-codex-migration-skills.md)——强制执行默认直连服务端与 L1 去桥接（`INV-DIRECT-01`）、Codex 槽位名锁定与 `extra_headers` 加密托管（`INV-CODEX-SLOT-01`）、项目技能「项目生效 vs 全局提升」语义分离（`INV-SKILL-SCOPE-01`）以及原生技能原子软链入库零重复零死锁（`INV-SKILL-ADOPT-01`）。
