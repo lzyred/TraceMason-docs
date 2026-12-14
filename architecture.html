@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.5 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.6 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -115,31 +115,34 @@
         <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
         <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="design/soul-and-craft-charter.md">灵魂与工程宪章</a>
+        <a href="design/adr-005-direct-gateway-codex-migration-skills.md">ADR-005 永久不变量</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
         <a href="versions/v0.0.4/architecture.html">对照 v0.0.4 封板</a>
         <a href="versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
         <a href="versions/v0.0.2/architecture.html">对照 v0.0.2 封板</a>
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.5 全栈架构定稿 · 2026-12-13</span>
+      <span class="ver-pill">v0.0.6 全栈架构定稿 · 2026-12-14</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.5</code> · 灵魂立宪、云级架构解耦与双端克制美学重构</h1>
+      <h1>TraceMason <code>v0.0.6</code> · 灵魂融入——自动化无感体验与自治自愈闭环</h1>
       <p>
-        本版正式确立 TraceMason 永久工程与产品灵魂宪章（<a href="design/soul-and-craft-charter.md" style="color:#b7f0df"><code>design/soul-and-craft-charter.md</code></a>）——<strong>「外如 Apple 原生应用般静谧、通透、直觉、润物无声；内如全球顶级云服务（AWS / 阿里云）般秩序井然、默认安全、自治自愈、坚如磐石」</strong>：① <strong>服务端云级分层、三层配置治理与可观测</strong>：拆分 <code>backup/routes.py</code>（1,012→473L）为路由层 / <code>BackupAssetService</code> / <code>serializers.py</code>，落位 <code>X-Request-Id</code> 透传、统一错误信封、<code>/api/ops/health-summary</code> 与 <code>ops/config.py</code> + <code>/api/settings/runtime</code>（含默认 <code>0</code> 不限单次上传实际字节配额、自定义 CIDR 防误锁与定时 CAS GC）；② <strong>GB 级 O(1) 流式分片上传与三端统一开发工具</strong>：大文件（&gt; 8 MiB）与 Antigravity <code>TraceBundle</code> 采用 512 KiB 流式分片加密 + 全文件 O(1) 流式 PreScan（~2 MB 常驻内存），<strong>Codex / Claude Code / Antigravity</strong> 三端 100% 统一为「官方订阅登录无损切回 + API / 托管网关切换」（Antigravity API 模式仅写 <code>~/.gemini/antigravity-cli/{settings.json,.env}</code>，绝不触碰桌面端 <code>config.json</code>）；③ <strong>双端克制美学与高内聚拆分</strong>：客户端无回归拆分 20+ 单一职责模块、升级 Apple Sequoia 色阶并将全端 <code>TMBadge</code> 削减 68%（117→38）；Server Web Console 升级为 AWS Cloudscape × Apple 统一发丝概览条、完整适配浏览器记住密码并精简 34% CSS，固化 <code>ARCH-HYGIENE-01</code> 与 <code>UX-CALM-01</code> 永久门禁。
+        本版在 <code>v0.0.5</code>（含 <code>v0.0.5-fix-2</code> 永久不变量 <code>ADR-005</code>）基础上，将永久灵魂宪章（<a href="design/soul-and-craft-charter.md" style="color:#b7f0df"><code>design/soul-and-craft-charter.md</code></a>）——<strong>「外如 Apple 原生应用般静谧、通透、直觉、润物无声；内如全球顶级云服务（AWS / 阿里云）般秩序井然、默认安全、自治自愈、坚如磐石」</strong>——全面落地为五大无感自治闭环：① <strong>静谧自治自愈守护（<code>AmbientAutopilotEngine</code>）</strong>：接入 <code>NWPathMonitor</code> 网络恢复与 <code>NSWorkspace.didWakeNotification</code> 休眠唤醒监听，无感自愈 <code>tracemason-mcp</code> 软链与 <code>0700</code>/<code>0600</code> 本地隐私权限（绝不触碰 <code>~/.gemini/config/config.json</code>），写入 <code>0600</code> 审计流水并支持一键暂停/开启，健康态零打扰；② <strong>事件驱动增量知识保鲜与空闲 WAL 维护（<code>KnowledgeIncrementalSync</code>）</strong>：<code>FSEvents</code> 真实路径抽取 + 1.5s 防抖触发单文件增量入库/删除与 Codex <code>state_*.sqlite</code> 增量同步，空闲自动执行非阻塞 <code>PRAGMA wal_checkpoint(PASSIVE)</code> + <code>PRAGMA optimize</code>，真实采集 P50/P95/刷新/查询分段遥测；③ <strong>低噪熵预检与 iCloud 级弹性队列（<code>ResilientSyncQueue</code>）</strong>：<code>LocalPrivacyPreScan</code> 融合 Shannon 信息熵与文档/夹具/正则上下文降噪（100% 保持真实高熵密钥检出），瞬断 <code>15s → 300s</code> 指数退避并在唤醒/重连时即时清队；④ <strong>静谧跨端延续建议与 Apple Health 风格 7 日清晰概览</strong>：纯本地 <code>0600</code> 呈现每工作区跨端延续建议（绝不自动写入仓库规则文件）与可折叠 7 日概览卡（零额外胶囊）；⑤ <strong>服务端 <code>GET /api/ops/weekly-digest</code> 与 Web 控制台可折叠静谧概览条</strong>：中英双语、明暗双模与严格 CSP 0 告警通过，新增永久跨栈守卫 <code>V006-AMBIENT-01</code>。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">灵魂宪章 + ARCH-HYGIENE-01 / UX-CALM-01 永久门禁</span>
-        <span class="hero-tag">服务端 X-Request-Id · /api/ops/health-summary · 路由/服务解耦</span>
-        <span class="hero-tag">Swift 内核与视图 20+ 单一职责模块（核心均 ≤ 800L）</span>
-        <span class="hero-tag">Apple Sequoia 原生质感 × 顶级云控制台秩序（0 告警）</span>
-        <span class="hero-tag">100% 兼容 v0.0.4-fix-1 数据卷、MCP 与三端配置</span>
+        <span class="hero-tag">AmbientAutopilot · NWPathMonitor + Wake 自愈 · 0600 审计</span>
+        <span class="hero-tag">FSEvents 1.5s 增量索引 · 空闲 WAL Checkpoint · P50/P95 遥测</span>
+        <span class="hero-tag">Shannon 熵降噪 PreScan · 15s→300s 弹性队列</span>
+        <span class="hero-tag">纯本地跨端延续 · 双端 7 日静谧概览（/api/ops/weekly-digest）</span>
+        <span class="hero-tag">100% 兼容 v0.0.5-fix-2 数据卷 · ADR-005 &amp; V006-AMBIENT-01 全绿</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v006-upgrades">00B. v0.0.6 自动化无感体验与自治自愈</a>
       <a href="#sec-v005-upgrades">00A. v0.0.5 灵魂宪章、云级解耦与双端克制美学</a>
       <a href="#sec-v004-upgrades">00. v0.0.4 跨端 MCP 实时召回与热接力</a>
       <a href="#sec-v003-upgrades">0A. v0.0.3 多类资产底座与三端采集</a>
@@ -154,6 +157,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 00B: v0.0.6 AMBIENT ZERO-FRICTION EXPERIENCE -->
+    <section id="sec-v006-upgrades" class="card">
+      <h2>00B. <code>v0.0.6</code> 灵魂融入——自动化无感体验与自治自愈闭环 <small>v0.0.6 新增核心章</small></h2>
+      <p class="lead">
+        在严格保持 <code>ADR-005</code> 四项永久不变量与 <code>v0.0.5-fix-2</code> 100% 兼容的前提下，将「Apple 原生静谧 × 顶级云服务自治自愈」沉淀为五大日常无感体验支柱（跨栈永久守卫 <code>V006-AMBIENT-01</code>）。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 静谧自治自愈守护（<code>AmbientAutopilotEngine</code>）</strong>
+          通过 <code>NWPathMonitor</code> 监听网络恢复、<code>NSWorkspace.didWakeNotification</code> 监听系统唤醒；自动校验并自愈 <code>~/.tracemason/bin/tracemason-mcp</code> 软链与 <code>0700</code>/<code>0600</code> 本地隐私目录权限（严格只读不触碰 <code>~/.gemini/config/config.json</code>），全部动作留痕至 <code>0600</code> <code>~/.tracemason/autopilot-audit.jsonl</code>；健康态 L1 零打扰，仅在真正需要人工介入时出现静谧单操作横幅，并在「设置 → 通用」支持一键暂停/恢复。
+        </div>
+        <div class="box">
+          <strong>2. 事件驱动增量知识保鲜与空闲 WAL 维护（<code>KnowledgeIncrementalSync</code>）</strong>
+          重构 macOS <code>FSEvents</code> 回调真实抽取变更文件路径并以 1.5s 防抖触发 <code>upsertChangedPaths</code>（单文件增量入库/删除 + Codex <code>state_*.sqlite</code> 增量查询），空闲期自动执行非阻塞 <code>PRAGMA wal_checkpoint(PASSIVE)</code> 与 <code>PRAGMA optimize</code>；<code>MCPUsageTelemetry</code> 剔除自检噪声后真实统计 P50/P95 召回延迟、平均刷新/查询耗时与完成接力数。
+        </div>
+        <div class="box">
+          <strong>3. 低噪熵预检与 iCloud 级弹性同步队列（<code>ResilientSyncQueue</code>）</strong>
+          <code>LocalPrivacyPreScan</code> 融合 Shannon 信息熵与文档示例/占位符/正则源码上下文抑制，大幅压低扫描误报的同时对真实高熵密钥保持 100% 检出；<code>AutoBackupEngine</code> 接入瞬断/永久错误分级与 <code>15s → 300s</code> 封顶指数退避，网络恢复或休眠唤醒即刻清队，401/403 永久鉴权错误零死循环重试。
+        </div>
+        <div class="box">
+          <strong>4. 静谧跨端延续建议与双端 7 日清晰概览（<code>/api/ops/weekly-digest</code>）</strong>
+          客户端 <code>AmbientContinuityEngine</code> 纯本地 <code>0600</code> 感知三端近期工作区活跃变化并在「记忆与资产」与菜单栏托盘提供 1 键创建交接/复制摘要（绝不写入任何仓库规则文件）；客户端 <code>CalmDigestCardView</code>（0 额外 <code>TMBadge</code>）与服务端 <code>ops/digest.py</code>（<code>GET /api/ops/weekly-digest</code>）+ Web 控制台默认折叠 7 日静谧概览条共同交付 Apple Health 风格周度清晰感。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 00A: v0.0.5 ARCHITECTURE & CRAFT DELTA -->
     <section id="sec-v005-upgrades" class="card">

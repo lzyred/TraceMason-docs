@@ -2,7 +2,7 @@
 
 > **更新时间**：2026-12-14  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新正式封板基线**：`v0.0.5-fix-2`（`build 59`，基于 `v0.0.5-fix-1`） · **历史封板基线**：`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新正式封板基线**：`v0.0.6`（`build 60`） · **历史封板基线**：`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -17,7 +17,8 @@
 | **`v0.0.4-fix-1`** | `fix/v0.0.4-fix-1` | `2026-12-11` | `af76836`（沿用 `v0.0.4`） | `0c26677`（`build 53`） | `9aeff8a` | Universal DMG `build 53`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
 | **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
 | **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
-| **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `fix/v0.0.5-fix-1`（见 `v0.0.5-fix-2` Tag） | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 当前维护封板 |
+| **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
+| **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `release/v0.0.6`（见 `v0.0.6` Tag） | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 当前正式封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -25,7 +26,23 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0C. `v0.0.5-fix-2`（当前维护封板 · 2026-12-14，真机全量直连终验补丁）
+### 0D. `v0.0.6`（当前正式封板基线 · 2026-12-14，灵魂融入——自动化无感体验）
+- **版本定位**：在完整守住 `v0.0.5-fix-2` 与 [ADR-005](../design/adr-005-direct-gateway-codex-migration-skills.md) 四项永久不变量（`INV-DIRECT-01` / `INV-CODEX-SLOT-01` / `INV-SKILL-SCOPE-01` / `INV-SKILL-ADOPT-01`）的前提下，将永久灵魂宪章（`Apple 原生静谧质感 × 顶级云服务自治自愈`）融入五大日常无感闭环：
+  1. **静谧自治自愈守护（`AmbientAutopilotEngine`）**：接入 `NWPathMonitor` 网络恢复与 `NSWorkspace.didWakeNotification` 系统唤醒监听，使用 `lstat` + `O_NOFOLLOW` + `fchmod` 无感自愈 `tracemason-mcp` 软链与 `~/.tracemason` / `Application Support` 本地隐私权限（绝不触碰 `~/.gemini/config/config.json`），串行原子落盘 `0600` 审计流水（`~/.tracemason/autopilot-audit.jsonl`），健康态 L1 零打扰并在设置页支持一键暂停/恢复。
+  2. **事件驱动增量知识保鲜与空闲 WAL 维护（`KnowledgeIncrementalSync`）**：真实 `FSEvents` 路径抽取 + 1.5s 防抖（6s 防饥饿上限 + Codex `state_*.sqlite` 优先）驱动单文件增量入库/FTS5 `doc_id` 真清理与 Codex 增量同步（保留 `onDemandTranscriptMarker` 并过滤 `guardian_review`），严格守住 0 跨仓串味硬边界与同 ID 防重复；空闲自动执行非阻塞 `PRAGMA wal_checkpoint(PASSIVE)` + `PRAGMA optimize`；`MCPUsageTelemetry` 仅对 `tm_recall`（排除 `selftest`）统计真实 P50/P95/刷新/查询分段耗时。
+  3. **低噪上下文隐私预检与 iCloud 级弹性队列（`ResilientSyncQueue`）**：`LocalPrivacyPreScan` 融合 Shannon 信息熵与精准上下文降噪（100% 保持真实高熵密钥、原始字符串 PEM 私钥与常规上下文密码零漏报）；`AutoBackupEngine` 区分瞬断与永久 401/403 错误，瞬断按 `15s→300s` 指数退避并在唤醒/恢复即时清队，永久错误立即清退零 5s 重试风暴。
+  4. **纯本地跨端延续建议与双端 7 日清晰概览（`/api/ops/weekly-digest`）**：`AmbientContinuityEngine` 纯本地 `0600` 感知三端近期工作区进度（绝不自动写入仓库规则文件），在「记忆与资产」与菜单栏托盘提供 1 键生成接力包/复制续接提示（含可关闭回执）；客户端默认折叠 `CalmDigestCardView`（0 新增 `TMBadge`）与服务端 `ops/digest.py`（`GET /api/ops/weekly-digest`，强制管理员鉴权 + 网关转发精准过滤）+ Web 控制台默认折叠静谧概览条全量落地（0 告警）。
+  5. **跨栈永久守卫与 Track B 6 角色联合评审零延期清零**：新增 `V006-AMBIENT-01`（`16/16 PASS`），Track B 6 角色评审检出的全部 P0/P1/P2 缺陷 100% 修复并补齐对抗性回归与真机闭环验证。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.6-build60-macOS-universal.dmg`（`14M`，`build 60`）
+  - SHA-256：`855f64fae24d7b593f854530429005f73916ce6645002ffc26c34d43902c07dd`
+- **Server Docker 镜像**：
+  - 镜像：`tracemason:v0.0.6`
+  - Digest：`sha256:3653fa14c07774688a4857e8300a30070a3276e7cbe01b2f6988f3cc49e0c852`（`running (healthy)`）
+- **门禁与真机实绩**：Track A `15/15 PASS`（0 告警，含 `Live HTTPS C/S E2E + --require-sync`）+ 全栈动态运行时探针 `29/29 PASS · CLEAN`（真机 `Codex 1459/1459 = 100%`、`tm_recall wall = 99ms`）+ Track B 6 角色全票 `GO`（6/6，0 遗留 P0/P1/P2）；真机上线 `build 60` 后 `:18769 = 0`、`tracemason-mcp = 0.0.6`、服务端实时遥测 `0.0.6 / build 60 / direct_tls`、145 项（1.04 GB）加密同步资产零损耗继承。
+- **关联文档**：[v0.0.6 发布说明](v0.0.6-release-notes.md) · [v0.0.6 测试报告](../acceptance/v0.0.6-test-report.md) · [v0.0.6 封板签收](../acceptance/v0.0.6-release-signoff.md) · [v0.0.6 冻结快照](../versions/v0.0.6/architecture.html)
+
+### 0C. `v0.0.5-fix-2`（历史维护封板 · 2026-12-14，真机全量直连终验补丁）
 - **修补定位**：在真机将全量客户端与服务端切至直连服务端（`http://127.0.0.1:8769/proxy/<accountId>`）并实测真实 `codex-cli 0.172.0` 与 `claude 2.1.332` 过程中，捕获并彻底修复 3 项仅在真实上游流式环境下暴露的边界缺陷：
   1. **修复 OpenAI `>2 KiB` `response.completed` SSE 事件误判 `cancelled`（`TraceMason-Service/provider/transport.py`）**：原 `sse_tail = (sse_tail + chunk)[-2048:]` 会在匹配前截断 OpenAI Responses API ~3 KiB 终态事件，导致 `codex exec` 已返回 `OK` 但服务端记录 `forward_state = cancelled`（进而阻塞直连 7 天凭据自动轮换校验）；改为先在完整 `sse_tail + chunk` 窗口匹配终态标记再保留 128B 跨块重叠，并补齐回归单测（服务端 `87/87 PASS`）。
   2. **切换直连 / 托管 Codex 后即时同步心跳（`TraceMason-App/Sources/Device/GatewayDevice.swift`）**：`switchTransportMode` 与 `onboardLocalCodexProvider` 立即触发 `sendHeartbeat()`，确保服务端控制台毫秒级切换显示为 `直连服务端`（不再滞后显示旧 `local_bridge`）。
@@ -132,4 +149,5 @@
 | **`v0.0.4-fix-1` → `v0.0.3`（回滚）** | 冻结基线 `release/v0.0.3` 与标签 `v0.0.3` 完整保留；卸载三端 MCP 装配后重装 `build 47` DMG 并将服务端容器切回 `tracemason:v0.0.3` 即可无损恢复。 |
 | **`v0.0.4-fix-1` → `v0.0.5` / `v0.0.5-fix-1`** | **100% 向前平滑兼容**：沿用既有服务端数据卷、`/keys/master.key` 与客户端三端配置，零 Schema 破坏；`v0.0.5-fix-1` 自动幂等新增 `accounts.extra_headers_blob` 列与 `POST /device/providers/onboard`，对老客户端无感知。 |
 | **`v0.0.5-fix-1` → `v0.0.5` / `v0.0.4-fix-1`（回滚）** | 冻结基线 `v0.0.5` / `v0.0.4-fix-1` 完整保留；重装 `build 57` 或 `build 53` DMG 并将服务端容器切回 `tracemason:v0.0.5` 或 `tracemason:v0.0.4` 即可无损恢复。 |
-| **`v0.0.5` → `v0.0.6`（后续演进）** | 详见 [灵魂宪章](../design/soul-and-craft-charter.md) 与 [v0.0.3–v0.3.0 路线图](../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md)：下一阶段 `v0.0.6` 聚焦自动化无感体验与自治自愈闭环。 |
+| **`v0.0.5-fix-2` → `v0.0.6`** | **100% 向前平滑兼容**：零数据库 Schema 变更、零破坏性配置迁移，沿用既有服务端数据卷（`accounts.sqlite3`、`privacy.sqlite3`、`device-sync.sqlite3`）、`/keys/master.key` 与客户端直连路由；服务端新增管理员鉴权接口 `GET /api/ops/weekly-digest`，客户端默认开启可一键暂停的静谧无感守护与增量知识保鲜。 |
+| **`v0.0.6` → `v0.0.5-fix-2`（回滚）** | 冻结基线 `v0.0.5-fix-2` / `v0.0.5` 完整保留且数据卷 100% 互通；重装 `build 59` DMG 并将服务端容器切回 `tracemason:v0.0.5-fix-2` 即可无损恢复。 |
