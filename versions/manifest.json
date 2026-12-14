@@ -6,7 +6,7 @@
   "versions": [
     {
       "id": "v0.0.6",
-      "label": "v0.0.6（当前版本 · 灵魂融入——自动化无感体验、静谧自治守护、FSEvents 增量保鲜与双端 7 日清晰概览）",
+      "label": "v0.0.6（当前版本 · 灵魂融入——自动化无感体验、静谧自治守护、FSEvents 增量保鲜与双端 7 日清晰概览 · 含 v0.0.6-fix-1）",
       "status": "current",
       "date": "2026-12-14",
       "gitBase": "v0.0.6",
@@ -18,28 +18,29 @@
         "事件驱动增量知识保鲜与空闲 WAL 维护（KnowledgeIncrementalSync）：FSEvents 真实路径抽取 + 1.5s 防抖（6s 防饥饿上限 + Codex state_*.sqlite 优先）实现单文件增量更新/FTS5 真清理与 Codex 增量同步（保留 onDemandTranscriptMarker 并过滤 guardian_review），严格守住 0 跨仓串味硬边界与同 ID 防重复；空闲自动执行非阻塞 PRAGMA wal_checkpoint(PASSIVE) + PRAGMA optimize；MCPUsageTelemetry 剔除自检与非召回调用，真实统计 tm_recall 的 P50/P95/刷新/查询分段耗时",
         "低噪上下文隐私预检与 iCloud 级弹性队列（ResilientSyncQueue）：LocalPrivacyPreScan 融合 Shannon 信息熵与精准文档/夹具降噪，100% 守住真实高熵密钥、Swift 原始字符串 PEM 私钥与常规上下文密码零漏报；AutoBackupEngine 接入瞬断与 401/403 永久错误精准分流，瞬断按 15s→300s 指数退避并在唤醒/恢复即时清队，永久错误立即清退零 5s 重试风暴",
         "纯本地跨端延续建议与双端 7 日静谧概览（/api/ops/weekly-digest）：AmbientContinuityEngine 纯本地 0600 识别工作区近期跨端进度并在「记忆与资产」与菜单栏托盘提供 1 键生成接力包/复制续接提示（绝不自动修改仓库规则文件，操作带即时回执与可关闭横幅）；客户端默认折叠 CalmDigestCardView（0 新增 TMBadge）与服务端 ops/digest.py（GET /api/ops/weekly-digest，真实聚合同步资产与网关转发 7 日窗口）+ Web 控制台可折叠概览条完整中英双语 0 告警落地",
-        "永久防退化守卫与全量清零（V006-AMBIENT-01）：跨栈红队审计扩展至 16/16 PASS，覆盖全部 7 个 v0.0.6 新模块行数上限（≤ 600L）、FTS5 doc_id 删除、O_NOFOLLOW 加固、永久错误清退与 0 新增胶囊；Track B 6 角色联合评审所检出全部 P0/P1/P2 缺陷 100% 零延期清零并补齐对抗性回归用例"
+        "永久防退化守卫与全量清零（V006-AMBIENT-01）：跨栈红队审计扩展至 16/16 PASS，覆盖全部 7 个 v0.0.6 新模块行数上限（≤ 600L）、FTS5 doc_id 删除、O_NOFOLLOW 加固、永久错误清退与 0 新增胶囊；Track B 6 角色联合评审所检出全部 P0/P1/P2 缺陷 100% 零延期清零并补齐对抗性回归用例",
+        "维护补丁 v0.0.6-fix-1（build 61 · 零编译告警与静谧闭环加固）：新增 Claude Code Auto Memory (~/.claude/projects/<encoded>/memory/*.md) 1.5s O(1) 增量索引（严格守住 0 串味工作区隔离）；将 ~/.tracemason/session-index.sqlite3 纳入 O_NOFOLLOW/0600 权限自愈与非阻塞空闲 WAL 归并；7 日概览卡展开底栏补齐真实「上次巡检 HH:mm」时间戳；补齐 AutoBackupEngine.runOnce() HTTP 503 退避 / 401 永久清退 / 恢复真协议故障注入集成测试；清零 Swift/Rust 全部 3 处剩余编译告警并为 ResilientSyncQueue 补齐 NSLock 并发保护"
       ],
       "repos": {
         "TraceMason-Service": {
           "branch": "release/v0.0.6",
-          "tag": "v0.0.6",
+          "tag": "v0.0.6-fix-1",
           "commit": "54bb21f"
         },
         "TraceMason-App": {
-          "branch": "release/v0.0.6",
-          "tag": "v0.0.6",
-          "commit": "6a49624",
-          "build": 60
+          "branch": "fix/v0.0.6-fix-1",
+          "tag": "v0.0.6-fix-1",
+          "commit": "2b9d007",
+          "build": 61
         },
         "TraceMason-docs": {
-          "branch": "release/v0.0.6",
-          "tag": "v0.0.6"
+          "branch": "fix/v0.0.6-fix-1",
+          "tag": "v0.0.6-fix-1"
         }
       },
       "artifacts": {
-        "dmg": "TraceMason-Client-Mini-0.0.6-build60-macOS-universal.dmg",
-        "dmgSha256": "855f64fae24d7b593f854530429005f73916ce6645002ffc26c34d43902c07dd",
+        "dmg": "TraceMason-Client-Mini-0.0.6-build61-macOS-universal.dmg",
+        "dmgSha256": "d23b3a01bc9262e461aacbd57db0f31f5e62fddd82b84c49da210d5e5a12c212",
         "dockerImage": "tracemason:v0.0.6",
         "dockerDigest": "sha256:3653fa14c07774688a4857e8300a30070a3276e7cbe01b2f6988f3cc49e0c852"
       },
@@ -49,19 +50,20 @@
         "Event-Driven Incremental Knowledge Freshness & Idle WAL Maintenance (KnowledgeIncrementalSync): Extracts real FSEvents paths with 1.5s debounce (6s anti-starvation cap & Codex state_*.sqlite priority) for single-file upsert/FTS5 doc_id cleanup and Codex delta ingestion (preserving onDemandTranscriptMarker and filtering guardian_review), enforcing hard workspace isolation and canonical ID reuse; runs non-blocking idle PRAGMA wal_checkpoint(PASSIVE) + PRAGMA optimize and tracks truthful tm_recall-only P50/P95/fresh/query latency.",
         "Low-Noise Contextual Privacy Pre-Scan & iCloud-Grade Resilient Sync (ResilientSyncQueue): Combines Shannon entropy with strict contextual noise suppression while guaranteeing 100% detection of real API keys, raw-string PEM private keys, and contextual passwords; classifies transient vs permanent 401/403 errors cleanly with 15s->300s exponential backoff, instant wake/reconnect catch-up, and zero retry loops on permanent failures.",
         "Local-Only Ambient Continuity & Dual-Surface 7-Day Calm Digest (/api/ops/weekly-digest): Surfaces quiet Apple Handoff-style per-workspace resume cards in Memory & Assets and Menu Bar Tray (strictly local 0600, never modifying repo rule files) with dismissible confirmations; delivers collapsible 7-day Calm Digest across macOS Client Mini (0 added TMBadge) and Server Web Console (ops/digest.py truthful gateway-only & sync totals, 0-warning ZH/EN).",
-        "Permanent Anti-Regression Guardrail & Zero-Deferral Closure (V006-AMBIENT-01): Expands cross-stack critique to 16/16 PASS enforcing <= 600 LOC across all 7 new v0.0.6 modules, FTS5 doc_id deletion, O_NOFOLLOW hardening, and permanent-failure cleanup; resolves 100% of P0/P1/P2 findings raised by the 6-role Release Review Board with hardened regression tests."
+        "Permanent Anti-Regression Guardrail & Zero-Deferral Closure (V006-AMBIENT-01): Expands cross-stack critique to 16/16 PASS enforcing <= 600 LOC across all 7 new v0.0.6 modules, FTS5 doc_id deletion, O_NOFOLLOW hardening, and permanent-failure cleanup; resolves 100% of P0/P1/P2 findings raised by the 6-role Release Review Board with hardened regression tests.",
+        "Maintenance Release v0.0.6-fix-1 (build 61 · Zero-Warning & Ambient Hardening): Adds O(1) 1.5s incremental indexing for Claude Code Auto Memory (~/.claude/projects/<encoded>/memory/*.md) with strict zero-leak workspace matching; extends O_NOFOLLOW/0600 hardening and non-blocking idle WAL checkpointing to ~/.tracemason/session-index.sqlite3; surfaces truthful last guardian check time in the 7-day CalmDigestCardView footer; adds MockFaultSyncURLProtocol integration tests driving AutoBackupEngine.runOnce() across HTTP 503 backoff, 401 permanent clear, and recovery; eliminates all remaining Swift/Rust compiler warnings and hardens ResilientSyncQueue with NSLock concurrency safety."
       ],
       "upgradeNotes": [
         "100% 向后兼容 v0.0.5 / v0.0.5-fix-2 服务端 SQLite 数据卷、/keys/master.key、本地 FTS5 知识库与三端 MCP 装配配置，零 Schema 破坏、零数据迁移风险。",
         "服务端新增只读 7 日静谧概览接口 GET /api/ops/weekly-digest（强制管理员会话鉴权、Cache-Control: no-store、支持 ?days=1..90 参数），并同步修复 /api/ops/health-summary 中同步资产分类与 CAS 字节数统计口径，老客户端完全兼容无感知。",
-        "macOS 客户端升级至 v0.0.6（build 60）后自动开启静谧无感守护与 FSEvents 增量保鲜，不修改任何现有 CLI 直连路由或 ~/.gemini/config/config.json；可在「设置 → 通用」或「记忆与资产 → 7 日静谧概览」随时一键暂停/恢复。",
-        "回滚须知：冻结基线标签 v0.0.5-fix-2、v0.0.5-fix-1、v0.0.5 与 v0.0.4-fix-1 保持完整未改动。如需回滚，重装对应 build DMG 并将服务端容器切回对应标签镜像即可无损恢复。"
+        "macOS 客户端升级至 v0.0.6-fix-1（build 61）后自动开启静谧无感守护（含 session-index.sqlite3 0600 加固与空闲 WAL 归并）与含 Claude Auto Memory 的 FSEvents 增量保鲜，不修改任何现有 CLI 直连路由或 ~/.gemini/config/config.json；可在「设置 → 通用」或「记忆与资产 → 7 日静谧概览」随时一键暂停/恢复。",
+        "回滚须知：冻结基线标签 v0.0.6、v0.0.5-fix-2、v0.0.5-fix-1、v0.0.5 与 v0.0.4-fix-1 保持完整未改动。如需回滚，重装对应 build DMG 并将服务端容器切回对应标签镜像即可无损恢复。"
       ],
       "upgradeNotesEn": [
         "100% backward compatible with v0.0.5 / v0.0.5-fix-2 server SQLite volumes, /keys/master.key, local FTS5 knowledge store, and 3-client MCP configs — zero schema breaking changes and zero migration risk.",
         "Server adds admin-authenticated GET /api/ops/weekly-digest (Cache-Control: no-store, ?days=1..90) and aligns /api/ops/health-summary sync breakdown and CAS byte counters; legacy clients remain 100% compatible.",
-        "Upgrading macOS Client Mini to v0.0.6 (build 60) enables Ambient Autopilot & FSEvents incremental freshness automatically without altering existing Direct Server CLI routes or ~/.gemini/config/config.json; pause or resume anytime in Settings -> General or the 7-Day Calm Digest card.",
-        "Rollback note: frozen tags v0.0.5-fix-2, v0.0.5-fix-1, v0.0.5, and v0.0.4-fix-1 remain completely untouched; reinstall the matching build DMG and switch the container image tag for lossless rollback."
+        "Upgrading macOS Client Mini to v0.0.6-fix-1 (build 61) enables Ambient Autopilot (including session-index.sqlite3 0600 hardening and idle WAL checkpointing) and FSEvents incremental freshness (including Claude Auto Memory) automatically without altering existing Direct Server CLI routes or ~/.gemini/config/config.json; pause or resume anytime in Settings -> General or the 7-Day Calm Digest card.",
+        "Rollback note: frozen tags v0.0.6, v0.0.5-fix-2, v0.0.5-fix-1, v0.0.5, and v0.0.4-fix-1 remain completely untouched; reinstall the matching build DMG and switch the container image tag for lossless rollback."
       ],
       "releaseNotesUrl": "releases/v0.0.6-release-notes.md",
       "testReportUrl": "acceptance/v0.0.6-test-report.md",

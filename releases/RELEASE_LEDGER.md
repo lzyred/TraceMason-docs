@@ -2,7 +2,7 @@
 
 > **更新时间**：2026-12-14  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新正式封板基线**：`v0.0.6`（`build 60`） · **历史封板基线**：`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新维护封板**：`v0.0.6-fix-1`（`build 61`，基于 `v0.0.6`） · **历史封板基线**：`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -18,7 +18,8 @@
 | **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
 | **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
 | **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
-| **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `release/v0.0.6`（见 `v0.0.6` Tag） | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 当前正式封板 |
+| **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `b44da99` | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
+| **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `2b9d007`（`build 61`） | `fix/v0.0.6-fix-1`（见 `v0.0.6-fix-1` Tag） | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 当前维护封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -26,7 +27,20 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0D. `v0.0.6`（当前正式封板基线 · 2026-12-14，灵魂融入——自动化无感体验）
+### 0E. `v0.0.6-fix-1`（当前维护封板 · 2026-12-14，基于 `v0.0.6`，静谧无感闭环加固与零告警补丁）
+- **修补定位**：在不改动已冻结 `v0.0.6` 标签、`TraceMason-Service` 镜像与历史快照的前提下，针对 `v0.0.6` 封板后自查梳理出的 5 项高价值工程与体验缺口落地闭环加固：
+  1. **Claude Code Auto Memory 1.5s 增量保鲜（`KnowledgeIncrementalSync.swift`）**：新增 `resolveClaudeMemoryWorkspace` 对 `~/.claude/projects/<encoded>/memory/*.md` 实现 O(1) 已知工作区精准映射，严格拒绝将未匹配目录降级为 `global`（永久守住 `0 串味` 隔离硬边界）。
+  2. **`session-index.sqlite3` 空闲 WAL 养护与 `0600` 加固（`AmbientAutopilotEngine.swift` + `KnowledgeIncrementalSync.swift`）**：将本机 109 MB+ 会话索引库（含 `-wal` / `-shm`）纳入 `O_NOFOLLOW` + `fchmod 0600` 自愈清单与非阻塞空闲 `PRAGMA wal_checkpoint(PASSIVE)` + `PRAGMA optimize` 养护（真机上线即在 `15ms` 内无感归并 `365` 页 WAL，WAL 体积降至 `28K` 且健康态零弹窗打扰）。
+  3. **7 日静谧概览卡补齐真实巡检时间戳与 2× Retina 双端复验（`CalmDigestCardView.swift`）**：展开底栏真实展示 `上次巡检 HH:mm` / `Checked HH:mm`（首次巡检前为 `待首次巡检` / `Awaiting check`），修正英文单复数并完成 macOS 浅/深/中/英/窄窗与 Web 控制台有数据态 `#calm-digest` 2× Retina 实图人工验片。
+  4. **`AutoBackupEngine.runOnce()` 真协议故障注入集成验证（`R3AmbientV006Tests.swift`）**：引入 `MockFaultSyncURLProtocol` 端到端验证批次中途 `HTTP 503` 触发指数退避、唤醒后 `HTTP 401` 永久清退（零死循环重试）与后续 `200/204` 正常恢复全链路。
+  5. **Swift/Rust 全工具链零编译告警与并发安全加固**：清零全部 3 处剩余编译告警（`ModelChoices.swift`、`tests/SyncRoundTrip.swift`、`jsonc_document.rs`），为 `ResilientSyncQueue` 补齐 `NSLock` 并发读写保护并明确 `onNetworkRestoredOrWake` 的 `@MainActor` 标注。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.6-build61-macOS-universal.dmg`（`14M`，`build 61`）
+  - SHA-256：`d23b3a01bc9262e461aacbd57db0f31f5e62fddd82b84c49da210d5e5a12c212`
+- **Server Docker 镜像**：沿用 `tracemason:v0.0.6`（`sha256:3653fa14c07774688a4857e8300a30070a3276e7cbe01b2f6988f3cc49e0c852`，`running (healthy)`，代码零改动）。
+- **门禁与真机实绩**：全套编译构建与 `TraceMason-App/scripts/test.sh` 6/6 套件（含 74/74 Rust）**0 编译告警**全绿；跨栈红队审计 `16/16 PASS`（含 `V006-AMBIENT-01`）、`audit_macos_ux.sh` & `audit_swiftui_ui.sh` `0` 违规；全栈动态运行时探针 `29/29 PASS · 0 SKIP · CLEAN`（真机 `Codex 1460/1460 = 100.00%`、`tm_recall wall = 107ms`）；真机上线 `build 61` 后 `codesign --verify --deep --strict` OK、`:18769 = 0`、服务端实时遥测 `0.0.6 / build 61 / direct_tls`、`session-index.sqlite3` = `0600` 且自动完成 365 页 WAL 归并。
+
+### 0D. `v0.0.6`（正式封板基线 · 2026-12-14，灵魂融入——自动化无感体验）
 - **版本定位**：在完整守住 `v0.0.5-fix-2` 与 [ADR-005](../design/adr-005-direct-gateway-codex-migration-skills.md) 四项永久不变量（`INV-DIRECT-01` / `INV-CODEX-SLOT-01` / `INV-SKILL-SCOPE-01` / `INV-SKILL-ADOPT-01`）的前提下，将永久灵魂宪章（`Apple 原生静谧质感 × 顶级云服务自治自愈`）融入五大日常无感闭环：
   1. **静谧自治自愈守护（`AmbientAutopilotEngine`）**：接入 `NWPathMonitor` 网络恢复与 `NSWorkspace.didWakeNotification` 系统唤醒监听，使用 `lstat` + `O_NOFOLLOW` + `fchmod` 无感自愈 `tracemason-mcp` 软链与 `~/.tracemason` / `Application Support` 本地隐私权限（绝不触碰 `~/.gemini/config/config.json`），串行原子落盘 `0600` 审计流水（`~/.tracemason/autopilot-audit.jsonl`），健康态 L1 零打扰并在设置页支持一键暂停/恢复。
   2. **事件驱动增量知识保鲜与空闲 WAL 维护（`KnowledgeIncrementalSync`）**：真实 `FSEvents` 路径抽取 + 1.5s 防抖（6s 防饥饿上限 + Codex `state_*.sqlite` 优先）驱动单文件增量入库/FTS5 `doc_id` 真清理与 Codex 增量同步（保留 `onDemandTranscriptMarker` 并过滤 `guardian_review`），严格守住 0 跨仓串味硬边界与同 ID 防重复；空闲自动执行非阻塞 `PRAGMA wal_checkpoint(PASSIVE)` + `PRAGMA optimize`；`MCPUsageTelemetry` 仅对 `tm_recall`（排除 `selftest`）统计真实 P50/P95/刷新/查询分段耗时。
