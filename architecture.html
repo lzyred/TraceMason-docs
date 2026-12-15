@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.6 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.7 · 双端系统架构与工程定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -116,7 +116,9 @@
         <a href="sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="design/soul-and-craft-charter.md">灵魂与工程宪章</a>
         <a href="design/adr-005-direct-gateway-codex-migration-skills.md">ADR-005 永久不变量</a>
+        <a href="design/adr-006-sync-space-visibility-acl.md">ADR-006 同步空间隔离</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
         <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
         <a href="versions/v0.0.4/architecture.html">对照 v0.0.4 封板</a>
         <a href="versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
@@ -124,24 +126,25 @@
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.6 全栈架构定稿 · 2026-12-14</span>
+      <span class="ver-pill">v0.0.7 全栈架构定稿 · 2026-12-15</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.6</code> · 灵魂融入——自动化无感体验与自治自愈闭环</h1>
+      <h1>TraceMason <code>v0.0.7</code> · 多客户端同步数据可见性隔离与空间治理（<code>ADR-006</code>）</h1>
       <p>
-        本版在 <code>v0.0.5</code>（含 <code>v0.0.5-fix-2</code> 永久不变量 <code>ADR-005</code>）基础上，将永久灵魂宪章（<a href="design/soul-and-craft-charter.md" style="color:#b7f0df"><code>design/soul-and-craft-charter.md</code></a>）——<strong>「外如 Apple 原生应用般静谧、通透、直觉、润物无声；内如全球顶级云服务（AWS / 阿里云）般秩序井然、默认安全、自治自愈、坚如磐石」</strong>——全面落地为五大无感自治闭环：① <strong>静谧自治自愈守护（<code>AmbientAutopilotEngine</code>）</strong>：接入 <code>NWPathMonitor</code> 网络恢复与 <code>NSWorkspace.didWakeNotification</code> 休眠唤醒监听，无感自愈 <code>tracemason-mcp</code> 软链与 <code>0700</code>/<code>0600</code> 本地隐私权限（绝不触碰 <code>~/.gemini/config/config.json</code>），写入 <code>0600</code> 审计流水并支持一键暂停/开启，健康态零打扰；② <strong>事件驱动增量知识保鲜与空闲 WAL 维护（<code>KnowledgeIncrementalSync</code>）</strong>：<code>FSEvents</code> 真实路径抽取 + 1.5s 防抖触发单文件增量入库/删除与 Codex <code>state_*.sqlite</code> 增量同步，空闲自动执行非阻塞 <code>PRAGMA wal_checkpoint(PASSIVE)</code> + <code>PRAGMA optimize</code>，真实采集 P50/P95/刷新/查询分段遥测；③ <strong>低噪熵预检与 iCloud 级弹性队列（<code>ResilientSyncQueue</code>）</strong>：<code>LocalPrivacyPreScan</code> 融合 Shannon 信息熵与文档/夹具/正则上下文降噪（100% 保持真实高熵密钥检出），瞬断 <code>15s → 300s</code> 指数退避并在唤醒/重连时即时清队；④ <strong>静谧跨端延续建议与 Apple Health 风格 7 日清晰概览</strong>：纯本地 <code>0600</code> 呈现每工作区跨端延续建议（绝不自动写入仓库规则文件）与可折叠 7 日概览卡（零额外胶囊）；⑤ <strong>服务端 <code>GET /api/ops/weekly-digest</code> 与 Web 控制台可折叠静谧概览条</strong>：中英双语、明暗双模与严格 CSP 0 告警通过，新增永久跨栈守卫 <code>V006-AMBIENT-01</code>。
+        本版在 <code>v0.0.6-fix-1</code>（永久宪章与无感自治闭环）之上正式建立 <strong><code>ADR-006</code>（<code>INV-SYNC-ACL-01..04</code>）</strong>：终结单一大公共同步桶，为多客户端云端加密同步引入<strong>默认安全、按空间硬隔离、可控共享通用 Skill</strong>的云级访问控制体系：① <strong>默认私有 + 存量平滑迁入 <code>default</code></strong>：新创建客户端默认 <code>sync_visibility='private'</code>（隔离分区 <code>private:&lt;client_id&gt;</code>），存量设备与历史资产首次升级自动迁入 <code>default</code> 空间并在同目录生成一次性 <code>0600</code> 热备份 <code>device-sync.sqlite3.pre-v007.bak</code>；② <strong>单事务原子复合主键与防存在性探针 CAS</strong>：<code>versions</code> 与 <code>tombstones</code> 升级为空间复合主键 <code>(space_id, id[, revision])</code> 与 <code>(space_id, id)</code>，引入 <code>chunk_refs</code> + <code>staged_chunks</code>（24h TTL）+ 64-hex 路径与文件白名单校验，杜绝跨空间 IDOR、CAS 存在性探测与任意块删除；③ <strong>仅限管理员显式开启的跨空间只读共享 <code>Skill</code></strong>：非 Skill 资产返回 <code>400 sharing_skills_only</code>，跨空间返回自动剥离来源设备名、私有空间 <code>client_id</code> 与项目工作区，消费端无冲突另存本空间副本；④ <strong>同空间 <code>scope=machine</code> 属主写保护</strong>：同空间非属主写删返回 <code>403 machine_owner_required</code>；⑤ <strong>控制面/数据面解耦</strong>：<code>backup/routes.py</code>（254L）与 <code>backup/admin_routes.py</code>（315L）分离，全栈通过 17/17 跨栈红队守卫（含 <code>V007-SYNC-ACL-01</code>）、31/31 全栈动态探针（含 <code>SYNC-ACL-01/02</code>）、94/94 服务端单测、6/6 macOS 客户端测试与 6 角色评审板零遗留清零。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">AmbientAutopilot · NWPathMonitor + Wake 自愈 · 0600 审计</span>
-        <span class="hero-tag">FSEvents 1.5s 增量索引 · 空闲 WAL Checkpoint · P50/P95 遥测</span>
-        <span class="hero-tag">Shannon 熵降噪 PreScan · 15s→300s 弹性队列</span>
-        <span class="hero-tag">纯本地跨端延续 · 双端 7 日静谧概览（/api/ops/weekly-digest）</span>
-        <span class="hero-tag">100% 兼容 v0.0.5-fix-2 数据卷 · ADR-005 &amp; V006-AMBIENT-01 全绿</span>
+        <span class="hero-tag">ADR-006 · INV-SYNC-ACL-01..04 永久守卫</span>
+        <span class="hero-tag">新设备默认 Private · 存量 0600 热备份平滑迁入 default</span>
+        <span class="hero-tag">防探针 CAS（chunk_refs + staged_chunks 24h TTL）</span>
+        <span class="hero-tag">仅限 Skill 跨空间只读共享 + 全量脱敏</span>
+        <span class="hero-tag">scope=machine 同空间属主写保护 · 0 新增胶囊</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v007-upgrades">00C. v0.0.7 多客户端同步可见性隔离（ADR-006）</a>
       <a href="#sec-v006-upgrades">00B. v0.0.6 自动化无感体验与自治自愈</a>
       <a href="#sec-v005-upgrades">00A. v0.0.5 灵魂宪章、云级解耦与双端克制美学</a>
       <a href="#sec-v004-upgrades">00. v0.0.4 跨端 MCP 实时召回与热接力</a>
@@ -157,6 +160,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 00C: v0.0.7 MULTI-CLIENT SYNC VISIBILITY ISOLATION (ADR-006) -->
+    <section id="sec-v007-upgrades" class="card">
+      <h2>00C. <code>v0.0.7</code> 多客户端同步数据可见性隔离与空间治理（<code>ADR-006</code>） <small>v0.0.7 新增核心章</small></h2>
+      <p class="lead">
+        正式采纳永久架构决策 <a href="design/adr-006-sync-space-visibility-acl.md"><code>ADR-006</code></a>（<code>INV-SYNC-ACL-01..04</code>）与跨栈守卫 <code>V007-SYNC-ACL-01</code>，将「默认私有、按空间硬隔离、仅 Skill 可控只读共享、同空间 <code>scope=machine</code> 属主写保护」贯彻到全链路数据面与控制面。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 默认私有与命名同步空间治理（<code>accounts/spaces.py</code>）</strong>
+          新创建客户端默认 <code>sync_visibility='private'</code>（后端派生不可伪造分区 <code>private:&lt;client_id&gt;</code>）；存量已配对设备与历史云端资产自动平滑迁入 <code>default</code> 空间，并在迁移前由 <code>backup/migrations.py</code> 自动生成一次性 <code>0600</code> 热备份 <code>device-sync.sqlite3.pre-v007.bak</code>。支持 <code>GET/POST/DELETE /api/sync-spaces</code> 与设备非破坏性切换空间。
+        </div>
+        <div class="box">
+          <strong>2. 空间复合主键与防存在性探针 CAS（<code>backup/{migrations,store,asset_service}.py</code>）</strong>
+          单事务原子重构 <code>versions</code>（<code>PRIMARY KEY(space_id, id, revision)</code>）与 <code>tombstones</code>（<code>PRIMARY KEY(space_id, id)</code>），不同空间同名资产互不冲突；建立 <code>chunk_refs</code> + <code>staged_chunks</code>（24h TTL 保护）归属表，严格校验 <code>files[*].chunks</code> 白名单与 64-hex 路径，杜绝跨空间 CAS <code>HEAD/GET</code> 探测、<code>sha256</code> 注入与路径穿越。
+        </div>
+        <div class="box">
+          <strong>3. 跨空间只读共享 <code>Skill</code> 与 <code>scope=machine</code> 属主写保护（<code>backup/acl.py</code>）</strong>
+          管理员可在 Web Skill Hub 对单个 <code>Skill</code> 开关跨空间只读共享（非 Skill 或 <code>scope=machine</code> 返回 <code>400 sharing_skills_only</code>），跨空间分发时自动抹除来源设备名、私有空间 <code>client_id</code> 与项目工作区并在服务端确定性去重；同空间 <code>scope=machine</code> 资产在 <code>BEGIN IMMEDIATE</code> 事务内强校验属主，非属主写/删返回 <code>403 machine_owner_required</code>。
+        </div>
+        <div class="box">
+          <strong>4. 双端克制 UX 与控制面/数据面解耦</strong>
+          服务端将 <code>backup/routes.py</code>（纯数据面 <code>/sync/*</code>，254L）与 <code>backup/admin_routes.py</code>（控制面 <code>/api/backup/*</code>，315L）清晰分离；Web 控制台新增客户端隔离策略抽屉与 Sync Hub 空间筛选/共享开关（中英双语 0 漏译、0 告警）；macOS Client Mini 在设置页以 L1 静谧单行展示本机同步范围（0 新增 <code>TMBadge</code>），对只读项自动隐藏删除按钮并支持无冲突另存为本空间副本。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 00B: v0.0.6 AMBIENT ZERO-FRICTION EXPERIENCE -->
     <section id="sec-v006-upgrades" class="card">

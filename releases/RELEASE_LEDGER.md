@@ -1,8 +1,8 @@
 # TraceMason 已发布版本总台账（三仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-14  
+> **更新时间**：2026-12-15  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新维护封板**：`v0.0.6-fix-1`（`build 61`，基于 `v0.0.6`） · **历史封板基线**：`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新正式封板**：`v0.0.7`（`build 62`） · **历史封板基线**：`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -19,7 +19,8 @@
 | **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
 | **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
 | **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `b44da99` | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
-| **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `2b9d007`（`build 61`） | `fix/v0.0.6-fix-1`（见 `v0.0.6-fix-1` Tag） | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 当前维护封板 |
+| **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `2b9d007`（`build 61`） | `d34fb54` | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
+| **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `68d6cc0`（`build 62`） | `release/v0.0.7`（见 `v0.0.7` Tag） | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 当前正式封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -27,7 +28,25 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0E. `v0.0.6-fix-1`（当前维护封板 · 2026-12-14，基于 `v0.0.6`，静谧无感闭环加固与零告警补丁）
+### 0F. `v0.0.7`（当前正式封板 · 2026-12-15，多客户端同步数据可见性隔离、空间治理与跨空间只读共享技能 · ADR-006）
+- **版本定位**：落实 [ADR-006](../design/adr-006-sync-space-visibility-acl.md) 四项永久不变量（`INV-SYNC-ACL-01..04`）与[产品设计规范](../design/v0.0.7-sync-visibility-design.md)，在不破坏既有设备同步习惯的前提下，交付云级多客户端同步数据可见性隔离与空间治理闭环：
+  1. **新设备默认私密 + 老设备单事务原子平滑升级（`INV-SYNC-ACL-01`）**：新配对/新建客户端默认 `sync_visibility=private`（专属空间 `private:<client_id>`，彼此完全不可见）；既有设备与历史资产首次升级前先以 `0600` 权限落盘 `/data/device-sync.sqlite3.pre-v007.bak` 热备份，再通过单 `BEGIN IMMEDIATE` 事务原子迁移至 `default` 空间并回填 `chunk_refs`。
+  2. **空间级复合主键与抗探测 CAS（`INV-SYNC-ACL-02`）**：解耦控制面 `backup/admin_routes.py`（315L）与数据面 `backup/routes.py`（254L）+ `acl.py` + `migrations.py`；`versions` / `tombstones` 升级为 `space_id` 复合主键，新增 `chunk_refs` 归属表、`staged_chunks` 24h TTL 暂存表与严格 64-hex/文件清单白名单校验，封堵跨空间目录枚举、直接 ID 越权与 CAS 分片探测（统一 `404`）。
+  3. **管理员可控跨空间只读共享 Skill（`INV-SYNC-ACL-03`）**：仅管理员可在 Web 同步中心切换 Skill 的跨空间只读共享（自动清洗 `private:*` / `project` / `category` 隐私元数据并按 `(updated, revision, space_id)` 确定性去重）；消费端拉取只读（`HEAD 404` / `GET 200`）、隐藏云端删键并在本地编辑后自动以 `base=0` 克隆至己方空间演进；源空间所有者保有完整读写删权限。
+  4. **同空间本机隔离写保护与原子删除防竞态（`INV-SYNC-ACL-04`）**：同空间内 `scope=machine` 资产仅归属 `machine_id` 可写可删（越权返回 `403` 且零泄露归属机 ID），删除前校验通过 `store_lock` 内原子 `pre_delete_check` 回调彻底消除 TOCTOU 竞态。
+  5. **双端克制体验与全量防退化守卫（`V007-SYNC-ACL-01`）**：Web 控制台补齐空间管理、客户端抽屉可见性/空间切换与同步中心空间筛选（UI / 人体工学 / 双语 `0` 告警）；macOS Client Mini L1 仅增加 1 行静谧空间范围提示（`TMBadge` 保持 `38 ≤ 48`）与 `spaceID` 绑定的 `SyncReceipt`；新增跨栈永久守卫 `V007-SYNC-ACL-01`（`17/17 PASS`）及实时双客户端隔离探针 `SYNC-ACL-01/02`（`31/31 PASS`）。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.7-build62-macOS-universal.dmg`（`14M`，`build 62`）
+  - SHA-256：`b96507217444d47e0cab993f185c820f0e073e9e4b96e8ab9579fe9302b689eb`
+- **Server Docker 镜像**：
+  - 镜像：`tracemason:v0.0.7`
+  - Digest：`sha256:38cd38222022c4fc57d26060267d27e3868cd4bed0f68e110ff2699f0a7a0373`（`running (healthy)`）
+- **门禁与真机实绩**：
+  - **门禁**：Track A `15/15 PASS`（`0` 告警，含 `TraceMason-Service 94/94`、`TraceMason-App 6/6` 0 编译告警、`Live HTTPS C/S E2E + --require-sync`、`TraceMason-docs 26/26`）+ 跨栈红队 `17/17 PASS`（含 `V007-SYNC-ACL-01`）+ 动态运行时探针 `31/31 PASS · 0 SKIP · CLEAN`（含真机 `SYNC-ACL-01/02`）+ 预锁验收标准 `18/18 PASS · SIGNED OFF` + Track B 6 角色联合评审全部 P0/P1/P2 零延期清零（6/6 `GO`）+ 11 张 2× Retina 双端实图人工验片通过。
+  - **真机平滑升级回执**：线上容器由 `v0.0.6` 升级 `v0.0.7` 自动落盘 `/data/device-sync.sqlite3.pre-v007.bak`（`0600`，`1,179,648` B），既有设备 `jq's MacBook Pro` 自动归属 `('space', 'default')`，**`151` 项资产 / `644` 条历史版本 / `4,004` 条 `chunk_refs`** 100% 零损耗继承；真机安装 `build 62` 后 `codesign --verify --deep --strict` OK、`lipo` `x86_64 arm64`、`MCP_UI_FRAMEWORKS=0`、`:18769 = 0`、服务端实时遥测 `0.0.7 / build 62 / direct_tls`。
+- **关联文档**：[v0.0.7 发布说明](v0.0.7-release-notes.md) · [v0.0.7 测试报告](../acceptance/v0.0.7-test-report.md) · [v0.0.7 封板签收](../acceptance/v0.0.7-release-signoff.md) · [v0.0.7 预锁验收标准](../acceptance/v0.0.7-acceptance-criteria.md) · [ADR-006](../design/adr-006-sync-space-visibility-acl.md) · [v0.0.7 冻结快照](../versions/v0.0.7/architecture.html)
+
+### 0E. `v0.0.6-fix-1`（历史维护封板 · 2026-12-14，基于 `v0.0.6`，静谧无感闭环加固与零告警补丁）
 - **修补定位**：在不改动已冻结 `v0.0.6` 标签、`TraceMason-Service` 镜像与历史快照的前提下，针对 `v0.0.6` 封板后自查梳理出的 5 项高价值工程与体验缺口落地闭环加固：
   1. **Claude Code Auto Memory 1.5s 增量保鲜（`KnowledgeIncrementalSync.swift`）**：新增 `resolveClaudeMemoryWorkspace` 对 `~/.claude/projects/<encoded>/memory/*.md` 实现 O(1) 已知工作区精准映射，严格拒绝将未匹配目录降级为 `global`（永久守住 `0 串味` 隔离硬边界）。
   2. **`session-index.sqlite3` 空闲 WAL 养护与 `0600` 加固（`AmbientAutopilotEngine.swift` + `KnowledgeIncrementalSync.swift`）**：将本机 109 MB+ 会话索引库（含 `-wal` / `-shm`）纳入 `O_NOFOLLOW` + `fchmod 0600` 自愈清单与非阻塞空闲 `PRAGMA wal_checkpoint(PASSIVE)` + `PRAGMA optimize` 养护（真机上线即在 `15ms` 内无感归并 `365` 页 WAL，WAL 体积降至 `28K` 且健康态零弹窗打扰）。

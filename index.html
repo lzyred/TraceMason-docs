@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.6 · 统一文档与原型门户</title>
+  <title>TraceMason v0.0.7 · 统一文档与原型门户</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -345,8 +345,8 @@
   <header class="portal-bar">
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
-      <span>TraceMason v0.0.6</span>
-      <span id="active-ver-badge" class="pill current">v0.0.6 当前定稿</span>
+      <span>TraceMason v0.0.7</span>
+      <span id="active-ver-badge" class="pill current">v0.0.7 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -364,7 +364,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.6</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.7</button>
   </div>
 
   <main class="portal-stage">
@@ -374,7 +374,7 @@
     <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
       <div class="container">
         <div class="hero-card">
-          <h1>专题设计规范、演进路线与验收回执（v0.0.6）</h1>
+          <h1>专题设计规范、演进路线与验收回执（v0.0.7）</h1>
           <p>收录 TraceMason 灵魂与工程宪章、<code>v0.0.3</code>–<code>v0.3.0</code> 个人智能体演进规范、历代产品设计总规范、五大专题技术规范、三仓 Tag 总台账及全量自动化验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
         </div>
         <div class="section-head">
@@ -389,7 +389,7 @@
       <div class="container">
         <div class="hero-card">
           <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
-          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.6</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
+          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.7</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
         </div>
 
         <div class="section-head">
@@ -466,18 +466,34 @@
     (function () {
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
-        release: 'v0.0.6',
-        current: 'v0.0.6',
-        updatedAt: '2026-12-14',
+        release: 'v0.0.7',
+        current: 'v0.0.7',
+        updatedAt: '2026-12-15',
         versions: [
           {
-            id: 'v0.0.6',
-            label: 'v0.0.6（当前版本 · 灵魂融入——自动化无感体验、自治自愈与双端 7 日静谧概览）',
+            id: 'v0.0.7',
+            label: 'v0.0.7（当前版本 · 多客户端同步数据可见性隔离、空间治理与防探针 CAS · ADR-006）',
             status: 'current',
-            date: '2026-12-14',
-            gitBase: 'v0.0.6',
+            date: '2026-12-15',
+            gitBase: 'v0.0.7',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
+            summary: '在 v0.0.6-fix-1 永久宪章与静谧自治闭环基础上正式确立 ADR-006（INV-SYNC-ACL-01..04）：新客户端默认仅本机私有（private），存量设备与历史云端资产首次升级自动生成 0600 一次性热备份（device-sync.sqlite3.pre-v007.bak）并原子迁入 default 空间；versions 与 tombstones 升级为空间复合主键；建立 chunk_refs + staged_chunks（24h TTL）防探针 CAS 与严格文件白名单；支持管理员显式开启跨空间只读共享 Skill（自动抹除来源设备、私有空间 client_id 与项目工作区）；强化同空间 scope=machine 属主写保护与控制面/数据面解耦。',
+            highlights: [
+              '默认私有与命名同步空间治理（accounts/spaces.py）：新创建客户端默认仅本机私有（private:<client_id>），存量设备与历史资产零感知迁入 default 空间并自动生成 0600 热备份',
+              '单事务原子复合主键与防探针 CAS（backup/{migrations,store,asset_service}.py）：杜绝跨空间 IDOR、HEAD/GET 存在性探针、files[].sha256 注入与路径穿越，24h staged_chunks TTL 保护长传',
+              '仅限 Skill 跨空间只读共享与同空间 scope=machine 属主写保护（backup/acl.py）：自动脱敏来源设备/私有空间 ID/项目工作区，服务端确定性去重，同空间异机写删返回 403 machine_owner_required',
+              '控制面/数据面分离与双端克制 UX：backup/routes.py（254L）与 backup/admin_routes.py（315L）分离，Web 客户端隔离抽屉与 Sync Hub 空间筛选/共享全双语 0 漏译，macOS 客户端 0 新增胶囊并支持共享技能无冲突另存本空间'
+            ]
+          },
+          {
+            id: 'v0.0.6',
+            label: 'v0.0.6（历史封板 · 灵魂融入——自动化无感体验、自治自愈与双端 7 日静谧概览 · 含 v0.0.6-fix-1）',
+            status: 'archived',
+            date: '2026-12-14',
+            gitBase: 'v0.0.6',
+            prototypeUrl: 'versions/v0.0.6/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.6/architecture.html',
             summary: '在 v0.0.5-fix-2 永久架构底座上将「Apple 原生静谧 × 顶级云服务自治自愈」全面落地为五大无感闭环：NWPathMonitor + 系统唤醒静谧自愈守护与 0600 审计流水（一键暂停/开启）、FSEvents 1.5s 增量知识保鲜与空闲非阻塞 WAL 维护 + P50/P95 真实遥测、Shannon 熵低噪上下文隐私预检与 15s→300s 弹性退避同步队列、纯本地 0600 跨端延续建议与双端 Apple Health 风格 7 日静谧概览（客户端 CalmDigestCardView + 服务端 GET /api/ops/weekly-digest 与 Web 可折叠概览条）。',
             highlights: [
               '静谧自治守护（AmbientAutopilotEngine）：监听网络恢复与休眠唤醒，无感自愈 tracemason-mcp 软链与 0700/0600 权限（绝不触碰 ~/.gemini/config/config.json），落盘 0600 审计流水，健康态零打扰并支持一键暂停/恢复',
@@ -639,9 +655,15 @@
         ],
         specs: [
           { title: 'TraceMason 灵魂与工程宪章（v0.0.5+ 永久规范）', url: 'design/soul-and-craft-charter.md', category: '规划' },
+          { title: 'ADR-006 永久架构不变量（多客户端同步空间隔离 / 防探针 CAS / 共享只读技能）', url: 'design/adr-006-sync-space-visibility-acl.md', category: '规范' },
+          { title: 'v0.0.7 产品设计规范：多客户端同步数据可见性隔离与空间治理', url: 'design/v0.0.7-sync-visibility-design.md', category: '规划' },
+          { title: 'v0.0.7 锁定验收标准与安全攻击矩阵签收表', url: 'acceptance/v0.0.7-acceptance-criteria.md', category: '验收' },
           { title: 'ADR-005 永久架构不变量（直连网关 / Codex 托管迁移 / 技能矩阵）', url: 'design/adr-005-direct-gateway-codex-migration-skills.md', category: '规范' },
           { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md', category: '规划' },
-          { title: '三仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.6）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: '三仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.7）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: 'v0.0.7 中英双语发布说明（Release Notes）', url: 'releases/v0.0.7-release-notes.md', category: '交付' },
+          { title: 'v0.0.7 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.7-test-report.md', category: '验收' },
+          { title: 'v0.0.7 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.7-release-signoff.md', category: '验收' },
           { title: 'v0.0.6 中英双语发布说明（Release Notes）', url: 'releases/v0.0.6-release-notes.md', category: '交付' },
           { title: 'v0.0.6 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.6-test-report.md', category: '验收' },
           { title: 'v0.0.6 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.6-release-signoff.md', category: '验收' },
