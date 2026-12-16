@@ -2,54 +2,56 @@
   "product": "TraceMason",
   "release": "v0.0.7",
   "current": "v0.0.7",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "versions": [
     {
       "id": "v0.0.7",
-      "label": "v0.0.7（当前版本 · 多客户端同步数据可见性隔离、空间治理、抗探测 CAS 与跨空间只读共享技能 · ADR-006）",
+      "label": "v0.0.7（当前版本 · 多客户端同步数据可见性隔离、空间治理、抗探测 CAS 与跨空间只读共享技能 · ADR-006 · 含 v0.0.7-fix-1）",
       "status": "current",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "gitBase": "v0.0.7",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
-      "summary": "落实 ADR-006 四项永久不变量（INV-SYNC-ACL-01..04），在不改变老设备同步体验、零停机平滑升级的前提下，为 TraceMason 补齐云级多客户端同步数据可见性隔离与空间治理闭环：① 默认私密 + 平滑升级：新注册客户端默认归属专属隔离空间 private:<client_id>（彼此完全不可见），历史设备与既有同步资产在服务端首次启动时通过单事务原子迁移自动归属 default 空间，迁移前强制落盘 0600 SQLite 热备份（device-sync.sqlite3.pre-v007.bak）；② 空间级复合主键与抗探测 CAS：versions / tombstones 升级为 space_id 复合主键，新增 chunk_refs 空间归属表与 24 小时 staged_chunks 暂存表，严格校验 64 位十六进制 SHA-256 并只以服务端验证后的分片引用入表，阻断跨空间目录枚举、直接 ID 越权读写与 CAS 分片探测（统一返回 404）；③ 管理员可控跨空间只读共享 Skill 与同空间归属护栏：仅管理员可通过 /api/backup/skills/share 标记 Skill 为全站只读共享（自动剔除来源空间/项目/分类隐私元数据，消费端可一键克隆至己方空间演进，严禁覆盖或删云端源技能）；同空间内 scope=machine 资产仅归属设备可写可删；④ 双端静谧治理界面：Server Web Console 新增空间管理、客户端同步可见性抽屉配置、同步中心空间筛选与 Skill 一键共享/取消共享，macOS Client Mini 以 L1 一行克制提示呈现当前同步范围（0 新增胶囊）并在跨空间只读技能与归属校验失败时提供自然中英双语引导。",
+      "summary": "落实 ADR-006 四项永久不变量（INV-SYNC-ACL-01..04），在不改变老设备同步体验、零停机平滑升级的前提下，为 TraceMason 补齐云级多客户端同步数据可见性隔离与空间治理闭环：① 默认私密 + 平滑升级：新注册客户端默认归属专属隔离空间 private:<client_id>（彼此完全不可见），历史设备与既有同步资产在服务端首次启动时通过单事务原子迁移自动归属 default 空间，迁移前强制落盘 0600 SQLite 热备份（device-sync.sqlite3.pre-v007.bak）；② 空间级复合主键与抗探测 CAS：versions / tombstones 升级为 space_id 复合主键，新增 chunk_refs 空间归属表与 24 小时 staged_chunks 暂存表，严格校验 64 位十六进制 SHA-256 并只以服务端验证后的分片引用入表，阻断跨空间目录枚举、直接 ID 越权读写与 CAS 分片探测（统一返回 404）；③ 管理员可控跨空间只读共享 Skill 与同空间归属护栏：仅管理员可通过 PUT /api/backup/skills/{id}/sharing 标记 Skill 为全站只读共享（自动剔除来源空间/项目/分类隐私元数据，消费端可一键克隆至己方空间演进，严禁覆盖或删云端源技能）；同空间内 scope=machine 资产仅归属设备可写可删；④ 双端静谧治理界面：Server Web Console 新增同步空间管理抽屉（创建/展示统计/占用保护删除）、客户端同步可见性抽屉配置、同步中心按空间联动 KPI/CAS/Facet 筛选、仅看跨空间共享开关与 Skill 一键共享/取消共享，macOS Client Mini 以 L1 一行克制提示呈现当前同步范围（0 新增胶囊，随心跳自动刷新）并在跨空间只读技能与归属校验失败时提供自然中英双语引导。",
       "highlights": [
         "新设备默认私密 + 老设备平滑升级（INV-SYNC-ACL-01）：新注册客户端默认 sync_visibility=private（独立隔离空间 private:<client_id>）；历史设备与既有全量资产通过单 BEGIN IMMEDIATE 事务幂等迁移至 default 空间，并在迁移前先以 0600 权限落盘 device-sync.sqlite3.pre-v007.bak 热备份（实机 151 项 / 644 版本 / 4,004 chunk_refs 零损耗继承）",
         "空间级复合主键与抗探测 CAS（INV-SYNC-ACL-02）：将 backup/routes.py 解耦为控制面 admin_routes.py（315L）与数据面 routes.py（254L）+ acl.py + migrations.py；新增 chunk_refs 空间归属表、staged_chunks 24h TTL 暂存表与严格 64-hex/白名单文件校验，彻底封堵跨空间 catalog 枚举、跨空间 ID 越权读写与 CAS HEAD/GET 探测（统一 404，仅允许显式授权只读共享 Skill 的分片 GET 200 / HEAD 404）",
         "管理员可控跨空间只读共享 Skill（INV-SYNC-ACL-03）：管理员可在同步中心为指定 Skill 开启/取消跨空间只读共享，服务端按 (updated, revision, space_id) 确定性去重并清洗来源空间与项目隐私元数据；消费端拉取只读，编辑后自动以 base=0 克隆演进至己方空间且隐藏云端删除按钮，源空间所有者仍保有完整读写删权限",
         "同空间本机隔离写保护与事务级防竞态（INV-SYNC-ACL-04）：同空间内 scope=machine（McpProfile / CLAUDE.local.md 等）强制校验 machine_id 归属（越权返回 403 且不泄露归属机器 ID），删除路径通过 store_lock 内原子 pre_delete_check 回调彻底消除 TOCTOU 竞态",
-        "双端 Apple 克制 × Cloudscape 秩序体验与永久守卫（V007-SYNC-ACL-01）：Web 控制台补齐空间管理、客户端抽屉可见性/空间切换与同步中心空间筛选（UI/人体工学/双语全量 0 告警）；macOS Client Mini L1 仅添 1 行克制范围提示（TMBadge 保持 38 ≤ 48），SyncReceipt 绑定 spaceID 防止切空间静默跳过同步；新增跨栈永久守卫 V007-SYNC-ACL-01（17/17 PASS）与实时运行时双客户端隔离探针 SYNC-ACL-01/02（31/31 PASS）"
+        "双端 Apple 克制 × Cloudscape 秩序体验与永久守卫（V007-SYNC-ACL-01）：Web 控制台补齐空间管理、客户端抽屉可见性/空间切换与同步中心空间筛选（UI/人体工学/双语全量 0 告警）；macOS Client Mini L1 仅添 1 行克制范围提示（TMBadge 保持 38 ≤ 48），SyncReceipt 绑定 spaceID 防止切空间静默跳过同步；新增跨栈永久守卫 V007-SYNC-ACL-01（17/17 PASS）与实时运行时双客户端隔离探针 SYNC-ACL-01/02（31/31 PASS）",
+        "维护补丁 v0.0.7-fix-1（build 63 · 逻辑闭环与前后端全量接通）：① 修复跨空间共享项目技能（tool=project）因脱敏移除 project 导致客户端 manifest() 校验失败的 P0 缺陷（服务端下发 shared_source_id 并在保留零项目泄露下完成验签）；② 补齐 E2EE 跨空间共享密钥契约（共享接口返回 e2ee/key_fingerprint，Web 端开启时提示相同恢复口令前提，客户端列表标示口令匹配态且解密不匹配时给出双语操作引导）；③ 为安装后的只读共享技能落盘 isSharedOrigin + plainFilesDigest 基线回执，彻底解决 15s 后被 AutoBackupEngine 误反传遮蔽源更新的逻辑回路（仅用户实际修改后再以 base=0 克隆至己方空间）；④ 将 sync_visibility / sync_space / effective_space / allow_shared_skills 纳入 /device/heartbeat 并实时刷新 macOS UI；⑤ 在客户端管理与同步中心双入口落位完整「同步空间管理」抽屉（含自定义显示名创建、设备/资产计数、使用中禁用与二步确认删除，消除先建空间后校验失败留孤儿空间缺陷）；⑥ 同步中心切空间全面联动顶部 KPI、chunk_refs 空间级 CAS 字节数、空间级 Facets 工具计数、?space_id= 深链及「仅看跨空间共享」筛选开关；⑦ 收紧旧回执缺失 spaceID 时的跳过校验并消除同名设备重复叠加迁移前历史计数"
       ],
       "repos": {
         "TraceMason-Service": {
-          "branch": "release/v0.0.7",
-          "tag": "v0.0.7",
-          "commit": "80b487e"
+          "branch": "fix/v0.0.7-fix-1",
+          "tag": "v0.0.7-fix-1",
+          "commit": "447b612"
         },
         "TraceMason-App": {
-          "branch": "release/v0.0.7",
-          "tag": "v0.0.7",
-          "commit": "68d6cc0",
-          "build": 62
+          "branch": "fix/v0.0.7-fix-1",
+          "tag": "v0.0.7-fix-1",
+          "commit": "1e24a05",
+          "build": 63
         },
         "TraceMason-docs": {
-          "branch": "release/v0.0.7",
-          "tag": "v0.0.7"
+          "branch": "fix/v0.0.7-fix-1",
+          "tag": "v0.0.7-fix-1"
         }
       },
       "artifacts": {
-        "dmg": "TraceMason-Client-Mini-0.0.7-build62-macOS-universal.dmg",
-        "dmgSha256": "b96507217444d47e0cab993f185c820f0e073e9e4b96e8ab9579fe9302b689eb",
-        "dockerImage": "tracemason:v0.0.7",
-        "dockerDigest": "sha256:38cd38222022c4fc57d26060267d27e3868cd4bed0f68e110ff2699f0a7a0373"
+        "dmg": "TraceMason-Client-Mini-0.0.7-build63-macOS-universal.dmg",
+        "dmgSha256": "40d4cdb097142fc2daccd05499dac7dc15a2517728b651f06c1da3ec7ab341a9",
+        "dockerImage": "tracemason:v0.0.7-fix-1",
+        "dockerDigest": "sha256:88beefcb67c08f1e1b125a2bd27ab97ded81cb0073b1107b99768580a07199b2"
       },
-      "summaryEn": "Implements the four permanent ADR-006 invariants (INV-SYNC-ACL-01..04) to deliver cloud-grade multi-client sync data visibility isolation and space governance with zero downtime and lossless upgrade for existing devices: (1) Default-private new clients (`private:<client_id>`) while existing devices and historical sync assets atomically migrate into the `default` space inside a single `BEGIN IMMEDIATE` transaction preceded by a `0600` SQLite hot backup (`device-sync.sqlite3.pre-v007.bak`); (2) Space-scoped composite primary keys (`versions`/`tombstones`), `chunk_refs` space ownership, 24h `staged_chunks` TTL, and strict 64-hex SHA-256 + file-manifest whitelisting that block cross-space catalog enumeration, direct-ID tampering, and CAS chunk probing (uniform `404`); (3) Admin-controlled cross-space read-only Skill sharing (`/api/backup/skills/share`) with source metadata scrubbing, deterministic multi-space deduplication, consumer fork-to-own-space (`base=0`), and intact owner read/write/delete; and (4) Same-space `scope=machine` owner write protection inside atomic `store_lock` transactions plus calm bilingual governance UI across the Server Web Console and macOS Client Mini.",
+      "summaryEn": "Implements the four permanent ADR-006 invariants (INV-SYNC-ACL-01..04) to deliver cloud-grade multi-client sync data visibility isolation and space governance with zero downtime and lossless upgrade for existing devices: (1) Default-private new clients (`private:<client_id>`) while existing devices and historical sync assets atomically migrate into the `default` space inside a single `BEGIN IMMEDIATE` transaction preceded by a `0600` SQLite hot backup (`device-sync.sqlite3.pre-v007.bak`); (2) Space-scoped composite primary keys (`versions`/`tombstones`), `chunk_refs` space ownership, 24h `staged_chunks` TTL, and strict 64-hex SHA-256 + file-manifest whitelisting that block cross-space catalog enumeration, direct-ID tampering, and CAS chunk probing (uniform `404`); (3) Admin-controlled cross-space read-only Skill sharing (`PUT /api/backup/skills/{id}/sharing`) with source metadata scrubbing, deterministic multi-space deduplication, consumer fork-to-own-space (`base=0`), and intact owner read/write/delete; and (4) Same-space `scope=machine` owner write protection inside atomic `store_lock` transactions plus calm bilingual Space Management & governance UI across the Server Web Console and macOS Client Mini.",
       "highlightsEn": [
         "Default-Private New Clients & Smooth Legacy Upgrade (INV-SYNC-ACL-01): Newly registered clients default to `sync_visibility=private` (`private:<client_id>`); existing devices and all historical synced assets migrate atomically in one `BEGIN IMMEDIATE` transaction to the `default` space after creating a `0600` hot backup (`device-sync.sqlite3.pre-v007.bak`) — verified live with 151 items / 644 revisions / 4,004 `chunk_refs` preserved.",
         "Space-Scoped Keys & Anti-Probing CAS (INV-SYNC-ACL-02): Decomposes `backup/routes.py` into Control Plane (`admin_routes.py`, 315L) and Data Plane (`routes.py`, 254L) + `acl.py` + `migrations.py`; enforces `chunk_refs` ownership, 24h `staged_chunks` TTL, strict 64-hex validation, and sanitized manifest file whitelisting to defeat cross-space listing, direct-ID access, and CAS HEAD/GET probing (`404` across spaces; shared Skill chunks `HEAD 404` / `GET 200`).",
         "Admin-Controlled Cross-Space Read-Only Shared Skills (INV-SYNC-ACL-03): Administrators can toggle cross-space read-only sharing per Skill in the Sync Hub; the server deterministically deduplicates shared winners by `(updated, revision, space_id)` and scrubs `private:*` / `project` / `category` metadata; consumers cannot overwrite or cloud-delete shared skills and cleanly fork local edits into their own space (`base=0`) while owners retain full write/delete control.",
         "Same-Space Machine-Owner Write Protection & Atomic Delete Guards (INV-SYNC-ACL-04): Same-space `scope=machine` assets (e.g., `McpProfile`, `CLAUDE.local.md`) reject cross-machine writes/deletes with `403` (zero owner `machine_id` leak), enforced atomically via `pre_delete_check` inside `store_lock` to eliminate TOCTOU races.",
-        "Calm Dual-Surface Governance UI & Permanent Guardrails (V007-SYNC-ACL-01): Adds Web Console space CRUD, client drawer visibility/space assignment, and Sync Hub space filtering (0-warning UI/ergonomics/bilingual audits); adds a single calm L1 sync scope line in macOS Client Mini (0 added `TMBadge`, 38 <= 48) and space-bound `SyncReceipt`; locks in cross-stack guard `V007-SYNC-ACL-01` (17/17 PASS) and live two-client isolation probes `SYNC-ACL-01/02` (31/31 PASS)."
+        "Calm Dual-Surface Governance UI & Permanent Guardrails (V007-SYNC-ACL-01): Adds Web Console Space Management drawer, client drawer visibility/space assignment, and Sync Hub space filtering (0-warning UI/ergonomics/bilingual audits); adds a single calm L1 sync scope line in macOS Client Mini (0 added `TMBadge`, 38 <= 48) and space-bound `SyncReceipt`; locks in cross-stack guard `V007-SYNC-ACL-01` (17/17 PASS) and live two-client isolation probes `SYNC-ACL-01/02` (31/31 PASS).",
+        "Maintenance Release v0.0.7-fix-1 (build 63 · Logic Closure & Full Frontend-Backend Wiring): Fixes P0 install failure for cross-space shared Project Skills via server-signed `shared_source_id` without leaking `project` names; surfaces truthful E2EE recovery-passphrase requirements on both Web share toggles and macOS install/list UI; adds `isSharedOrigin` + `plainFilesDigest` receipt tracking so unmodified installed shared skills never auto-fork or shadow source updates while real local edits still fork cleanly with `base=0`; streams live sync-scope fields in `/device/heartbeat` for automatic macOS UI refresh; ships a complete Sync Space Management drawer (create with custom label, device/asset counts, in-use protection, inline-confirmed delete, zero orphan-space creation) in both Clients and Sync Hub; wires space-scoped KPIs, `chunk_refs` per-space CAS bytes, space-scoped facets, `?space_id=` deep-links, and a Shared-Across-Spaces-Only toggle; tightens legacy receipt `spaceID` matching and removes same-name legacy count double-counting."
       ],
       "upgradeNotes": [
         "100% 向后兼容 v0.0.6 / v0.0.6-fix-1 既有设备与同步数据卷：服务端首次启动前自动以 0600 权限热备份 /data/device-sync.sqlite3.pre-v007.bak，再在单事务内将既有设备与历史资产归属至 default 空间并回填 chunk_refs，老设备升级后同步行为零变化。",

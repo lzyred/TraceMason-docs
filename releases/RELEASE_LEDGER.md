@@ -1,8 +1,8 @@
 # TraceMason 已发布版本总台账（三仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-15  
+> **更新时间**：2026-12-16  
 > **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新正式封板**：`v0.0.7`（`build 62`） · **历史封板基线**：`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新维护封板**：`v0.0.7-fix-1`（`build 63`，基于 `v0.0.7`） · **历史封板基线**：`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -20,7 +20,8 @@
 | **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
 | **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `b44da99` | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
 | **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `2b9d007`（`build 61`） | `d34fb54` | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
-| **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `68d6cc0`（`build 62`） | `release/v0.0.7`（见 `v0.0.7` Tag） | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 当前正式封板 |
+| **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `68d6cc0`（`build 62`） | `385efb3` | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 已冻结（不可变） |
+| **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `1e24a05`（`build 63`） | `fix/v0.0.7-fix-1`（见 `v0.0.7-fix-1` Tag） | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 当前维护封板 |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -28,7 +29,24 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0F. `v0.0.7`（当前正式封板 · 2026-12-15，多客户端同步数据可见性隔离、空间治理与跨空间只读共享技能 · ADR-006）
+### 0G. `v0.0.7-fix-1`（当前维护封板 · 2026-12-16，基于 `v0.0.7`，逻辑闭环修复与前后端全量接通）
+- **修补定位**：在不改动已冻结 `v0.0.7` 标签与不可变快照 `versions/v0.0.7/` 的前提下，针对 `v0.0.7` 逐行复核查出的 4 项逻辑缺陷、3 项前后端未接通/原始聚合与 2 处文档表述失实一次性彻底收口：
+  1. **【P0】修复跨空间共享「项目技能（`tool=project`）」100% 安装失败**：服务端 `backup/acl.py` `scrub_shared_skill_manifest()` 在继续彻底剥离 `project` / `workspace` / `device` / `client_id` 的同时下发服务端验证的 `shared_source_id`，macOS `DeviceSync.manifest()` 对跨空间共享只读技能校验 `shared_source_id == row.id`（同时仍严格拒收伪造不匹配 ID），使跨空间共享项目技能可 100% 安装至统一技能库或指定项目目录。
+  2. **【P1】补齐零知识 E2EE 跨空间共享密钥契约与双端引导**：服务端 `PUT /api/backup/skills/{id}/sharing` 返回 `e2ee` 与 `key_fingerprint`；Web 同步中心开启 E2EE 技能共享时明确提示接收端需配置相同恢复口令；macOS `SyncCrypto.matchesKeyFingerprint` 在云端技能副标题前置提示 `需匹配源恢复口令`，且 `DeviceSync.restore()` 遇到密钥不匹配时抛出明确中英双语恢复口令指引。
+  3. **【P1】根除共享技能安装 15s 后被自动备份反传遮蔽源更新的逻辑回路**：`DeviceSync.restore()` 为跨空间只读技能记录带 `isSharedOrigin=true` 与纯文件哈希 `plainFilesDigest` 的来源基线回执；`AutoBackupEngine` 跳过未修改的共享来源副本（持续接收源空间 `v2`/`v3` 更新），仅当用户本地实际编辑文件后才以 `base=0` 干净克隆进己方空间。
+  4. **【P1】心跳实时同步空间范围变更**：`accounts/clients.py` `heartbeat()` 新增返回 `revision` / `sync_enabled` / `sync_status` / `sync_visibility` / `sync_space` / `effective_space` / `allow_shared_skills`，`GatewayDevice.sendHeartbeat()` 自动检测差异并持久化刷新 macOS 客户端 UI，无需重启 App 或手动刷新。
+  5. **Web 控制台补齐真正的「同步空间管理」抽屉与防孤儿空间创建**：在「客户端管理」（`#manage-spaces`）与「同步中心」（`#hub-manage-spaces`）双入口接入完整 `GET / POST / DELETE /api/sync-spaces` 抽屉（支持自定义显示名新建、设备/资产实时统计、使用中安全禁用与内联二步确认删除）；客户端编辑表单改由 `POST/PATCH /api/clients` 事务内原子建空间，彻底根除校验失败遗留孤儿空间。
+  6. **Hub 按空间全面联动 KPI / CAS / Facets / 深链与「仅看跨空间共享」开关**：`hub.js` 切换空间同步请求 `GET /api/backup/overview?space_id=...`；后端 `store.py` 按 `chunk_refs` 核算单空间真实 CAS 块数与字节数、`asset_service.py` `_compute_facets` 按 `space_id` 过滤工具与设备计数；接入 `#skill-shared-only`（`shared_only=1`）与 `/hub.html?space_id=...` 深链；收紧 `SyncReceipt` 缺 `spaceID` 跳过检查并消除同名设备重复叠加迁移前历史计数。
+  7. **修正文档路径笔误**：将 `manifest.json`、`v0.0.7-release-notes.md` 与 `v0.0.7-release-signoff.md` 中的 `/api/backup/skills/share` 更正为代码实际路由 `PUT /api/backup/skills/{id}/sharing`。
+- **macOS Client Mini Universal DMG (`x86_64` + `arm64`)**：
+  - 文件：`TraceMason-App/dist/TraceMason-Client-Mini-0.0.7-build63-macOS-universal.dmg`（`14M`，`build 63`）
+  - SHA-256：`40d4cdb097142fc2daccd05499dac7dc15a2517728b651f06c1da3ec7ab341a9`
+- **Server Docker 镜像**：
+  - 镜像：`tracemason:v0.0.7-fix-1`
+  - Digest：`sha256:88beefcb67c08f1e1b125a2bd27ab97ded81cb0073b1107b99768580a07199b2`（`running (healthy)`）
+- **门禁与真机实绩**：`TraceMason-Service` `95/95 PASS`、`TraceMason-App` `6/6 PASS`（0 编译告警，含 `live-cs-e2e.py --require-sync` 全量通过）、`audit_cross_stack_and_hygiene.py` `17/17 PASS`、`audit_web_ui.mjs --strict-warnings` `28/28 (0 告警)`、`audit_web_ergonomics.mjs --strict-warnings` `18/18 (0 告警)`、`audit_bilingual_and_interactions.mjs` `14/14 (0 泄露)`、`run_runtime_audit.sh --fail-on-p1` `31/31 PASS · CLEAN`、4 张新增空间管理与 Hub 空间联动 2× Retina 实图人工验片通过；真机上线 `build 63` 后 `codesign --verify --deep --strict` OK、`lipo` `x86_64 arm64`、`MCP_UI_FRAMEWORKS=0`、`:18769 = 0`、线上容器遥测实时确认 `jq's MacBook Pro space default 0.0.7 63 direct_tls`。
+
+### 0F. `v0.0.7`（历史正式封板 · 2026-12-15，多客户端同步数据可见性隔离、空间治理与跨空间只读共享技能 · ADR-006）
 - **版本定位**：落实 [ADR-006](../design/adr-006-sync-space-visibility-acl.md) 四项永久不变量（`INV-SYNC-ACL-01..04`）与[产品设计规范](../design/v0.0.7-sync-visibility-design.md)，在不破坏既有设备同步习惯的前提下，交付云级多客户端同步数据可见性隔离与空间治理闭环：
   1. **新设备默认私密 + 老设备单事务原子平滑升级（`INV-SYNC-ACL-01`）**：新配对/新建客户端默认 `sync_visibility=private`（专属空间 `private:<client_id>`，彼此完全不可见）；既有设备与历史资产首次升级前先以 `0600` 权限落盘 `/data/device-sync.sqlite3.pre-v007.bak` 热备份，再通过单 `BEGIN IMMEDIATE` 事务原子迁移至 `default` 空间并回填 `chunk_refs`。
   2. **空间级复合主键与抗探测 CAS（`INV-SYNC-ACL-02`）**：解耦控制面 `backup/admin_routes.py`（315L）与数据面 `backup/routes.py`（254L）+ `acl.py` + `migrations.py`；`versions` / `tombstones` 升级为 `space_id` 复合主键，新增 `chunk_refs` 归属表、`staged_chunks` 24h TTL 暂存表与严格 64-hex/文件清单白名单校验，封堵跨空间目录枚举、直接 ID 越权与 CAS 分片探测（统一 `404`）。
