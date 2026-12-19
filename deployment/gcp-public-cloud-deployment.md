@@ -13,7 +13,7 @@ flowchart LR
     CF -->|TLS 1.3 :443| UFW["GCP VPC + UFW 防火墙<br/>仅放行 22 / 80 / 443"]
     UFW --> Nginx["Nginx 反向代理<br/>EC-384 Let's Encrypt 证书<br/>直连 IP 444 / TLS 握手丢弃<br/>CF Real-IP + 边缘限流"]
     Nginx -->|HTTP 127.0.0.1:8769<br/>X-Real-IP / X-Forwarded-Proto| App["TraceMason-Service<br/>systemd 非特权沙箱用户 tracemason<br/>Host 白名单 + 双层限流 + HMAC 验签 + 强制 TME1"]
-    Admin["管理员本机浏览器"] -.->|"ssh -L 8769:127.0.0.1:8769 root@gcp"| App
+    Admin["管理员浏览器<br/>https://t.l2do.com/<br/>密码 + 强制 Google Authenticator + 空闲自动登出"] -->|TLS 1.3 :443| CF
     App --> DB[("/var/lib/tracemason<br/>0700 SQLite + 密文 CAS")]
     App --> Key[("/etc/tracemason/keys/master.key<br/>0600 独立密钥目录")]
 ```
@@ -22,7 +22,8 @@ flowchart LR
 
 | 安全维度 | 原始本地/内网默认行为 | 公有云加固方案（已落地并实测验证） |
 | :--- | :--- | :--- |
-| **管理面暴露（`/`、`/api/*`）** | 若直绑公网易暴露登录页与静态资产 | 服务端默认 `cidr_mode=loopback_only`，公网访问 `/` 与 `/api/*` 全部返回 `403 invalid_host`；管理员通过 **SSH 隧道**（`ssh -L 8769:127.0.0.1:8769 root@gcp`）安全访问管理台，公网暴露面为 **0** |
+| **管理面域名访问与强制 2FA（`/`、`/api/*`）** | 仅支持静态 CIDR 或无两步验证密码登录 | 启用 `TRACEMASON_PUBLIC_ADMIN=1` + `TRACEMASON_REQUIRE_ADMIN_TOTP=1`：允许通过 **`https://t.l2do.com/`** 访问管理台，但**首次密码登录后强制引导扫码绑定 Google Authenticator**（未绑定前业务 API 一律 `403 mfa_setup_required`），**第二次及后续登录必须通过 6 位动态验证码**（防重放 + 8 个一次性备用恢复码）；二维码 100% 本地 SVG 生成，密钥以 `master.key` AES-256-GCM 加密落库 |
+| **空闲无操作自动登出** | 仅支持 7 天绝对会话有效期 | 默认 **15 分钟无任何操作自动登出**（支持在 Web 控制台「设置 → Google Authenticator 两步验证与自动登出」热修改 `1–1440` 分钟，即时生效无需重启）；**服务端 + 浏览器跨标签页双端强制**，后台 30s 自动轮询附带 `X-TraceMason-Passive: 1` 绝不延长空闲倒计时 |
 | **未登录状态信息面** | `/api/admin/status` 返回 `allowed_cidrs` 与 `admin_user` | 未认证响应严格最小化，不暴露白名单 CIDR 与管理员用户名；新增零信息泄露健康探针 `GET /healthz`（仅返回 `{"status":"ok"}`） |
 | **传输加密（HTTPS）** | 仅直启 `--auto-tls` 时开启远程 HTTPS 强制；客户端未拦截远程明文 `http://` | 服务端新增 `TRACEMASON_ENFORCE_REMOTE_HTTPS=1`（反代模式下自动生效），非 HTTPS 返回 `426` + HSTS `max-age=31536000; includeSubDomains`；`TraceMasonOne` 客户端前置 `assertSecureServerUrl` 强拦非回环 `http://`、URL 内嵌凭据与 `3xx` 重定向 |
 | **直连 IP 与 Host 伪造** | 依赖默认路由 | Nginx 默认 `:80` 直接 `return 444;`、默认 `:443` 启用 `ssl_reject_handshake on;`（不泄露域名证书）；服务端强制校验 `TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost`（非法 Host 返回 `421`） |
@@ -112,6 +113,8 @@ TRACEMASON_TRUST_PROXY_HEADERS=1
 TRACEMASON_ENFORCE_REMOTE_HTTPS=1
 TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost
 TRACEMASON_PUBLIC_BASE_URL=https://t.l2do.com
+TRACEMASON_PUBLIC_ADMIN=1
+TRACEMASON_REQUIRE_ADMIN_TOTP=1
 TRACEMASON_REQUIRE_E2EE=1
 # 默认“有签名即严格验签（防篡改/防重放）”，若全部客户端已升级至支持 HMAC 签名的版本，建议设为 1 拒绝无签名请求
 TRACEMASON_REQUIRE_SIGNED_CONTROL=0
@@ -229,26 +232,25 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
 
 ## 4. 管理员安全访问与日常运维
 
-### 4.1 打开管理控制台（零公网暴露推荐方式）
+### 4.1 域名登录与 Google Authenticator 首次绑定
 
-在管理员本机终端建立 SSH 端口转发：
+直接打开 **`https://t.l2do.com/`**：
 
-```bash
-ssh -N -L 8769:127.0.0.1:8769 root@gcp
-```
+1. **首次登录**：输入管理员密码（可通过 SSH 读取 `/etc/tracemason/service.env`）→ 系统自动进入 **「首次登录：绑定 Google Authenticator」** 引导页 → 使用 Google Authenticator 扫码（本地生成 SVG 二维码，不经过任何第三方接口）并输入 6 位动态码完成绑定 → 妥善保存页面展示的 **8 个一次性备用恢复码**。
+2. **第二次及后续登录**：输入密码后必须通过 **Google Authenticator 6 位动态码**（或备用恢复码）验证方可签发会话 Cookie（同一 30 秒动态码防重放）。
+3. **无操作自动登出（默认 15 分钟）**：任意连续 15 分钟无交互（点击/键盘/滚动/操作）自动登出并销毁服务端会话；可在 **「设置 → Google Authenticator 两步验证与自动登出」** 中随时修改为 `1–1440` 分钟（含 `5 / 15 / 30 / 60 分钟` 快捷预设），保存后即时热生效。
 
-随后在本机浏览器打开 **`http://127.0.0.1:8769/`** 即可登录管理控制台（所有复制出的客户端配对地址仍会自动显示 `https://t.l2do.com`）。
-
-查看或修改管理员密码（仅通过 SSH 操作）：
+查看初始密码或手机丢失时紧急重置 Google Authenticator（仅通过 SSH 操作）：
 
 ```bash
-# 查看当前密码（仅 root 可读）
+# 查看初始管理员密码（仅 root 可读）
 ssh root@gcp "grep '^TRACEMASON_ADMIN_PASSWORD=' /etc/tracemason/service.env"
 
-# 如需轮换密码：建议登录管理台在「安全设置」修改密码，或同步更新 service.env 后重启服务
+# 若更换手机且恢复码全部用完：通过 SSH 紧急重置 2FA（会同时吊销全部会话，下次登录重新引导扫码绑定）
+ssh root@gcp "systemctl stop tracemason-service && /opt/tracemason-service/.venv/bin/python /opt/tracemason-service/server.py --reset-admin-totp --data-dir /var/lib/tracemason && systemctl start tracemason-service"
 ```
 
-> **若需仅允许所有新客户端使用强制 HMAC 防重放签名**：当所有已连接设备均为支持 HMAC 签名的客户端版本时，将 `/etc/tracemason/service.env` 中 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 并执行 `systemctl restart tracemason-service`，服务端将拒绝任何未签名的 `/device/*` 与 `/sync/*` 请求。
+> **若需收紧为仅允许带 HMAC 防重放签名客户端**：当所有已连接设备均升级为支持 HMAC 签名的客户端版本时，将 `/etc/tracemason/service.env` 中 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 并执行 `systemctl restart tracemason-service`。
 
 ### 4.2 日常巡检与验证命令
 
@@ -261,9 +263,9 @@ ssh root@gcp "/root/.acme.sh/acme.sh --list && crontab -l"
 
 # 3. 公网安全回归检查
 curl -i https://t.l2do.com/healthz                 # 预期 200 {"status": "ok"} + HSTS + X-Frame-Options: DENY
-curl -I http://t.l2do.com/healthz                  # 预期 308 -> https://t.l2do.com/healthz
-curl -i https://t.l2do.com/                        # 预期 403 invalid_host（管理面零公网暴露）
-curl -i https://t.l2do.com/api/admin/status        # 预期 403 invalid_host
+curl -I http://t.l2do.com/                         # 预期 308 -> https://t.l2do.com/
+curl -s https://t.l2do.com/api/admin/status        # 预期 200，require_totp=true, authenticated=false（不泄露 CIDR/用户名）
+curl -i https://t.l2do.com/api/clients             # 预期 401 admin_auth_required
 curl -m 5 http://<GCP_PUBLIC_IP>/                  # 预期空回复丢弃 (444)
 curl -m 5 -k https://<GCP_PUBLIC_IP>/              # 预期 TLS 握手拒绝 (ssl_reject_handshake)
 ```
@@ -297,10 +299,10 @@ rm -f /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3
 
 - **TLS 证书**：Let's Encrypt (`CN=t.l2do.com`, `Issuer=Let's Encrypt YE2`, `EC-384`), 有效期 `2026-12-18` → `2027-03-18`, `acme.sh` 自动续期 cron 已激活（预计 `2027-02-16` 自动续期）。
 - **端口暴露**：UFW 仅开放 `22/tcp`、`80/tcp`、`443/tcp`；`TraceMason-Service` 严格绑定 `127.0.0.1:8769`。
-- **公网攻击面测试**：
+- **公网攻击面与 2FA 测试**：
   - `https://t.l2do.com/healthz` → `HTTP/2 200 {"status": "ok"}`（携带 HSTS、CSP、`X-Frame-Options: DENY`、`Permissions-Policy`、`X-Request-Id`）。
-  - `http://t.l2do.com/healthz` → `308 Permanent Redirect` 至 HTTPS。
-  - `https://t.l2do.com/` 与 `/api/admin/status` → `403 invalid_host`。
+  - `http://t.l2do.com/` → `308 Permanent Redirect` 至 HTTPS。
+  - `https://t.l2do.com/` → `HTTP/2 200`（未登录页面不注入真实数据）；`https://t.l2do.com/api/admin/status` 返回 `require_totp: true, totp_enabled: false, idle_timeout_minutes: 15, authenticated: false`；`https://t.l2do.com/api/clients` 未登录返回 `401 admin_auth_required`。
   - 直接 IP HTTP → `444` 断开；直接 IP HTTPS → TLS 握手拒绝（`tlsv1 unrecognized name`）。
 - **端到端客户端实网联调（`TraceMasonOne` → `https://t.l2do.com`）**：
   - 设备激活（附带稳定 `device_fingerprint` 遥测与真实公网 IP 记录）：**PASS**
