@@ -1,0 +1,310 @@
+# TraceMason-Service 公有云（GCP）安全部署与运维指南
+
+> **适用域名**：`t.l2do.com` · **部署架构**：`Cloudflare / Public Edge → UFW → Nginx (TLS 1.3 + ACME EC-384) → systemd 沙箱 TraceMason-Service (127.0.0.1:8769)`  
+> **安全定位**：面向公网暴露的零信任传输与控制面隔离方案，遵循 *「默认拒绝、最小暴露、端到端加密、防重放防爆破、管理面零公网暴露」* 原则。
+
+---
+
+## 1. 架构拓扑与零信任分层
+
+```mermaid
+flowchart LR
+    Client["TraceMasonOne / TraceMason-App<br/>HTTPS 强制 + HMAC-SHA256 防重放签名 + TME1 E2EE"] -->|TLS 1.3 :443| CF["DNS / Cloudflare Proxy<br/>(建议 SSL/TLS: Full Strict)"]
+    CF -->|TLS 1.3 :443| UFW["GCP VPC + UFW 防火墙<br/>仅放行 22 / 80 / 443"]
+    UFW --> Nginx["Nginx 反向代理<br/>EC-384 Let's Encrypt 证书<br/>直连 IP 444 / TLS 握手丢弃<br/>CF Real-IP + 边缘限流"]
+    Nginx -->|HTTP 127.0.0.1:8769<br/>X-Real-IP / X-Forwarded-Proto| App["TraceMason-Service<br/>systemd 非特权沙箱用户 tracemason<br/>Host 白名单 + 双层限流 + HMAC 验签 + 强制 TME1"]
+    Admin["管理员本机浏览器"] -.->|"ssh -L 8769:127.0.0.1:8769 root@gcp"| App
+    App --> DB[("/var/lib/tracemason<br/>0700 SQLite + 密文 CAS")]
+    App --> Key[("/etc/tracemason/keys/master.key<br/>0600 独立密钥目录")]
+```
+
+### 核心安全设计清单（公有云加固前后对比）
+
+| 安全维度 | 原始本地/内网默认行为 | 公有云加固方案（已落地并实测验证） |
+| :--- | :--- | :--- |
+| **管理面暴露（`/`、`/api/*`）** | 若直绑公网易暴露登录页与静态资产 | 服务端默认 `cidr_mode=loopback_only`，公网访问 `/` 与 `/api/*` 全部返回 `403 invalid_host`；管理员通过 **SSH 隧道**（`ssh -L 8769:127.0.0.1:8769 root@gcp`）安全访问管理台，公网暴露面为 **0** |
+| **未登录状态信息面** | `/api/admin/status` 返回 `allowed_cidrs` 与 `admin_user` | 未认证响应严格最小化，不暴露白名单 CIDR 与管理员用户名；新增零信息泄露健康探针 `GET /healthz`（仅返回 `{"status":"ok"}`） |
+| **传输加密（HTTPS）** | 仅直启 `--auto-tls` 时开启远程 HTTPS 强制；客户端未拦截远程明文 `http://` | 服务端新增 `TRACEMASON_ENFORCE_REMOTE_HTTPS=1`（反代模式下自动生效），非 HTTPS 返回 `426` + HSTS `max-age=31536000; includeSubDomains`；`TraceMasonOne` 客户端前置 `assertSecureServerUrl` 强拦非回环 `http://`、URL 内嵌凭据与 `3xx` 重定向 |
+| **直连 IP 与 Host 伪造** | 依赖默认路由 | Nginx 默认 `:80` 直接 `return 444;`、默认 `:443` 启用 `ssl_reject_handshake on;`（不泄露域名证书）；服务端强制校验 `TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost`（非法 Host 返回 `421`） |
+| **防重放与防篡改** | 仅校验 Bearer Token | 新增 `RequestSignatureVerifier` + `TraceMasonOne` 自动签名：每次 `/device/*`、`/sync/*` 请求附带 `X-TM-Timestamp`、`X-TM-Nonce`、`X-TM-Signature`（`HMAC-SHA256(SHA256(token), METHOD\nRAW_PATH\nTS\nNONCE\nSHA256(BODY))`），±300 秒窗口 + 有界防重放 Nonce 缓存，防中间篡改与请求重放 |
+| **强制端到端加密（E2EE）** | 允许明文同步块上传 | 服务端启用 `TRACEMASON_REQUIRE_E2EE=1`，同步分块必须以 `TME1` 密文头起头且清单必须携带 `e2ee` 元数据，明文上传直接 `400 e2ee_required` 拒收 |
+| **防爆破与限流** | 仅管理登录有限流 | **Nginx 边缘 + 应用层双层限流**：Nginx 配置 `tm_activate (5r/m)`、`tm_auth (60r/m)`、`tm_data (120r/m)` 与并发连接上限；应用层 `PublicRateLimiter` 按真实客户端 IP 统计 `/device/activate`（5 次/5 分钟）与 Bearer 鉴权失败（20 次/5 分钟），超限返回 `429 + Retry-After` |
+| **真实客户端 IP 还原** | 易误记为 `127.0.0.1` 或被伪造头绕过 | Nginx 配置 Cloudflare 官方 IPv4/IPv6 `set_real_ip_from` + `CF-Connecting-IP`（含每周自动更新脚本 `/etc/cron.weekly/update-cloudflare-realip`）；直连场景下自动忽略伪造 `CF-Connecting-IP`，仅信任 TCP 来源 IP |
+| **进程与文件系统隔离** | 单目录存放代码、数据与密钥 | `systemd` 以无登录权限系统用户 `tracemason` 运行，启用 `ProtectSystem=strict`、`ProtectHome=yes`、`NoNewPrivileges=yes`、`PrivateTmp=yes`、`UMask=0077`；代码 `/opt/tracemason-service` 只读，数据 `/var/lib/tracemason (0700)`，主密钥 `/etc/tracemason/keys/master.key (0600)` 物理分离 |
+
+---
+
+## 2. 宿主机规格与目录约定（GCP 生产实例）
+
+- **操作系统**：Debian GNU/Linux 13 (trixie) `x86_64`
+- **运行环境**：Python 3.13（独立 venv `/opt/tracemason-service/.venv`）、Nginx、UFW、`acme.sh`
+- **对外域名**：`t.l2do.com`（Let's Encrypt **EC-384** 证书，自动续期）
+
+| 路径 | 属主与权限 | 用途说明 |
+| :--- | :--- | :--- |
+| `/opt/tracemason-service` | `root:tracemason` (`0755`) | 服务端代码与 `.venv`（运行用户仅只读，不可改写） |
+| `/var/lib/tracemason` | `tracemason:tracemason` (`0700`) | `accounts.sqlite3`、`sync.sqlite3` 与 `TME1` 加密分块库 |
+| `/etc/tracemason/keys/master.key` | `tracemason:tracemason` (`0600`) | 服务端主加密密钥（**严禁提交到 Git，务必离线冷备**） |
+| `/etc/tracemason/service.env` | `root:tracemason` (`0640`) | 生产环境变量与随机生成的强管理员密码（**严禁泄露**） |
+| `/etc/tracemason/certs/{fullchain,privkey}.pem` | `root:root` (`0644` / `0600`) | `acme.sh` 签发并自动续期安装的 Let's Encrypt EC-384 证书 |
+| `/var/www/acme` | `root:root` (`0755`) | ACME HTTP-01 验证与自动续期专用 webroot |
+| `/etc/nginx/sites-available/t.l2do.com.conf` | `root:root` (`0644`) | 生产 Nginx TLS 1.3 反向代理与直连 IP 丢弃配置 |
+| `/etc/nginx/conf.d/cloudflare-realip.conf` | `root:root` (`0644`) | Cloudflare 官方源站 IP 白名单（每周 cron 自动刷新） |
+| `/etc/nginx/conf.d/tracemason-security.conf` | `root:root` (`0644`) | Nginx 边缘 `limit_req_zone` 与 `limit_conn_zone` 规则 |
+| `/etc/systemd/system/tracemason-service.service` | `root:root` (`0644`) | 沙箱化 `systemd` 守护单元 |
+
+---
+
+## 3. 从零部署步骤（可复现 Runbook）
+
+### 3.1 准备系统依赖与最小权限用户
+
+```bash
+ssh root@gcp
+export DEBIAN_FRONTEND=noninteractive
+apt-get update && apt-get install -y nginx ufw python3-venv python3-pip cron socat curl ca-certificates
+
+id -u tracemason >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin tracemason
+mkdir -p /opt/tracemason-service /var/lib/tracemason /etc/tracemason/keys /etc/tracemason/certs /var/www/acme
+chown tracemason:tracemason /var/lib/tracemason /etc/tracemason/keys
+chmod 0700 /var/lib/tracemason /etc/tracemason/keys
+chown root:tracemason /etc/tracemason && chmod 0750 /etc/tracemason
+chmod 0755 /etc/tracemason/certs /var/www/acme
+```
+
+### 3.2 打包并同步服务端代码（仅运行时目录）
+
+在本机打包并上传：
+
+```bash
+tar -C ./TraceMason-Service \
+  --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
+  -czf /tmp/tracemason-service-deploy.tgz \
+  VERSION requirements.txt server.py errors.py device_sync.py \
+  accounts backup http_api ops privacy provider web
+
+scp /tmp/tracemason-service-deploy.tgz root@gcp:/tmp/
+```
+
+在 GCP 宿主机解压并安装依赖：
+
+```bash
+for d in accounts backup http_api ops privacy provider web; do
+  rm -rf "/opt/tracemason-service/$d"
+done
+tar -xzf /tmp/tracemason-service-deploy.tgz -C /opt/tracemason-service
+rm -f /tmp/tracemason-service-deploy.tgz
+
+python3 -m venv /opt/tracemason-service/.venv
+/opt/tracemason-service/.venv/bin/pip install --upgrade pip
+/opt/tracemason-service/.venv/bin/pip install -r /opt/tracemason-service/requirements.txt
+chown -R root:tracemason /opt/tracemason-service
+chmod -R a+rX,go-w /opt/tracemason-service
+```
+
+### 3.3 写入公有云安全配置 `/etc/tracemason/service.env`
+
+```bash
+ADMIN_PW="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+cat > /etc/tracemason/service.env <<EOF
+TRACEMASON_ADMIN_PASSWORD=${ADMIN_PW}
+TRACEMASON_TRUST_PROXY_HEADERS=1
+TRACEMASON_ENFORCE_REMOTE_HTTPS=1
+TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost
+TRACEMASON_PUBLIC_BASE_URL=https://t.l2do.com
+TRACEMASON_REQUIRE_E2EE=1
+# 默认“有签名即严格验签（防篡改/防重放）”，若全部客户端已升级至支持 HMAC 签名的版本，建议设为 1 拒绝无签名请求
+TRACEMASON_REQUIRE_SIGNED_CONTROL=0
+TRACEMASON_LOGIN_MAX_FAILURES=5
+TRACEMASON_LOGIN_WINDOW_SEC=300
+TRACEMASON_ACTIVATE_MAX_FAILURES=5
+TRACEMASON_AUTH_MAX_FAILURES=20
+TRACEMASON_AUTH_WINDOW_SEC=300
+TRACEMASON_MAX_ADMIN_SESSIONS=16
+TRACEMASON_CLIENT_MAX_MB=32
+EOF
+unset ADMIN_PW
+chown root:tracemason /etc/tracemason/service.env
+chmod 0640 /etc/tracemason/service.env
+```
+
+### 3.4 安装沙箱化 `systemd` 服务
+
+创建 `/etc/systemd/system/tracemason-service.service`：
+
+```ini
+[Unit]
+Description=TraceMason Service (Hardened Local Loopback Daemon)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tracemason
+Group=tracemason
+WorkingDirectory=/opt/tracemason-service
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/tracemason/service.env
+ExecStart=/opt/tracemason-service/.venv/bin/python -B /opt/tracemason-service/server.py --host 127.0.0.1 --port 8769 --data-dir /var/lib/tracemason --master-key-file /etc/tracemason/keys/master.key
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/tracemason /etc/tracemason/keys
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启动并验证回环健康探针：
+
+```bash
+systemctl daemon-reload
+systemctl enable --now tracemason-service
+curl -fsS http://127.0.0.1:8769/healthz
+# 预期输出: {"status": "ok"}
+```
+
+### 3.5 配置防火墙（UFW）与 ACME 证书签发（`acme.sh`）
+
+> [!CAUTION]
+> 启用 UFW 前必须先放行 `22/tcp`，避免断开 SSH 导致锁死宿主机。
+
+```bash
+ufw allow 22/tcp comment 'SSH'
+ufw allow 80/tcp comment 'HTTP ACME and HTTPS redirect'
+ufw allow 443/tcp comment 'HTTPS TLS'
+ufw default deny incoming
+ufw default allow outgoing
+ufw --force enable
+```
+
+先配置 Nginx 80 端口放行 `/.well-known/acme-challenge/`，随后安装 `acme.sh` 并签发 Let's Encrypt **EC-384** 证书：
+
+```bash
+curl -fsSL https://get.acme.sh | sh -s email=admin@l2do.com
+/root/.acme.sh/acme.sh --upgrade --auto-upgrade
+/root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+/root/.acme.sh/acme.sh --issue -d t.l2do.com --webroot /var/www/acme --keylength ec-384
+/root/.acme.sh/acme.sh --install-cert -d t.l2do.com --ecc \
+  --fullchain-file /etc/tracemason/certs/fullchain.pem \
+  --key-file /etc/tracemason/certs/privkey.pem \
+  --reloadcmd "systemctl reload nginx"
+chmod 0644 /etc/tracemason/certs/fullchain.pem
+chmod 0600 /etc/tracemason/certs/privkey.pem
+```
+
+> **Cloudflare SSL/TLS 设置提醒**：由于源站已持有合法受信任的 Let's Encrypt EC-384 证书，请在 Cloudflare 控制台将 `l2do.com` 的 **SSL/TLS 加密模式**设置为 **Full (Strict)（完全严格）**，确保客户端 ↔ Cloudflare ↔ GCP 源站全程强加密并校验源站证书。
+
+### 3.6 生产 Nginx 配置与 Cloudflare Real-IP 自动同步
+
+1. `/etc/nginx/nginx.conf` 启用 `server_tokens off;` 隐藏 Nginx 版本号。
+2. `/etc/nginx/conf.d/tracemason-security.conf` 配置边缘限流：
+   ```nginx
+   limit_req_zone $binary_remote_addr zone=tm_activate:10m rate=5r/m;
+   limit_req_zone $binary_remote_addr zone=tm_auth:10m rate=60r/m;
+   limit_req_zone $binary_remote_addr zone=tm_data:10m rate=120r/m;
+   limit_conn_zone $binary_remote_addr zone=tm_conn:10m;
+   limit_req_status 429;
+   limit_conn_status 429;
+   ```
+3. `/usr/local/sbin/update-cloudflare-realip.sh`（链接至 `/etc/cron.weekly/update-cloudflare-realip`）定期拉取 Cloudflare 官方 `ips-v4` / `ips-v6` 生成 `/etc/nginx/conf.d/cloudflare-realip.conf` 并安全重载 Nginx。
+4. `/etc/nginx/sites-available/t.l2do.com.conf`：
+   - `:80 default_server` → `return 444;`
+   - `:443 ssl default_server` → `ssl_reject_handshake on;`
+   - `:80 t.l2do.com` → 放行 `/.well-known/acme-challenge/`，其余 `return 308 https://t.l2do.com$request_uri;`
+   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
+
+---
+
+## 4. 管理员安全访问与日常运维
+
+### 4.1 打开管理控制台（零公网暴露推荐方式）
+
+在管理员本机终端建立 SSH 端口转发：
+
+```bash
+ssh -N -L 8769:127.0.0.1:8769 root@gcp
+```
+
+随后在本机浏览器打开 **`http://127.0.0.1:8769/`** 即可登录管理控制台（所有复制出的客户端配对地址仍会自动显示 `https://t.l2do.com`）。
+
+查看或修改管理员密码（仅通过 SSH 操作）：
+
+```bash
+# 查看当前密码（仅 root 可读）
+ssh root@gcp "grep '^TRACEMASON_ADMIN_PASSWORD=' /etc/tracemason/service.env"
+
+# 如需轮换密码：建议登录管理台在「安全设置」修改密码，或同步更新 service.env 后重启服务
+```
+
+> **若需仅允许所有新客户端使用强制 HMAC 防重放签名**：当所有已连接设备均为支持 HMAC 签名的客户端版本时，将 `/etc/tracemason/service.env` 中 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 并执行 `systemctl restart tracemason-service`，服务端将拒绝任何未签名的 `/device/*` 与 `/sync/*` 请求。
+
+### 4.2 日常巡检与验证命令
+
+```bash
+# 1. 服务与监听端口检查（8769 必须仅监听 127.0.0.1）
+ssh root@gcp "systemctl status tracemason-service nginx --no-pager && ss -tlnp | grep -E ':80|:443|:8769'"
+
+# 2. 查看 ACME 证书有效期与定时续期任务
+ssh root@gcp "/root/.acme.sh/acme.sh --list && crontab -l"
+
+# 3. 公网安全回归检查
+curl -i https://t.l2do.com/healthz                 # 预期 200 {"status": "ok"} + HSTS + X-Frame-Options: DENY
+curl -I http://t.l2do.com/healthz                  # 预期 308 -> https://t.l2do.com/healthz
+curl -i https://t.l2do.com/                        # 预期 403 invalid_host（管理面零公网暴露）
+curl -i https://t.l2do.com/api/admin/status        # 预期 403 invalid_host
+curl -m 5 http://<GCP_PUBLIC_IP>/                  # 预期空回复丢弃 (444)
+curl -m 5 -k https://<GCP_PUBLIC_IP>/              # 预期 TLS 握手拒绝 (ssl_reject_handshake)
+```
+
+### 4.3 关键数据备份与灾难恢复
+
+必须定期加密备份以下两个目录（**两者缺一不可**：丢失 `master.key` 将无法解密服务端托管的上游 API Key）：
+
+```bash
+# 示例：使用 SQLite 在线备份 + 密钥目录打包（在宿主机执行后加密传输至离线存储）
+sqlite3 /var/lib/tracemason/accounts.sqlite3 ".backup '/tmp/accounts.bak.sqlite3'"
+sqlite3 /var/lib/tracemason/sync.sqlite3 ".backup '/tmp/sync.bak.sqlite3'"
+tar -czf /tmp/tracemason-backup-$(date +%F).tgz \
+  /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3 \
+  /var/lib/tracemason/blobs /etc/tracemason/keys/master.key /etc/tracemason/service.env
+chmod 0600 /tmp/tracemason-backup-*.tgz
+rm -f /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3
+```
+
+### 4.4 升级与回滚
+
+1. 本机重新打包 `tracemason-service-deploy.tgz` 并 `scp` 至 `root@gcp:/tmp/`。
+2. 宿主机先备份当前 `/opt/tracemason-service`（`cp -a /opt/tracemason-service /opt/tracemason-service.prev`）与 `/var/lib/tracemason/*.sqlite3`。
+3. 覆盖解压代码并执行 `.venv/bin/pip install -r requirements.txt`（如依赖变更），修正属主 `chown -R root:tracemason /opt/tracemason-service && chmod -R a+rX,go-w /opt/tracemason-service`。
+4. `systemctl restart tracemason-service && curl -fsS http://127.0.0.1:8769/healthz`。
+5. 若需回滚：将 `/opt/tracemason-service.prev` 切回并重启 `tracemason-service`。
+
+---
+
+## 5. 首次实网部署验收记录（2026-12-19）
+
+- **TLS 证书**：Let's Encrypt (`CN=t.l2do.com`, `Issuer=Let's Encrypt YE2`, `EC-384`), 有效期 `2026-12-18` → `2027-03-18`, `acme.sh` 自动续期 cron 已激活（预计 `2027-02-16` 自动续期）。
+- **端口暴露**：UFW 仅开放 `22/tcp`、`80/tcp`、`443/tcp`；`TraceMason-Service` 严格绑定 `127.0.0.1:8769`。
+- **公网攻击面测试**：
+  - `https://t.l2do.com/healthz` → `HTTP/2 200 {"status": "ok"}`（携带 HSTS、CSP、`X-Frame-Options: DENY`、`Permissions-Policy`、`X-Request-Id`）。
+  - `http://t.l2do.com/healthz` → `308 Permanent Redirect` 至 HTTPS。
+  - `https://t.l2do.com/` 与 `/api/admin/status` → `403 invalid_host`。
+  - 直接 IP HTTP → `444` 断开；直接 IP HTTPS → TLS 握手拒绝（`tlsv1 unrecognized name`）。
+- **端到端客户端实网联调（`TraceMasonOne` → `https://t.l2do.com`）**：
+  - 设备激活（附带稳定 `device_fingerprint` 遥测与真实公网 IP 记录）：**PASS**
+  - HMAC-SHA256 防重放签名心跳：**PASS**
+  - 篡改签名请求被服务端实网拒绝（`401 invalid_signature`）：**PASS**
+  - 非 `TME1` 明文同步块被服务端实网拒绝（`400 e2ee_required`）：**PASS**
+  - `TME1` AES-256-GCM 端到端加密上传 → 下载 → 解密校验全闭环：**PASS**
