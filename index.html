@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.7 · 统一文档与原型门户</title>
+  <title>TraceMason v0.0.8 · 统一文档与原型门户</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -345,8 +345,8 @@
   <header class="portal-bar">
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
-      <span>TraceMason v0.0.7</span>
-      <span id="active-ver-badge" class="pill current">v0.0.7 当前定稿</span>
+      <span>TraceMason v0.0.8</span>
+      <span id="active-ver-badge" class="pill current">v0.0.8 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -364,7 +364,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.7</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.8</button>
   </div>
 
   <main class="portal-stage">
@@ -374,7 +374,7 @@
     <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
       <div class="container">
         <div class="hero-card">
-          <h1>专题设计规范、演进路线与验收回执（v0.0.7）</h1>
+          <h1>专题设计规范、演进路线与验收回执（v0.0.8）</h1>
           <p>收录 TraceMason 灵魂与工程宪章、<code>v0.0.3</code>–<code>v0.3.0</code> 个人智能体演进规范、历代产品设计总规范、五大专题技术规范、三仓 Tag 总台账及全量自动化验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
         </div>
         <div class="section-head">
@@ -389,7 +389,7 @@
       <div class="container">
         <div class="hero-card">
           <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
-          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.7</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
+          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>、<code>v0.0.7</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.8</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
         </div>
 
         <div class="section-head">
@@ -466,18 +466,34 @@
     (function () {
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
-        release: 'v0.0.7',
-        current: 'v0.0.7',
-        updatedAt: '2026-12-15',
+        release: 'v0.0.8',
+        current: 'v0.0.8',
+        updatedAt: '2026-12-19',
         versions: [
           {
-            id: 'v0.0.7',
-            label: 'v0.0.7（当前版本 · 多客户端同步数据可见性隔离、空间治理与防探针 CAS · ADR-006）',
+            id: 'v0.0.8',
+            label: 'v0.0.8（当前版本 · GCP 公有云零信任、TMBAK1 跨机加密迁云与 VS Code 官方插件正式切换 · ADR-007）',
             status: 'current',
-            date: '2026-12-15',
-            gitBase: 'v0.0.7',
+            date: '2026-12-19',
+            gitBase: 'v0.0.8',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
+            summary: '完成公有云零信任部署（GCP https://t.l2do.com，强制 Google Authenticator TOTP 2FA、可配置空闲自动登出、HMAC 防重放验签、Nginx 分场景限流）、ADR-007 跨 master.key 便携加密迁云（TMBAK1 8 MB 分片上传 + Dry-Run 预览 + 目标端环境配置 100% 隔离）、原地网关凭据续期、网关请求头 cli_tool 自动推断与 Web 控制台精修；主力客户端正式切换为 VS Code Marketplace 官方插件 TraceMasonOne v0.0.4（OIDC validated），原独立 macOS 客户端 TraceMason-App 正式退役归档至 v0.0.7-legacy-final。',
+            highlights: [
+              '公有云零信任部署与强制 2FA（t.l2do.com）：Nginx TLS 1.3 + ACME EC-384 + Cloudflare Real-IP + tm_sync/tm_backup_upload 分场景限流 + systemd 沙箱 + 首次强制绑定 Google Authenticator + 默认 15 分钟空闲自动登出 + SIGNED_CONTROL=1 + E2EE=1',
+              '便携加密备份与一键跨机迁云（ADR-007 · TMBAK1）：PBKDF2-HMAC-SHA256 + AES-256-GCM 流式分片导入（.backup-stage 零 /tmp 溢出），Dry-Run 冲突预览，自动重封装目标 master.key 并严格跳过目标密码/2FA/CIDR/域名环境配置（实机 1.31 GB Docker 数据零损耗迁入 GCP）',
+              '主力客户端 TraceMasonOne v0.0.4 上线官方商店（原 App 归档 v0.0.7-legacy-final）：OIDC Universal VSIX，内建微软签名进程零依赖 mcpStdio.js 一键接管原生 MCP、Codex/Claude/Antigravity 全量流式扫描去噪、单侧边栏无重复顶栏 UI、原地凭据续期与失效服务端账号告警',
+              '网关可观测性与新三仓治理收敛：429 代理限流与设备 401/403 鉴权隔离、请求头自动推断 cli_tool、Web 控制台去除桌面冗余顶栏与升级双语 .tmbak 上传区/Apple Switch；封板门禁全面切换至新三仓（Service + TraceMasonOne + docs）'
+            ]
+          },
+          {
+            id: 'v0.0.7',
+            label: 'v0.0.7（历史封板 · 多客户端同步数据可见性隔离、空间治理与防探针 CAS · ADR-006 · 含 v0.0.7-fix-1）',
+            status: 'archived',
+            date: '2026-12-16',
+            gitBase: 'v0.0.7',
+            prototypeUrl: 'versions/v0.0.7/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.7/architecture.html',
             summary: '在 v0.0.6-fix-1 永久宪章与静谧自治闭环基础上正式确立 ADR-006（INV-SYNC-ACL-01..04）：新客户端默认仅本机私有（private），存量设备与历史云端资产首次升级自动生成 0600 一次性热备份（device-sync.sqlite3.pre-v007.bak）并原子迁入 default 空间；versions 与 tombstones 升级为空间复合主键；建立 chunk_refs + staged_chunks（24h TTL）防探针 CAS 与严格文件白名单；支持管理员显式开启跨空间只读共享 Skill（自动抹除来源设备、私有空间 client_id 与项目工作区）；强化同空间 scope=machine 属主写保护与控制面/数据面解耦。',
             highlights: [
               '默认私有与命名同步空间治理（accounts/spaces.py）：新创建客户端默认仅本机私有（private:<client_id>），存量设备与历史资产零感知迁入 default 空间并自动生成 0600 热备份',
@@ -655,12 +671,20 @@
         ],
         specs: [
           { title: 'TraceMason 灵魂与工程宪章（v0.0.5+ 永久规范）', url: 'design/soul-and-craft-charter.md', category: '规划' },
+          { title: 'GCP 公有云零信任部署与 2FA 运维指南（t.l2do.com）', url: 'deployment/gcp-public-cloud-deployment.md', category: '规范' },
+          { title: 'ADR-007 永久架构决策（便携加密迁云 TMBAK1 与 TraceMasonOne MCP 接管）', url: 'design/adr-007-portable-server-backup-and-mcp-takeover.md', category: '规范' },
+          { title: 'v0.0.8 产品设计规范：服务端跨机加密迁移与 VS Code 插件正式切换', url: 'design/v0.0.8-server-migration-and-vscode-cutover-design.md', category: '规划' },
+          { title: 'v0.0.8 验收标准与安全攻击矩阵签收账本', url: 'acceptance/v0.0.8-acceptance-criteria.md', category: '验收' },
+          { title: 'VS Code 客户端设计草案（历史留档 · 已由 TraceMasonOne v0.0.4 落地替代）', url: 'design/vscode-client-proposal.md', category: '规划' },
           { title: 'ADR-006 永久架构不变量（多客户端同步空间隔离 / 防探针 CAS / 共享只读技能）', url: 'design/adr-006-sync-space-visibility-acl.md', category: '规范' },
           { title: 'v0.0.7 产品设计规范：多客户端同步数据可见性隔离与空间治理', url: 'design/v0.0.7-sync-visibility-design.md', category: '规划' },
           { title: 'v0.0.7 锁定验收标准与安全攻击矩阵签收表', url: 'acceptance/v0.0.7-acceptance-criteria.md', category: '验收' },
           { title: 'ADR-005 永久架构不变量（直连网关 / Codex 托管迁移 / 技能矩阵）', url: 'design/adr-005-direct-gateway-codex-migration-skills.md', category: '规范' },
           { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md', category: '规划' },
-          { title: '三仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.7）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.8 + TraceMasonOne v0.0.4）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: 'v0.0.8 中英双语发布说明（Release Notes）', url: 'releases/v0.0.8-release-notes.md', category: '交付' },
+          { title: 'v0.0.8 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.8-test-report.md', category: '验收' },
+          { title: 'v0.0.8 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.8-release-signoff.md', category: '验收' },
           { title: 'v0.0.7 中英双语发布说明（Release Notes）', url: 'releases/v0.0.7-release-notes.md', category: '交付' },
           { title: 'v0.0.7 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.7-test-report.md', category: '验收' },
           { title: 'v0.0.7 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.7-release-signoff.md', category: '验收' },

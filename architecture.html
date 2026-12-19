@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.7 · 双端系统架构与工程定稿</title>
+  <title>TraceMason v0.0.8 · 全栈系统架构与公有云/插件定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -117,7 +117,10 @@
         <a href="design/soul-and-craft-charter.md">灵魂与工程宪章</a>
         <a href="design/adr-005-direct-gateway-codex-migration-skills.md">ADR-005 永久不变量</a>
         <a href="design/adr-006-sync-space-visibility-acl.md">ADR-006 同步空间隔离</a>
+        <a href="design/adr-007-portable-server-backup-and-mcp-takeover.md">ADR-007 便携迁云与插件接管</a>
+        <a href="deployment/gcp-public-cloud-deployment.md">GCP 公有云部署</a>
         <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="versions/v0.0.7/architecture.html">对照 v0.0.7 封板</a>
         <a href="versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
         <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
         <a href="versions/v0.0.4/architecture.html">对照 v0.0.4 封板</a>
@@ -126,24 +129,25 @@
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.7 全栈架构定稿 · 2026-12-15</span>
+      <span class="ver-pill">v0.0.8 全栈架构定稿 · 2026-12-19</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.7</code> · 多客户端同步数据可见性隔离与空间治理（<code>ADR-006</code>）</h1>
+      <h1>TraceMason <code>v0.0.8</code> · 公有云零信任部署、便携加密迁云与 VS Code 插件正式切换（<code>ADR-007</code>）</h1>
       <p>
-        本版在 <code>v0.0.6-fix-1</code>（永久宪章与无感自治闭环）之上正式建立 <strong><code>ADR-006</code>（<code>INV-SYNC-ACL-01..04</code>）</strong>：终结单一大公共同步桶，为多客户端云端加密同步引入<strong>默认安全、按空间硬隔离、可控共享通用 Skill</strong>的云级访问控制体系：① <strong>默认私有 + 存量平滑迁入 <code>default</code></strong>：新创建客户端默认 <code>sync_visibility='private'</code>（隔离分区 <code>private:&lt;client_id&gt;</code>），存量设备与历史资产首次升级自动迁入 <code>default</code> 空间并在同目录生成一次性 <code>0600</code> 热备份 <code>device-sync.sqlite3.pre-v007.bak</code>；② <strong>单事务原子复合主键与防存在性探针 CAS</strong>：<code>versions</code> 与 <code>tombstones</code> 升级为空间复合主键 <code>(space_id, id[, revision])</code> 与 <code>(space_id, id)</code>，引入 <code>chunk_refs</code> + <code>staged_chunks</code>（24h TTL）+ 64-hex 路径与文件白名单校验，杜绝跨空间 IDOR、CAS 存在性探测与任意块删除；③ <strong>仅限管理员显式开启的跨空间只读共享 <code>Skill</code></strong>：非 Skill 资产返回 <code>400 sharing_skills_only</code>，跨空间返回自动剥离来源设备名、私有空间 <code>client_id</code> 与项目工作区，消费端无冲突另存本空间副本；④ <strong>同空间 <code>scope=machine</code> 属主写保护</strong>：同空间非属主写删返回 <code>403 machine_owner_required</code>；⑤ <strong>控制面/数据面解耦</strong>：<code>backup/routes.py</code>（254L）与 <code>backup/admin_routes.py</code>（315L）分离，全栈通过 17/17 跨栈红队守卫（含 <code>V007-SYNC-ACL-01</code>）、31/31 全栈动态探针（含 <code>SYNC-ACL-01/02</code>）、94/94 服务端单测、6/6 macOS 客户端测试与 6 角色评审板零遗留清零。
+        本版在 <code>v0.0.7-fix-1</code>（<code>ADR-006</code> 多客户端同步空间隔离）之上，正式完成 <strong>公有云零信任生产化 + 跨 <code>master.key</code> 便携加密迁云（<code>ADR-007</code> · <code>TMBAK1</code>）+ 主力客户端切换至官方 VS Code Marketplace 插件 <code>TraceMasonOne v0.0.4</code></strong>，并将原独立 macOS 客户端 <code>TraceMason-App</code> 正式退役归档至 <code>v0.0.7-legacy-final</code>：① <strong>公有云零信任加固（<code>https://t.l2do.com</code>）</strong>：Nginx TLS 1.3 + ACME EC-384 + Cloudflare Real-IP + 分场景边缘限流（<code>tm_sync</code> / <code>tm_backup_upload</code>）+ <code>systemd</code> 非特权沙箱 + 管理员强制 Google Authenticator TOTP 两步验证与可配置空闲自动登出 + <code>TRACEMASON_REQUIRE_SIGNED_CONTROL=1</code> HMAC-SHA256 防重放验签 + <code>TRACEMASON_REQUIRE_E2EE=1</code>；② <strong>便携加密备份与分片迁云（<code>ops/tmbak_codec.py</code> + <code>ops/server_backup.py</code>）</strong>：8 MB 流式分片上传至数据目录 <code>.backup-stage</code>（零 <code>/tmp</code> 溢出），AES-256-GCM + PBKDF2-HMAC-SHA256 重封装上游密钥与 E2EE CAS 块，导入前 Dry-Run 冲突预览且 100% 保留目标端密码/2FA/CIDR/域名环境配置；③ <strong>主力客户端 <code>TraceMasonOne v0.0.4</code>（VS Code 官方商店）</strong>：GitHub Actions OIDC 信任发布 Universal VSIX，内建零外部依赖 <code>mcpStdio.js</code>（经微软签名 <code>Code Helper (Plugin)</code> 运行，彻底免除自签名证书与独立 App 维护），全量流式索引 Codex/Claude/Antigravity 历史、单侧边栏克制 UI（0 重复 <code>.top-tabs</code>）、不中断原地凭据续期与失效账号实时告警；④ <strong>Web 控制台精修与网关观测闭环</strong>：去除桌面端重复顶栏、新增双语自定义 <code>.tmbak</code> 上传区与 Apple Switch、模型请求头自动推断 <code>cli_tool</code>，全栈通过新三仓 13/13 自动化门禁、18/18 跨栈守卫（含 <code>V008-BACKUP-01</code>）与 31/31 动态运行时探针。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">ADR-006 · INV-SYNC-ACL-01..04 永久守卫</span>
-        <span class="hero-tag">新设备默认 Private · 存量 0600 热备份平滑迁入 default</span>
-        <span class="hero-tag">防探针 CAS（chunk_refs + staged_chunks 24h TTL）</span>
-        <span class="hero-tag">仅限 Skill 跨空间只读共享 + 全量脱敏</span>
-        <span class="hero-tag">scope=machine 同空间属主写保护 · 0 新增胶囊</span>
+        <span class="hero-tag">ADR-007 · TMBAK1 跨 master.key 加密迁云</span>
+        <span class="hero-tag">GCP 公有云 · 强制 2FA + 空闲登出 + HMAC 验签</span>
+        <span class="hero-tag">TraceMasonOne v0.0.4 · VS Code 官方商店主力客户端</span>
+        <span class="hero-tag">TraceMason-App 退役归档 v0.0.7-legacy-final</span>
+        <span class="hero-tag">新三仓治理：Service + TraceMasonOne + docs</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v008-upgrades">00D. v0.0.8 公有云加固、便携迁云与插件切换（ADR-007）</a>
       <a href="#sec-v007-upgrades">00C. v0.0.7 多客户端同步可见性隔离（ADR-006）</a>
       <a href="#sec-v006-upgrades">00B. v0.0.6 自动化无感体验与自治自愈</a>
       <a href="#sec-v005-upgrades">00A. v0.0.5 灵魂宪章、云级解耦与双端克制美学</a>
@@ -160,6 +164,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 00D: v0.0.8 PUBLIC CLOUD, PORTABLE BACKUP & VSCODE CUTOVER (ADR-007) -->
+    <section id="sec-v008-upgrades" class="card">
+      <h2>00D. <code>v0.0.8</code> 公有云零信任、便携加密迁云与 VS Code 插件正式切换（<code>ADR-007</code>） <small>v0.0.8 新增核心章</small></h2>
+      <p class="lead">
+        正式采纳 <a href="design/adr-007-portable-server-backup-and-mcp-takeover.md"><code>ADR-007</code></a>、跨栈守卫 <code>V008-BACKUP-01</code> 与 <a href="deployment/gcp-public-cloud-deployment.md">GCP 公有云部署规范</a>，完成基础设施与客户端载体的一次性收敛，为后续 <code>v0.1.0</code> 认知总线主航道扫清全部运维与分发阻力。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 公有云零信任部署与强制 2FA（<code>http_api/{cloud_security,totp,admin_auth}.py</code>）</strong>
+          通过 Nginx TLS 1.3（Let's Encrypt EC-384 + Cloudflare Real-IP + <code>tm_sync</code>/<code>tm_backup_upload</code> 分场景限流）与 <code>systemd</code> 非特权沙箱上线 <code>https://t.l2do.com</code>；启用 <code>TRACEMASON_PUBLIC_ADMIN=1</code> + 首次强制绑定 Google Authenticator TOTP + 默认 15 分钟无操作自动登出（Web 控制台热修改）+ <code>TRACEMASON_REQUIRE_SIGNED_CONTROL=1</code> + <code>TRACEMASON_REQUIRE_E2EE=1</code>。
+        </div>
+        <div class="box">
+          <strong>2. 便携加密备份与跨机一键迁云（<code>ops/{tmbak_codec,server_backup}.py</code> + <code>http_api/backup_admin.py</code>）</strong>
+          采用 <code>TMBAK1</code> 认证加密流式包（PBKDF2-HMAC-SHA256 + AES-256-GCM）与 8 MiB 分片上传（落盘数据卷 <code>.backup-stage</code> 零 <code>/tmp</code> 溢出）；导入前执行 Dry-Run 冲突预览，自动以目标端 <code>master.key</code> 重封装全部上游 API Key 与 <code>extra_headers</code>，并 100% 跳过目标端密码/2FA/CIDR/域名环境配置（实机 1.31 GB Docker 数据零损耗迁入 GCP）。
+        </div>
+        <div class="box">
+          <strong>3. 主力客户端 <code>TraceMasonOne v0.0.4</code> 上线官方商店（原 App 退役归档）</strong>
+          基于 VS Code 官方扩展宿主与微软签名 <code>Code Helper (Plugin)</code>，通过 GitHub Actions OIDC 正式发布 Universal 稳定版 <code>TraceMason.tracemason-one@0.0.4</code>（<code>validated</code>）；内建一键接管原生 MCP、Codex/Claude/Antigravity 流式扫描与去噪（0 <code>$HOME</code> 污染、0 Guardian 噪声）、单侧边栏无重复顶栏 UI、原地不中断凭据续期与失效服务端账号告警；原 <code>TraceMason-App</code> 归档至 <code>v0.0.7-legacy-final</code>。
+        </div>
+        <div class="box">
+          <strong>4. 网关观测闭环与 Web 控制台精修</strong>
+          模型网关代理隔离 429 限流与设备 401/403 鉴权、自动按请求头推断并记录 <code>cli_tool</code>（<code>codex</code> / <code>claude</code>）；Web 控制台去除桌面端冗余顶栏、在设置页提供双语自定义 <code>.tmbak</code> 上传框与左对齐 Apple Switch，新三仓 13/13 封板门禁与 Web 28/28 零告警审计全部通过。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 00C: v0.0.7 MULTI-CLIENT SYNC VISIBILITY ISOLATION (ADR-006) -->
     <section id="sec-v007-upgrades" class="card">

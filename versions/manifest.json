@@ -1,17 +1,86 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.7",
-  "current": "v0.0.7",
-  "updatedAt": "2026-12-16",
+  "release": "v0.0.8",
+  "current": "v0.0.8",
+  "updatedAt": "2026-12-19",
   "versions": [
     {
-      "id": "v0.0.7",
-      "label": "v0.0.7（当前版本 · 多客户端同步数据可见性隔离、空间治理、抗探测 CAS 与跨空间只读共享技能 · ADR-006 · 含 v0.0.7-fix-1）",
+      "id": "v0.0.8",
+      "label": "v0.0.8（当前版本 · GCP 公有云零信任、TMBAK1 跨机加密迁云、TraceMasonOne v0.0.4 官方商店切换与 TraceMason-App 退役归档 · ADR-007）",
       "status": "current",
-      "date": "2026-12-16",
-      "gitBase": "v0.0.7",
+      "date": "2026-12-19",
+      "gitBase": "v0.0.8",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "作为 v0.0.x 基础设施与客户端载体收敛的里程碑封板，TraceMason v0.0.8 一次性完成公有云零信任落地、便携加密迁云与主力客户端正式切换：① 公有云零信任安全加固（GCP https://t.l2do.com）：Nginx TLS 1.3 + Let's Encrypt EC-384 + Cloudflare Real-IP + 分场景限流（tm_sync / tm_backup_upload）+ systemd 非特权沙箱 + 管理员强制 Google Authenticator TOTP 两步验证与可配置空闲自动登出（默认 15 分钟）+ TRACEMASON_REQUIRE_SIGNED_CONTROL=1 HMAC-SHA256 防重放验签 + TRACEMASON_REQUIRE_E2EE=1；② 跨 master.key 便携加密迁云（ADR-007 · TMBAK1）：新增流式 PBKDF2-HMAC-SHA256 + AES-256-GCM 认证备份包（.tmbak）与 8 MiB 分片上传（数据卷 .backup-stage 零 /tmp 溢出），导入前展示 Dry-Run 冲突预览，自动以目标 master.key 重封装上游密钥并 100% 保留目标端密码/2FA/CIDR/域名环境配置（实机 1.31 GB Docker 数据零损耗迁入 GCP）；③ 主力客户端切换至 VS Code Marketplace 官方插件 TraceMasonOne v0.0.4（OIDC validated），原独立 macOS 客户端 TraceMason-App 正式退役归档至 v0.0.7-legacy-final，活跃研发与封板治理正式切换至新三仓（TraceMason-Service + TraceMasonOne + TraceMason-docs）；④ 网关与控制台体验闭环：支持设备原地不中断续期网关凭据、429 代理限流与设备 401/403 鉴权隔离、请求头自动推断 cli_tool（codex/claude）、Web 控制台去除桌面端冗余顶栏并升级双语自定义 .tmbak 上传框与 Apple Switch。",
+      "highlights": [
+        "公有云零信任部署与强制 2FA（GCP https://t.l2do.com）：启用 TRACEMASON_PUBLIC_ADMIN=1 + 首次强制绑定 Google Authenticator TOTP + 默认 15 分钟空闲自动登出（Web 控制台热修改）+ Host 白名单 + TRACEMASON_REQUIRE_SIGNED_CONTROL=1 + TRACEMASON_REQUIRE_E2EE=1；Nginx 启用 TLS 1.3 / EC-384、直连 IP 丢弃与 tm_sync/tm_backup_upload 分场景限流",
+        "跨 master.key 便携加密备份与一键迁云（ADR-007 · TMBAK1）：ops/tmbak_codec.py + ops/server_backup.py + http_api/backup_admin.py 实现流式认证加密导出与 8 MiB 分片上传（.backup-stage 零 /tmp 溢出），Dry-Run 预览冲突并严格隔离目标端环境配置，实机 1.31 GB 本地 Docker 零损耗迁入 GCP",
+        "主力客户端 TraceMasonOne v0.0.4 正式上线 VS Code Marketplace（原 TraceMason-App 归档 v0.0.7-legacy-final）：GitHub Actions OIDC 信任发布 Universal VSIX，内建微软签名进程零依赖 mcpStdio.js 一键接管原生 MCP、Codex/Claude/Antigravity 流式扫描去噪（0 $HOME 污染、0 Guardian 噪声）、单侧边栏无冗余顶栏 UI、原地凭据续期与失效服务端账号告警",
+        "网关观测闭环与 Web 控制台精修：原地网关凭据续期与比例续期窗口、429 代理限流与设备鉴权解耦、privacy/service.py 按请求头自动推断 cli_tool、Web 控制台去除桌面端重复顶栏并升级双语 .tmbak 上传框与 Apple Switch（110/110 单测、28/28 UI 0-Warn、18/18 跨栈守卫）",
+        "新三仓治理与封板自动化升级：AGENTS.md、pre-commit-guard.sh（已覆盖 TraceMasonOne）、audit_release_freeze.sh（13/13 新三仓门禁）与 generate_release_bundle.sh 全面切换为 TraceMason-Service + TraceMasonOne + TraceMason-docs，TraceMason-App 正式只读归档"
+      ],
+      "repos": {
+        "TraceMason-Service": {
+          "branch": "release/v0.0.8",
+          "tag": "v0.0.8",
+          "commit": "34007c6"
+        },
+        "TraceMasonOne": {
+          "branch": "main",
+          "tag": "v0.0.4",
+          "commit": "a70b1f3"
+        },
+        "TraceMason-docs": {
+          "branch": "release/v0.0.8",
+          "tag": "v0.0.8"
+        },
+        "TraceMason-App": {
+          "branch": "archive/v0.0.7-legacy-final",
+          "tag": "v0.0.7-legacy-final",
+          "commit": "ca049a5",
+          "status": "archived"
+        }
+      },
+      "artifacts": {
+        "marketplaceExtension": "TraceMason.tracemason-one@0.0.4",
+        "vsix": "tracemason-one-0.0.4-universal.vsix",
+        "vsixSha256": "fb35bc0f194984c8ad3e243f9b85a51bf6d161b04e1bc71ef3c2d25062584b9b",
+        "productionCloudUrl": "https://t.l2do.com",
+        "legacyAppArchiveTag": "v0.0.7-legacy-final"
+      },
+      "summaryEn": "As the infrastructure and client-vehicle consolidation milestone for v0.0.x, TraceMason v0.0.8 completes public-cloud zero-trust hardening, portable cross-host encrypted migration (ADR-007 / TMBAK1), and full cutover to the official VS Code Marketplace client TraceMasonOne v0.0.4 while archiving the legacy standalone macOS app (TraceMason-App) at v0.0.7-legacy-final: (1) Public-cloud hardening on GCP https://t.l2do.com with Nginx TLS 1.3 + Let's Encrypt EC-384 + Cloudflare Real-IP + split tm_sync/tm_backup_upload rate limits, systemd sandboxing, mandatory Google Authenticator TOTP 2FA, configurable idle auto-logout (15 min default), TRACEMASON_REQUIRE_SIGNED_CONTROL=1 HMAC anti-replay, and TRACEMASON_REQUIRE_E2EE=1; (2) Portable TMBAK1 streaming AEAD backup and 8 MiB chunked import (.backup-stage, zero /tmp spill) with Dry-Run preview, automatic master.key re-encryption, and 100% target environment isolation (verified live with 1.31 GB Docker-to-GCP migration); (3) Official VS Code Marketplace Universal extension TraceMasonOne v0.0.4 (OIDC validated) featuring built-in zero-dependency mcpStdio.js via Microsoft-signed Code Helper (Plugin), streaming Codex/Claude/Antigravity scanner with noise suppression, single left-nav UI, in-place key renewal, and stale account alerts; and (4) Gateway observability and Web Console craft upgrades including automatic cli_tool header inference, 429 vs device-auth isolation, and desktop header/dropzone/switch polish under the new active triad governance (TraceMason-Service + TraceMasonOne + TraceMason-docs).",
+      "highlightsEn": [
+        "Public-Cloud Zero-Trust Hardening & Mandatory 2FA (GCP https://t.l2do.com): Enables TRACEMASON_PUBLIC_ADMIN=1, mandatory Google Authenticator TOTP enrollment, hot-configurable idle auto-logout (15 min default), Host allowlist, TRACEMASON_REQUIRE_SIGNED_CONTROL=1, TRACEMASON_REQUIRE_E2EE=1, Nginx TLS 1.3/EC-384, IP-direct drop, and split tm_sync/tm_backup_upload rate-limit zones.",
+        "Portable Cross-Master-Key Encrypted Backup & One-Click Cloud Migration (ADR-007 · TMBAK1): Streaming PBKDF2-HMAC-SHA256 + AES-256-GCM export and 8 MiB chunked upload (.backup-stage, zero /tmp spill) with Dry-Run conflict preview and 100% target environment config preservation (1.31 GB local Docker volume migrated losslessly to GCP).",
+        "Official VS Code Marketplace Cutover to TraceMasonOne v0.0.4 (Legacy TraceMason-App Archived at v0.0.7-legacy-final): OIDC-published Universal VSIX with built-in zero-dependency mcpStdio.js takeover, streaming Codex/Claude/Antigravity scanner (0 $HOME pollution, 0 Guardian noise), single left-nav calm UI (0 redundant .top-tabs), in-place gateway credential renewal, and stale server account alerts.",
+        "Gateway Observability & Web Console Polish: Isolates proxy 429 rate limits from device 401/403 auth, automatically infers cli_tool (codex/claude) from gateway request headers, removes redundant desktop Web header, upgrades bilingual .tmbak upload dropzone and Apple switches (110/110 unit tests, 28/28 0-warn UI, 18/18 cross-stack guards).",
+        "New Active Triad Governance: Transitions AGENTS.md, pre-commit-guard.sh (now covering TraceMasonOne), audit_release_freeze.sh (13/13 active triad gates), and generate_release_bundle.sh to TraceMason-Service + TraceMasonOne + TraceMason-docs with TraceMason-App formally archived."
+      ],
+      "upgradeNotes": [
+        "100% 向后兼容 v0.0.7 / v0.0.7-fix-1 服务端数据卷；若从本地 Docker 迁往公有云，直接在原端「设置 → 服务端备份与跨机迁移」导出 .tmbak（≥12 位口令）并在目标端导入即可，目标端管理员密码、Google Authenticator 2FA、CIDR 与域名配置 100% 保持不变。",
+        "原 macOS 独立客户端 TraceMason-App 已正式退役归档至 v0.0.7-legacy-final（不再发布新 DMG）。请直接从 VS Code Marketplace 安装官方插件 TraceMason.tracemason-one（v0.0.4），卸载旧 .app 后使用插件内置「从原生客户端一键接管 MCP」即可无缝衔接。",
+        "公有云生产环境已启用 TRACEMASON_REQUIRE_SIGNED_CONTROL=1 与 TRACEMASON_REQUIRE_E2EE=1；请确保所有接入公网服务端的客户端均使用支持 HMAC 防重放签名与 TME1 端到端加密的 TraceMasonOne v0.0.4+。"
+      ],
+      "upgradeNotesEn": [
+        "100% backward compatible with v0.0.7 / v0.0.7-fix-1 server data volumes. To migrate from local Docker to public cloud, export a passphrase-protected .tmbak (>= 12 chars) from Settings -> Server Backup & Migration and import on the target host; target admin password, Google Authenticator 2FA, CIDR, and domain settings remain 100% untouched.",
+        "The legacy standalone macOS app (TraceMason-App) is formally archived at v0.0.7-legacy-final with no further DMG builds. Install TraceMason.tracemason-one (v0.0.4) from VS Code Marketplace and use the built-in 1-click native MCP takeover after uninstalling the legacy .app.",
+        "Production cloud instances enforce TRACEMASON_REQUIRE_SIGNED_CONTROL=1 and TRACEMASON_REQUIRE_E2EE=1; ensure all clients connecting over public HTTPS use TraceMasonOne v0.0.4+ with HMAC anti-replay signing and TME1 E2EE."
+      ],
+      "releaseNotesUrl": "releases/v0.0.8-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.8-test-report.md",
+      "signoffUrl": "acceptance/v0.0.8-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.8/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.8/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.7",
+      "label": "v0.0.7（历史封板 · 多客户端同步数据可见性隔离、空间治理、抗探测 CAS 与跨空间只读共享技能 · ADR-006 · 含 v0.0.7-fix-1）",
+      "status": "archived",
+      "date": "2026-12-16",
+      "gitBase": "v0.0.7",
+      "prototypeUrl": "versions/v0.0.7/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.7/architecture.html",
       "summary": "落实 ADR-006 四项永久不变量（INV-SYNC-ACL-01..04），在不改变老设备同步体验、零停机平滑升级的前提下，为 TraceMason 补齐云级多客户端同步数据可见性隔离与空间治理闭环：① 默认私密 + 平滑升级：新注册客户端默认归属专属隔离空间 private:<client_id>（彼此完全不可见），历史设备与既有同步资产在服务端首次启动时通过单事务原子迁移自动归属 default 空间，迁移前强制落盘 0600 SQLite 热备份（device-sync.sqlite3.pre-v007.bak）；② 空间级复合主键与抗探测 CAS：versions / tombstones 升级为 space_id 复合主键，新增 chunk_refs 空间归属表与 24 小时 staged_chunks 暂存表，严格校验 64 位十六进制 SHA-256 并只以服务端验证后的分片引用入表，阻断跨空间目录枚举、直接 ID 越权读写与 CAS 分片探测（统一返回 404）；③ 管理员可控跨空间只读共享 Skill 与同空间归属护栏：仅管理员可通过 PUT /api/backup/skills/{id}/sharing 标记 Skill 为全站只读共享（自动剔除来源空间/项目/分类隐私元数据，消费端可一键克隆至己方空间演进，严禁覆盖或删云端源技能）；同空间内 scope=machine 资产仅归属设备可写可删；④ 双端静谧治理界面：Server Web Console 新增同步空间管理抽屉（创建/展示统计/占用保护删除）、客户端同步可见性抽屉配置、同步中心按空间联动 KPI/CAS/Facet 筛选、仅看跨空间共享开关与 Skill 一键共享/取消共享，macOS Client Mini 以 L1 一行克制提示呈现当前同步范围（0 新增胶囊，随心跳自动刷新）并在跨空间只读技能与归属校验失败时提供自然中英双语引导。",
       "highlights": [
         "新设备默认私密 + 老设备平滑升级（INV-SYNC-ACL-01）：新注册客户端默认 sync_visibility=private（独立隔离空间 private:<client_id>）；历史设备与既有全量资产通过单 BEGIN IMMEDIATE 事务幂等迁移至 default 空间，并在迁移前先以 0600 权限落盘 device-sync.sqlite3.pre-v007.bak 热备份（实机 151 项 / 644 版本 / 4,004 chunk_refs 零损耗继承）",
@@ -706,6 +775,46 @@
     {
       "title": "v0.0.7 正式封板签收与双轨评审报告（Release Sign-Off）",
       "url": "acceptance/v0.0.7-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "GCP 公有云零信任部署与 2FA 运维指南（t.l2do.com）",
+      "url": "deployment/gcp-public-cloud-deployment.md",
+      "category": "规范"
+    },
+    {
+      "title": "v0.0.8 产品设计规范：服务端跨机加密迁移与 VS Code 插件正式切换",
+      "url": "design/v0.0.8-server-migration-and-vscode-cutover-design.md",
+      "category": "设计"
+    },
+    {
+      "title": "ADR-007：跨 master.key 便携加密迁云（TMBAK1）与 TraceMasonOne MCP 接管",
+      "url": "design/adr-007-portable-server-backup-and-mcp-takeover.md",
+      "category": "规范"
+    },
+    {
+      "title": "VS Code 客户端设计草案（历史留档 · 已由 TraceMasonOne v0.0.4 落地替代）",
+      "url": "design/vscode-client-proposal.md",
+      "category": "设计"
+    },
+    {
+      "title": "v0.0.8 验收标准与安全攻击矩阵签收账本（Acceptance Criteria）",
+      "url": "acceptance/v0.0.8-acceptance-criteria.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.8 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.8-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.8 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.8-test-report.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.8 正式封板签收报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.8-release-signoff.md",
       "category": "验收"
     }
   ]

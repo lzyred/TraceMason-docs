@@ -27,9 +27,9 @@ flowchart LR
 | **未登录状态信息面** | `/api/admin/status` 返回 `allowed_cidrs` 与 `admin_user` | 未认证响应严格最小化，不暴露白名单 CIDR 与管理员用户名；新增零信息泄露健康探针 `GET /healthz`（仅返回 `{"status":"ok"}`） |
 | **传输加密（HTTPS）** | 仅直启 `--auto-tls` 时开启远程 HTTPS 强制；客户端未拦截远程明文 `http://` | 服务端新增 `TRACEMASON_ENFORCE_REMOTE_HTTPS=1`（反代模式下自动生效），非 HTTPS 返回 `426` + HSTS `max-age=31536000; includeSubDomains`；`TraceMasonOne` 客户端前置 `assertSecureServerUrl` 强拦非回环 `http://`、URL 内嵌凭据与 `3xx` 重定向 |
 | **直连 IP 与 Host 伪造** | 依赖默认路由 | Nginx 默认 `:80` 直接 `return 444;`、默认 `:443` 启用 `ssl_reject_handshake on;`（不泄露域名证书）；服务端强制校验 `TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost`（非法 Host 返回 `421`） |
-| **防重放与防篡改** | 仅校验 Bearer Token | 新增 `RequestSignatureVerifier` + `TraceMasonOne` 自动签名：每次 `/device/*`、`/sync/*` 请求附带 `X-TM-Timestamp`、`X-TM-Nonce`、`X-TM-Signature`（`HMAC-SHA256(SHA256(token), METHOD\nRAW_PATH\nTS\nNONCE\nSHA256(BODY))`），±300 秒窗口 + 有界防重放 Nonce 缓存，防中间篡改与请求重放 |
+| **防重放与防篡改** | 仅校验 Bearer Token | 新增 `RequestSignatureVerifier` + `TraceMasonOne` 自动签名：每次 `/device/*`、`/sync/*` 请求附带 `X-TM-Timestamp`、`X-TM-Nonce`、`X-TM-Signature`（`HMAC-SHA256(SHA256(token), METHOD\nRAW_PATH\nTS\nNONCE\nSHA256(BODY))`），±300 秒窗口 + 有界防重放 Nonce 缓存；线上已开启 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 强制拒绝无签名控制面/同步面请求 |
 | **强制端到端加密（E2EE）** | 允许明文同步块上传 | 服务端启用 `TRACEMASON_REQUIRE_E2EE=1`，同步分块必须以 `TME1` 密文头起头且清单必须携带 `e2ee` 元数据，明文上传直接 `400 e2ee_required` 拒收 |
-| **防爆破与限流** | 仅管理登录有限流 | **Nginx 边缘 + 应用层双层限流**：Nginx 配置 `tm_activate (5r/m)`、`tm_auth (60r/m)`、`tm_data (120r/m)` 与并发连接上限；应用层 `PublicRateLimiter` 按真实客户端 IP 统计 `/device/activate`（5 次/5 分钟）与 Bearer 鉴权失败（20 次/5 分钟），超限返回 `429 + Retry-After` |
+| **防爆破与限流** | 仅管理登录有限流 | **Nginx 边缘 + 应用层双层限流**：Nginx 配置 `tm_activate (5r/m)`、`tm_auth (60r/m)`、`tm_data (120r/m)`、`tm_sync (30r/s, burst=200)`、`tm_backup_upload (10r/s, burst=80, 32m)` 与并发连接上限；应用层 `PublicRateLimiter` 按真实客户端 IP 统计 `/device/activate`（5 次/5 分钟）与 Bearer 鉴权失败（20 次/5 分钟），超限返回 `429 + Retry-After` |
 | **真实客户端 IP 还原** | 易误记为 `127.0.0.1` 或被伪造头绕过 | Nginx 配置 Cloudflare 官方 IPv4/IPv6 `set_real_ip_from` + `CF-Connecting-IP`（含每周自动更新脚本 `/etc/cron.weekly/update-cloudflare-realip`）；直连场景下自动忽略伪造 `CF-Connecting-IP`，仅信任 TCP 来源 IP |
 | **进程与文件系统隔离** | 单目录存放代码、数据与密钥 | `systemd` 以无登录权限系统用户 `tracemason` 运行，启用 `ProtectSystem=strict`、`ProtectHome=yes`、`NoNewPrivileges=yes`、`PrivateTmp=yes`、`UMask=0077`；代码 `/opt/tracemason-service` 只读，数据 `/var/lib/tracemason (0700)`，主密钥 `/etc/tracemason/keys/master.key (0600)` 物理分离 |
 
@@ -116,8 +116,8 @@ TRACEMASON_PUBLIC_BASE_URL=https://t.l2do.com
 TRACEMASON_PUBLIC_ADMIN=1
 TRACEMASON_REQUIRE_ADMIN_TOTP=1
 TRACEMASON_REQUIRE_E2EE=1
-# 默认“有签名即严格验签（防篡改/防重放）”，若全部客户端已升级至支持 HMAC 签名的版本，建议设为 1 拒绝无签名请求
-TRACEMASON_REQUIRE_SIGNED_CONTROL=0
+# 全量客户端已切换至支持 HMAC 防重放签名的 TraceMasonOne，生产开启 1 严格拒绝无签名控制面/同步面请求
+TRACEMASON_REQUIRE_SIGNED_CONTROL=1
 TRACEMASON_LOGIN_MAX_FAILURES=5
 TRACEMASON_LOGIN_WINDOW_SEC=300
 TRACEMASON_ACTIVATE_MAX_FAILURES=5
@@ -212,21 +212,23 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
 ### 3.6 生产 Nginx 配置与 Cloudflare Real-IP 自动同步
 
 1. `/etc/nginx/nginx.conf` 启用 `server_tokens off;` 隐藏 Nginx 版本号。
-2. `/etc/nginx/conf.d/tracemason-security.conf` 配置边缘限流：
+2. `/etc/nginx/conf.d/tracemason-security.conf` 配置分场景边缘限流（将高频同步与 `.tmbak` 分片上传独立限流，避免误伤常规管理面）：
    ```nginx
    limit_req_zone $binary_remote_addr zone=tm_activate:10m rate=5r/m;
    limit_req_zone $binary_remote_addr zone=tm_auth:10m rate=60r/m;
    limit_req_zone $binary_remote_addr zone=tm_data:10m rate=120r/m;
+   limit_req_zone $binary_remote_addr zone=tm_sync:10m rate=30r/s;
+   limit_req_zone $binary_remote_addr zone=tm_backup_upload:10m rate=10r/s;
    limit_conn_zone $binary_remote_addr zone=tm_conn:10m;
    limit_req_status 429;
    limit_conn_status 429;
    ```
-3. `/usr/local/sbin/update-cloudflare-realip.sh`（链接至 `/etc/cron.weekly/update-cloudflare-realip`）定期拉取 Cloudflare 官方 `ips-v4` / `ips-v6` 生成 `/etc/nginx/conf.d/cloudflare-realip.conf` 并安全重载 Nginx。
+3. `/usr/local/sbin/update-cloudflare-realip.sh`（链接至 `/etc/cron.weekly/update-cloudflare-realip`）定期拉取 Cloudflare 官方 `ips-v4` / `ips-v6` 生成 `/etc/nginx/conf.d/cloudflare-realip.conf`（每行严格换行分条，防止首尾 CIDR 粘连导致 `nginx -t` 报错）并安全重载 Nginx。
 4. `/etc/nginx/sites-available/t.l2do.com.conf`：
    - `:80 default_server` → `return 444;`
    - `:443 ssl default_server` → `ssl_reject_handshake on;`
    - `:80 t.l2do.com` → 放行 `/.well-known/acme-challenge/`，其余 `return 308 https://t.l2do.com$request_uri;`
-   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
+   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），`/sync/` 绑定 `tm_sync burst=200 nodelay`，`/api/admin/backup/import/` 绑定 `tm_backup_upload burst=80 nodelay` 与 `client_max_body_size 32m`，固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
 
 ---
 
@@ -250,7 +252,7 @@ ssh root@gcp "grep '^TRACEMASON_ADMIN_PASSWORD=' /etc/tracemason/service.env"
 ssh root@gcp "systemctl stop tracemason-service && /opt/tracemason-service/.venv/bin/python /opt/tracemason-service/server.py --reset-admin-totp --data-dir /var/lib/tracemason && systemctl start tracemason-service"
 ```
 
-> **若需收紧为仅允许带 HMAC 防重放签名客户端**：当所有已连接设备均升级为支持 HMAC 签名的客户端版本时，将 `/etc/tracemason/service.env` 中 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 并执行 `systemctl restart tracemason-service`。
+> **生产已启用强 HMAC 验签**：当前生产 `/etc/tracemason/service.env` 已启用 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1`，所有未携带有效 `X-TM-Timestamp`/`X-TM-Nonce`/`X-TM-Signature` 的 `/device/*` 与 `/sync/*` 请求将被服务端直接拒收。
 
 ### 4.2 日常巡检与验证命令
 
@@ -304,9 +306,11 @@ rm -f /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3
   - `http://t.l2do.com/` → `308 Permanent Redirect` 至 HTTPS。
   - `https://t.l2do.com/` → `HTTP/2 200`（未登录页面不注入真实数据）；`https://t.l2do.com/api/admin/status` 返回 `require_totp: true, totp_enabled: false, idle_timeout_minutes: 15, authenticated: false`；`https://t.l2do.com/api/clients` 未登录返回 `401 admin_auth_required`。
   - 直接 IP HTTP → `444` 断开；直接 IP HTTPS → TLS 握手拒绝（`tlsv1 unrecognized name`）。
-- **端到端客户端实网联调（`TraceMasonOne` → `https://t.l2do.com`）**：
+- **端到端客户端实网联调（`TraceMasonOne v0.0.4` → `https://t.l2do.com` · `v0.0.8` 封板复核）**：
   - 设备激活（附带稳定 `device_fingerprint` 遥测与真实公网 IP 记录）：**PASS**
-  - HMAC-SHA256 防重放签名心跳：**PASS**
-  - 篡改签名请求被服务端实网拒绝（`401 invalid_signature`）：**PASS**
+  - `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 下 HMAC-SHA256 防重放签名心跳与同步：**PASS**
+  - 篡改签名或无签名控制面请求被服务端实网拒绝（`401`）：**PASS**
   - 非 `TME1` 明文同步块被服务端实网拒绝（`400 e2ee_required`）：**PASS**
   - `TME1` AES-256-GCM 端到端加密上传 → 下载 → 解密校验全闭环：**PASS**
+  - 便携 `TMBAK1` 1.31 GB 本地 Docker 全量迁入 GCP + 清理 23 条历史 Guardian 评审会话并执行 CAS GC：**PASS**
+  - 卸载旧 macOS `.app` 后，经 VS Code Marketplace 官方安装 `TraceMason.tracemason-one@0.0.4` 实测 Codex `/v1/responses` 与 Claude `/v1/messages` 均返回 `HTTP 200` 且隐私审计表自动推断记录 `cli_tool = codex / claude`：**PASS**

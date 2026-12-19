@@ -1,27 +1,29 @@
-# TraceMason 已发布版本总台账（三仓 Tag 映射与产物校验）
+# TraceMason 已发布版本总台账（全仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-16  
-> **覆盖仓库**：`TraceMason-Service`、`TraceMason-App`、`TraceMason-docs`  
-> **当前最新维护封板**：`v0.0.7-fix-1`（`build 63`，基于 `v0.0.7`） · **历史封板基线**：`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **更新时间**：2026-12-19  
+> **活跃三仓（自 `v0.0.8` 起）**：`TraceMason-Service`、`TraceMasonOne`（主力 VS Code 官方商店客户端）、`TraceMason-docs`  
+> **退役归档仓**：`TraceMason-App`（原独立 macOS SwiftUI 客户端，已归档于 `v0.0.7-legacy-final`，不再发布新 DMG）  
+> **当前最新正式封板**：**`v0.0.8`**（服务端/文档 `v0.0.8` · 主力客户端 `TraceMasonOne v0.0.4`） · **历史封板基线**：`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
-## 一、三仓 Tag 与精确 Commit 基线矩阵
+## 一、全仓 Tag 与精确 Commit 基线矩阵
 
-| 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | `TraceMason-App` | `TraceMason-docs` | 核心产物 | 状态 |
+| 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| **`v0.0.1`** | `release/v0.0.1` | `2026-12-03 10:07 +0800` | `74d76cd` | `cb78a55`（`build 30`） | `3cd347d` | Universal DMG `build 30`（12 MB）+ Docker `tracemason:v0.0.1` | 已冻结（不可变） |
-| **`v0.0.2`** | `release/v0.0.2` | `2026-12-08 20:08 +0800` | `590c093` | `8e9ccf8`（`build 42`） | `4e79c39` | Universal DMG `build 42`（10 MB）+ Docker `tracemason:v0.0.2` | 已冻结（不可变） |
-| **`v0.0.3`** | `release/v0.0.3` | `2026-12-09 20:50 +0800` | `455f821` | `7bd7d17`（`build 47`） | `45153bd` | Universal DMG `build 47`（11 MB）+ Docker `tracemason:v0.0.3` | 已冻结（不可变） |
-| **`v0.0.4`** | `release/v0.0.4` | `2026-12-10 22:35 +0800` | `af76836` | `a558381`（`build 52`） | `295e300` | Universal DMG `build 52`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
-| **`v0.0.4-fix-1`** | `fix/v0.0.4-fix-1` | `2026-12-11` | `af76836`（沿用 `v0.0.4`） | `0c26677`（`build 53`） | `9aeff8a` | Universal DMG `build 53`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
-| **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
-| **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
-| **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
-| **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `6a49624`（`build 60`） | `b44da99` | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
-| **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `2b9d007`（`build 61`） | `d34fb54` | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
-| **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `68d6cc0`（`build 62`） | `385efb3` | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 已冻结（不可变） |
-| **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `1e24a05`（`build 63`） | `fix/v0.0.7-fix-1`（见 `v0.0.7-fix-1` Tag） | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 当前维护封板 |
+| **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | **当前正式封板** |
+| **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `TraceMason-App` `1e24a05`（`build 63`） | `1da9cd8` | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 已冻结（不可变） |
+| **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `TraceMason-App` `68d6cc0`（`build 62`） | `385efb3` | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 已冻结（不可变） |
+| **`v0.0.6-fix-1`** | `fix/v0.0.6-fix-1` | `2026-12-14` | `54bb21f`（沿用 `v0.0.6`） | `TraceMason-App` `2b9d007`（`build 61`） | `d34fb54` | Universal DMG `build 61`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
+| **`v0.0.6`** | `release/v0.0.6` | `2026-12-14` | `54bb21f` | `TraceMason-App` `6a49624`（`build 60`） | `b44da99` | Universal DMG `build 60`（14 MB）+ Docker `tracemason:v0.0.6` | 已冻结（不可变） |
+| **`v0.0.5-fix-2`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `a047ee8` | `TraceMason-App` `bbc2c9c`（`build 59`） | `327c117` | Universal DMG `build 59`（14 MB）+ Docker `tracemason:v0.0.5-fix-2` | 已冻结（不可变） |
+| **`v0.0.5-fix-1`** | `fix/v0.0.5-fix-1` | `2026-12-14` | `be98950` | `TraceMason-App` `bf5726e`（`build 58`） | `0d80fa9` | Universal DMG `build 58`（14 MB）+ Docker `tracemason:v0.0.5-fix-1` | 已冻结（不可变） |
+| **`v0.0.5`** | `release/v0.0.5` | `2026-12-13` | `8256204` | `TraceMason-App` `636939b`（`build 57`） | `e2b6eff` | Universal DMG `build 57`（14 MB）+ Docker `tracemason:v0.0.5` | 已冻结（不可变） |
+| **`v0.0.4-fix-1`** | `fix/v0.0.4-fix-1` | `2026-12-11` | `af76836`（沿用 `v0.0.4`） | `TraceMason-App` `0c26677`（`build 53`） | `9aeff8a` | Universal DMG `build 53`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
+| **`v0.0.4`** | `release/v0.0.4` | `2026-12-10 22:35 +0800` | `af76836` | `TraceMason-App` `a558381`（`build 52`） | `295e300` | Universal DMG `build 52`（13 MB）+ Docker `tracemason:v0.0.4` | 已冻结（不可变） |
+| **`v0.0.3`** | `release/v0.0.3` | `2026-12-09 20:50 +0800` | `455f821` | `TraceMason-App` `7bd7d17`（`build 47`） | `45153bd` | Universal DMG `build 47`（11 MB）+ Docker `tracemason:v0.0.3` | 已冻结（不可变） |
+| **`v0.0.2`** | `release/v0.0.2` | `2026-12-08 20:08 +0800` | `590c093` | `TraceMason-App` `8e9ccf8`（`build 42`） | `4e79c39` | Universal DMG `build 42`（10 MB）+ Docker `tracemason:v0.0.2` | 已冻结（不可变） |
+| **`v0.0.1`** | `release/v0.0.1` | `2026-12-03 10:07 +0800` | `74d76cd` | `TraceMason-App` `cb78a55`（`build 30`） | `3cd347d` | Universal DMG `build 30`（12 MB）+ Docker `tracemason:v0.0.1` | 已冻结（不可变） |
 
 > **注**：除正式发布标签外，`TraceMason-Service` 与 `TraceMason-App` 另保留早期历史快照标签 `pre-r3-snapshot`（仅作 `v0.0.1-r3` 前回溯参考，不作为对外发布版本）。
 
@@ -29,7 +31,25 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0G. `v0.0.7-fix-1`（当前维护封板 · 2026-12-16，基于 `v0.0.7`，逻辑闭环修复与前后端全量接通）
+### 0H. `v0.0.8`（当前正式封板 · 2026-12-19，公有云零信任部署、便携加密迁云与 VS Code 插件正式切换 · `ADR-007`）
+- **版本定位**：完成 `v0.0.x` 基础设施与客户端载体全面收敛，正式由本地 Docker + 独立 macOS App 切换至 **GCP 公有云（`https://t.l2do.com`）+ 官方 VS Code Marketplace 插件（`TraceMasonOne v0.0.4`）**，并将 `TraceMason-App` 退役归档至 `v0.0.7-legacy-final`：
+  1. **GCP 公有云零信任部署与强制 2FA**：上线 `https://t.l2do.com`（Nginx TLS 1.3 + ACME EC-384 + Cloudflare Real-IP + `tm_sync`/`tm_backup_upload` 分场景限流 + `systemd` 非特权沙箱）；启用 `TRACEMASON_PUBLIC_ADMIN=1` + 首次强制绑定 Google Authenticator TOTP + 默认 15 分钟空闲自动登出（Web 控制台热修改）+ `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` + `TRACEMASON_REQUIRE_E2EE=1`。
+  2. **跨 `master.key` 便携加密迁云（`ADR-007` · `TMBAK1`）**：新增 `ops/tmbak_codec.py`、`ops/server_backup.py`、`http_api/backup_admin.py` 与 `web/settings-backup.js`，支持流式 PBKDF2-HMAC-SHA256 + AES-256-GCM 导出与 8 MiB 分片导入（数据卷 `.backup-stage` 零 `/tmp` 溢出）、Dry-Run 冲突预览与目标端环境配置 100% 隔离；实机 1.31 GB Docker 数据（账号/空间/648 版本/4,010 CAS 分块）零损耗迁入 GCP，并清理 23 条历史 Guardian 评审会话 + 执行 CAS GC。
+  3. **主力客户端切换至 `TraceMasonOne v0.0.4`（官方商店 OIDC 信任发布）**：上线 `TraceMason.tracemason-one@0.0.4` Universal VSIX（`validated`）；内置基于微软签名 `Code Helper (Plugin)` 的零外部依赖 `mcpStdio.js`（一键接管原生 MCP）、流式 Codex/Claude/Antigravity 全量索引与去噪（0 `$HOME` 污染、0 Guardian 噪声）、单侧边栏无重复顶栏 UI、原地不中断网关凭据续期与失效服务端账号告警；原 `TraceMason-App` 正式归档为 `v0.0.7-legacy-final`。
+  4. **网关观测闭环与 Web 控制台精修**：网关 429 代理限流与设备 401/403 鉴权隔离、`privacy/service.py` 按请求头自动推断 `cli_tool`（`codex` / `claude`）；Web 控制台去除桌面端冗余顶栏、升级双语自定义 `.tmbak` 上传框与左对齐 Apple Switch。
+  5. **新三仓治理切换**：`AGENTS.md`、`pre-commit-guard.sh`（覆盖 `TraceMasonOne`）、`audit_release_freeze.sh`（13/13 新三仓门禁）与 `generate_release_bundle.sh` 全面切换至 `TraceMason-Service + TraceMasonOne + TraceMason-docs`。
+- **主力客户端（VS Code Marketplace Universal VSIX）**：
+  - 商店标识：`TraceMason.tracemason-one@0.0.4`（GitHub Actions OIDC `validated`）
+  - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.4-universal.vsix`（`228K`）
+  - SHA-256：`fb35bc0f194984c8ad3e243f9b85a51bf6d161b04e1bc71ef3c2d25062584b9b`
+- **生产云端服务（GCP）**：
+  - 入口：`https://t.l2do.com`（`TraceMason-Service v0.0.8`，`systemd` + Nginx TLS 1.3 + `SIGNED_CONTROL=1` + `E2EE=1`）
+- **退役归档基线**：
+  - `TraceMason-App` 归档标签：`v0.0.7-legacy-final`（分支 `archive/v0.0.7-legacy-final`，commit `ca049a5`，只读历史基线，不再发布新 DMG）
+- **门禁与实机实绩**：新三仓封板门禁 `audit_release_freeze.sh` **13/13 PASS（0 FAIL / 0 SKIP / 0 告警）**（含 `TraceMasonOne` 4/4 套件 + 真实 VS Code Electron E2E、`TraceMason-Service` 110/110 单测、`verify-reliability.py`、`browser-check.mjs`、`browser-privacy-check.mjs`、Web UI 28/28 & 人体工学 18/18 & 双语 14/14 零告警、`TraceMason-docs` 26/26）、跨栈红队守卫 `18/18 PASS`（含 `V008-BACKUP-01`）、全栈动态运行时探针 `31/31 PASS · CLEAN`、预锁验收标准 `audit_acceptance_criteria.py --stage signoff` PASS。
+- **关联文档**：[v0.0.8 发布说明](v0.0.8-release-notes.md) · [v0.0.8 测试报告](../acceptance/v0.0.8-test-report.md) · [v0.0.8 封板签收](../acceptance/v0.0.8-release-signoff.md) · [v0.0.8 验收标准](../acceptance/v0.0.8-acceptance-criteria.md) · [ADR-007](../design/adr-007-portable-server-backup-and-mcp-takeover.md) · [GCP 部署指南](../deployment/gcp-public-cloud-deployment.md) · [v0.0.8 冻结快照](../versions/v0.0.8/architecture.html)
+
+### 0G. `v0.0.7-fix-1`（历史维护封板 · 2026-12-16，基于 `v0.0.7`，逻辑闭环修复与前后端全量接通）
 - **修补定位**：在不改动已冻结 `v0.0.7` 标签与不可变快照 `versions/v0.0.7/` 的前提下，针对 `v0.0.7` 逐行复核查出的 4 项逻辑缺陷、3 项前后端未接通/原始聚合与 2 处文档表述失实一次性彻底收口：
   1. **【P0】修复跨空间共享「项目技能（`tool=project`）」100% 安装失败**：服务端 `backup/acl.py` `scrub_shared_skill_manifest()` 在继续彻底剥离 `project` / `workspace` / `device` / `client_id` 的同时下发服务端验证的 `shared_source_id`，macOS `DeviceSync.manifest()` 对跨空间共享只读技能校验 `shared_source_id == row.id`（同时仍严格拒收伪造不匹配 ID），使跨空间共享项目技能可 100% 安装至统一技能库或指定项目目录。
   2. **【P1】补齐零知识 E2EE 跨空间共享密钥契约与双端引导**：服务端 `PUT /api/backup/skills/{id}/sharing` 返回 `e2ee` 与 `key_fingerprint`；Web 同步中心开启 E2EE 技能共享时明确提示接收端需配置相同恢复口令；macOS `SyncCrypto.matchesKeyFingerprint` 在云端技能副标题前置提示 `需匹配源恢复口令`，且 `DeviceSync.restore()` 遇到密钥不匹配时抛出明确中英双语恢复口令指引。
