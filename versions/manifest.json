@@ -1,17 +1,86 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.8",
-  "current": "v0.0.8",
-  "updatedAt": "2026-12-19",
+  "release": "v0.0.9",
+  "current": "v0.0.9",
+  "updatedAt": "2026-12-20",
   "versions": [
     {
-      "id": "v0.0.8",
-      "label": "v0.0.8（当前版本 · GCP 公有云零信任、TMBAK1 跨机加密迁云、TraceMasonOne v0.0.4 官方商店切换与 TraceMason-App 退役归档 · ADR-007）",
+      "id": "v0.0.9",
+      "label": "v0.0.9（当前版本 · 2026 企业级后端架构重构、OpenAPI 3.1 / RFC 9457 / UUIDv7 / SSE 与全异步双存储底座 · ADR-008）",
       "status": "current",
-      "date": "2026-12-19",
-      "gitBase": "v0.0.8",
+      "date": "2026-12-20",
+      "gitBase": "v0.0.9",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "完成 TraceMason-Service 2026 企业级后端架构底座彻底重构（ADR-008），同时零中断兼容主力客户端 TraceMasonOne v0.0.4 与既有 Web Console：① 契约先行与 2026 协议规范：升级至 Python 3.13.18 · uv.lock · Ruff · ty · FastAPI + Pydantic v2，固化零漂移 OpenAPI 3.1.0（56 条 /api/v1/* + 本地 Scalar 文档）、RFC 9457 application/problem+json、RFC 9562 UUIDv7、Cursor 游标分页、Idempotency-Key 与被动不续期 SSE 实时事件流（/api/v1/events/stream，含 Memory & Redis Last-Event-ID 等价回放）；② 六边形 8 领域模块化单体与双存储零重写：全部源码模块 <= 600 行、彻底清零字符串反射与业务 DDL，通过全异步 SQLAlchemy 2.0 + Alembic、BlobStore（LocalFS ⇄ S3/R2）与 StateStore（Memory ⇄ Redis 7）端口实现嵌入式单机与企业高可用集群零改代码切换（真实 Docker PostgreSQL 17 + Redis 7 全量 24/24 测试 0 跳过通过）；③ 原生 OpenTelemetry 与边缘零信任加固：W3C traceparent + 脱敏 GenAI 语义属性 + structlog 结构化日志 + /healthz & /readyz 分体探针 + 可信反代直连校验 + 四域凭据严格隔离 + 非 root 只读容器实构冷启验证；④ v0.0.8 三库原子热迁移与零 SQL 兼容层：首次启动自动落盘 0600 pre-v009-backup/ 热备并单事务无损迁入统一库（Fail-Closed 回滚，原密码与 2FA 有效），legacy_compat/ 零 SQL 附 Deprecation: true。",
+      "highlights": [
+        "契约先行与 2026 协议标准（ADR-008）：Python 3.13 + uv.lock + Ruff + ty + FastAPI + Pydantic v2，56 条 /api/v1/* OpenAPI 3.1.0 零漂移契约、Scalar 交互文档、RFC 9457、UUIDv7、Cursor 游标分页、Idempotency-Key 与非饿死空闲检测 SSE 实时推送",
+        "六边形模块化单体与双存储无重写：8 领域模块全员 <= 600L，升级通用 enterprise-backend-architecture 审计至 12/12 严格 PASS；全异步 SQLAlchemy 2.0 + Alembic（SQLite ⇄ PostgreSQL 17）、BlobStore（LocalFS ⇄ S3/R2）与 StateStore（Memory ⇄ Redis 7，含 Last-Event-ID 环形队列等价回放）全量 24/24 测试通过",
+        "原生 OpenTelemetry 与零信任边缘加固：W3C traceparent + 脱敏 gen_ai.* 指标（0 密钥/原文泄露）、/healthz & /readyz 分体探针、可信反代直连 TCP 来源校验（防伪造 CF-Connecting-IP/X-Forwarded-Proto）、Host HTML 转义、Path.is_relative_to 防穿越、网关非 tmk_ 令牌限流与流取消状态",
+        "非 root 只读容器实构与 v0.0.8 原子热迁移：补齐 Dockerfile 与 .dockerignore 白名单并完成真实镜像构建及 --read-only --cap-drop ALL 冷启动 /healthz & /readyz 验证；首次启动自动 0600 热备 pre-v009-backup/ 并单事务原子迁入统一库（原密码与 TOTP 2FA 无需重扫，异常 Fail-Closed 回滚）",
+        "现役客户端与 Web 控制台零中断：TraceMasonOne v0.0.4 真实 VS Code Electron E2E 7/7 PASS，legacy_compat/ 零 SQL 支撑 Web Console 全套 E2E 与 0-Warn 视觉/人体工学/双语审计，全栈运行时探针 31/31 CLEAN"
+      ],
+      "repos": {
+        "TraceMason-Service": {
+          "branch": "feat/v0.0.9-enterprise-api",
+          "tag": "v0.0.9"
+        },
+        "TraceMasonOne": {
+          "branch": "main",
+          "tag": "v0.0.4",
+          "commit": "a70b1f3"
+        },
+        "TraceMason-docs": {
+          "branch": "feat/v0.0.9-backend-foundation",
+          "tag": "v0.0.9"
+        },
+        "TraceMason-App": {
+          "branch": "archive/v0.0.7-legacy-final",
+          "tag": "v0.0.7-legacy-final",
+          "commit": "ca049a5",
+          "status": "archived"
+        }
+      },
+      "artifacts": {
+        "marketplaceExtension": "TraceMason.tracemason-one@0.0.4",
+        "vsix": "tracemason-one-0.0.4-universal.vsix",
+        "vsixSha256": "fb35bc0f194984c8ad3e243f9b85a51bf6d161b04e1bc71ef3c2d25062584b9b",
+        "dockerImage": "tracemason:v0.0.9-rc",
+        "productionCloudUrl": "https://t.l2do.com",
+        "legacyAppArchiveTag": "v0.0.7-legacy-final"
+      },
+      "summaryEn": "Rebuilds TraceMason-Service onto a 2026 Enterprise Backend Architecture foundation (ADR-008) with zero breaking changes for the live VS Code Marketplace client TraceMasonOne v0.0.4 and existing Web Console: (1) Contract-first Python 3.13 + uv.lock + Ruff + ty + FastAPI + Pydantic v2 delivering a zero-drift OpenAPI 3.1.0 contract (56 /api/v1/* endpoints + local Scalar docs), RFC 9457 Problem Details, RFC 9562 UUIDv7, Cursor pagination, Idempotency-Key replay/409 guards, and passive SSE event streaming (/api/v1/events/stream with Last-Event-ID replay across both Memory and Redis 7); (2) Hexagonal 8-domain modular monolith (every source module <= 600 LOC, zero string reflection, zero DDL outside Alembic migrations, 12/12 strict architecture audit) with zero-rewrite Dual-Storage ports verified 24/24 against real SQLite, PostgreSQL 17, and Redis 7; (3) Native OpenTelemetry (W3C traceparent + redacted GenAI semantics), structlog JSON logging, split /healthz & /readyz probes, trusted reverse-proxy peer verification, four-plane credential isolation, and verified non-root read-only Docker container cold-start; and (4) Atomic Fail-Closed v0.0.8 3-DB migration with 0600 pre-v009-backup/ hot backup preserving passwords and TOTP 2FA seamlessly.",
+      "highlightsEn": [
+        "Contract-First 2026 API & Protocol Hygiene (ADR-008): Python 3.13 + uv.lock + Ruff + ty + FastAPI + Pydantic v2 with 56 zero-drift OpenAPI 3.1.0 /api/v1/* routes, Scalar interactive docs, RFC 9457 Problem Details, UUIDv7 IDs, Cursor pagination, Idempotency-Key guards, and non-starvable passive SSE event streaming.",
+        "Hexagonal Modular Monolith & Zero-Rewrite Dual-Storage: 8 cohesive domains (all modules <= 600 LOC, 12/12 strict enterprise-backend-architecture audit PASS); pure-async SQLAlchemy 2.0 + Alembic (SQLite <-> PostgreSQL 17), BlobStore (LocalFS <-> S3/R2), and StateStore (Memory <-> Redis 7 with Last-Event-ID ring replay) verified 24/24.",
+        "Native OpenTelemetry & Zero-Trust Edge Hardening: W3C traceparent + redacted gen_ai.* attributes (0 secret/prompt leaks), split /healthz & /readyz probes, direct-peer trusted reverse-proxy enforcement, Host HTML escaping, Path.is_relative_to static guard, gateway non-tmk_ rate-limiting, and accurate stream cancellation telemetry.",
+        "Verified Non-Root Read-Only Container & Atomic v0.0.8 Migration: Fixed Dockerfile + .dockerignore whitelist and verified real Docker image build + hardened cold-start (/healthz & /readyz 200); automatic 0600 pre-v009-backup/ hot backup and atomic single-transaction migration with Fail-Closed rollback.",
+        "Zero-Disruption Compatibility: Live TraceMasonOne v0.0.4 VS Code Electron E2E 7/7 PASS, zero-SQL legacy_compat/ shim keeping Web Console E2E + 0-warn UI/UX/bilingual audits green, and 31/31 full-stack runtime probes CLEAN."
+      ],
+      "upgradeNotes": [
+        "从 v0.0.8 升级至 v0.0.9 100% 零损耗自动迁移：首次启动检测到旧三库（accounts/device-sync/privacy.sqlite3）时自动生成 0600 pre-v009-backup/ 热备份，单事务原子迁入统一 tracemason.sqlite3 并将遗留 BLOB 迁入 BlobStore；原管理员密码与 Google Authenticator TOTP 2FA 保持有效，无需重扫二维码。",
+        "systemd 与本机启动命令已由旧 python server.py 升级为 uv + tracemason-service serve（详见 TraceMason-Service/README.md 与 GCP 部署指南）；支持通过环境变量 TRACEMASON_DATABASE_URL / TRACEMASON_REDIS_URL / TRACEMASON_BLOB_STORE_URL 零改代码切换 PostgreSQL 17 / Redis 7 / S3。",
+        "现役 VS Code Marketplace 客户端 TraceMasonOne v0.0.4 与 Codex/Claude CLI 无需修改任何配置即可直接连接 v0.0.9 服务端。"
+      ],
+      "upgradeNotesEn": [
+        "Lossless automatic upgrade from v0.0.8: first startup detects legacy 3-DB files, writes a 0600 hot backup into pre-v009-backup/, atomically migrates all rows into unified tracemason.sqlite3 and blobs into BlobStore (Fail-Closed on error); existing admin passwords and Google Authenticator TOTP 2FA remain intact without re-enrollment.",
+        "Runtime entrypoint is now uv + tracemason-service serve (replacing deleted server.py / requirements.txt); flip TRACEMASON_DATABASE_URL, TRACEMASON_REDIS_URL, and TRACEMASON_BLOB_STORE_URL to scale to PostgreSQL 17 + Redis 7 + S3 with zero code changes.",
+        "Existing TraceMasonOne v0.0.4 Marketplace clients and Codex/Claude CLIs continue working with zero configuration changes."
+      ],
+      "releaseNotesUrl": "releases/v0.0.9-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.9-test-report.md",
+      "signoffUrl": "acceptance/v0.0.9-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.9/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.9/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.8",
+      "label": "v0.0.8（历史封板 · GCP 公有云零信任、TMBAK1 跨机加密迁云、TraceMasonOne v0.0.4 官方商店切换与 TraceMason-App 退役归档 · ADR-007）",
+      "status": "archived",
+      "date": "2026-12-19",
+      "gitBase": "v0.0.8",
+      "prototypeUrl": "versions/v0.0.8/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.8/architecture.html",
       "summary": "作为 v0.0.x 基础设施与客户端载体收敛的里程碑封板，TraceMason v0.0.8 一次性完成公有云零信任落地、便携加密迁云与主力客户端正式切换：① 公有云零信任安全加固（GCP https://t.l2do.com）：Nginx TLS 1.3 + Let's Encrypt EC-384 + Cloudflare Real-IP + 分场景限流（tm_sync / tm_backup_upload）+ systemd 非特权沙箱 + 管理员强制 Google Authenticator TOTP 两步验证与可配置空闲自动登出（默认 15 分钟）+ TRACEMASON_REQUIRE_SIGNED_CONTROL=1 HMAC-SHA256 防重放验签 + TRACEMASON_REQUIRE_E2EE=1；② 跨 master.key 便携加密迁云（ADR-007 · TMBAK1）：新增流式 PBKDF2-HMAC-SHA256 + AES-256-GCM 认证备份包（.tmbak）与 8 MiB 分片上传（数据卷 .backup-stage 零 /tmp 溢出），导入前展示 Dry-Run 冲突预览，自动以目标 master.key 重封装上游密钥并 100% 保留目标端密码/2FA/CIDR/域名环境配置（实机 1.31 GB Docker 数据零损耗迁入 GCP）；③ 主力客户端切换至 VS Code Marketplace 官方插件 TraceMasonOne v0.0.4（OIDC validated），原独立 macOS 客户端 TraceMason-App 正式退役归档至 v0.0.7-legacy-final，活跃研发与封板治理正式切换至新三仓（TraceMason-Service + TraceMasonOne + TraceMason-docs）；④ 网关与控制台体验闭环：支持设备原地不中断续期网关凭据、429 代理限流与设备 401/403 鉴权隔离、请求头自动推断 cli_tool（codex/claude）、Web 控制台去除桌面端冗余顶栏并升级双语自定义 .tmbak 上传框与 Apple Switch。",
       "highlights": [
         "公有云零信任部署与强制 2FA（GCP https://t.l2do.com）：启用 TRACEMASON_PUBLIC_ADMIN=1 + 首次强制绑定 Google Authenticator TOTP + 默认 15 分钟空闲自动登出（Web 控制台热修改）+ Host 白名单 + TRACEMASON_REQUIRE_SIGNED_CONTROL=1 + TRACEMASON_REQUIRE_E2EE=1；Nginx 启用 TLS 1.3 / EC-384、直连 IP 丢弃与 tm_sync/tm_backup_upload 分场景限流",
@@ -815,6 +884,21 @@
     {
       "title": "v0.0.8 正式封板签收报告（Release Sign-Off）",
       "url": "acceptance/v0.0.8-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.9 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.9-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.9 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.9-test-report.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.9 正式封板签收报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.9-release-signoff.md",
       "category": "验收"
     }
   ]

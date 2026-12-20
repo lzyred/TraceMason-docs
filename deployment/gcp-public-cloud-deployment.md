@@ -44,7 +44,7 @@ flowchart LR
 | 路径 | 属主与权限 | 用途说明 |
 | :--- | :--- | :--- |
 | `/opt/tracemason-service` | `root:tracemason` (`0755`) | 服务端代码与 `.venv`（运行用户仅只读，不可改写） |
-| `/var/lib/tracemason` | `tracemason:tracemason` (`0700`) | `accounts.sqlite3`、`sync.sqlite3` 与 `TME1` 加密分块库 |
+| `/var/lib/tracemason` | `tracemason:tracemason` (`0700`) | 统一数据库 `tracemason.sqlite3`（从 `v0.0.8` 升级时自动热备 `pre-v009-backup/` 并原子迁移）与 `blobs/` `TME1` 加密分块库 |
 | `/etc/tracemason/keys/master.key` | `tracemason:tracemason` (`0600`) | 服务端主加密密钥（**严禁提交到 Git，务必离线冷备**） |
 | `/etc/tracemason/service.env` | `root:tracemason` (`0640`) | 生产环境变量与随机生成的强管理员密码（**严禁泄露**） |
 | `/etc/tracemason/certs/{fullchain,privkey}.pem` | `root:root` (`0644` / `0600`) | `acme.sh` 签发并自动续期安装的 Let's Encrypt EC-384 证书 |
@@ -73,7 +73,7 @@ chown root:tracemason /etc/tracemason && chmod 0750 /etc/tracemason
 chmod 0755 /etc/tracemason/certs /var/www/acme
 ```
 
-### 3.2 打包并同步服务端代码（仅运行时目录）
+### 3.2 打包并同步服务端代码（`v0.0.9` · `uv` + Python 3.13 运行时）
 
 在本机打包并上传：
 
@@ -81,24 +81,23 @@ chmod 0755 /etc/tracemason/certs /var/www/acme
 tar -C ./TraceMason-Service \
   --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
   -czf /tmp/tracemason-service-deploy.tgz \
-  VERSION requirements.txt server.py errors.py device_sync.py \
-  accounts backup http_api ops privacy provider web
+  VERSION README.md pyproject.toml uv.lock alembic.ini \
+  src migrations contracts web
 
 scp /tmp/tracemason-service-deploy.tgz root@gcp:/tmp/
 ```
 
-在 GCP 宿主机解压并安装依赖：
+在 GCP 宿主机解压并使用 `uv` 锁定安装依赖：
 
 ```bash
-for d in accounts backup http_api ops privacy provider web; do
+for d in src migrations contracts web; do
   rm -rf "/opt/tracemason-service/$d"
 done
 tar -xzf /tmp/tracemason-service-deploy.tgz -C /opt/tracemason-service
 rm -f /tmp/tracemason-service-deploy.tgz
 
-python3 -m venv /opt/tracemason-service/.venv
-/opt/tracemason-service/.venv/bin/pip install --upgrade pip
-/opt/tracemason-service/.venv/bin/pip install -r /opt/tracemason-service/requirements.txt
+cd /opt/tracemason-service
+uv sync --frozen --no-dev
 chown -R root:tracemason /opt/tracemason-service
 chmod -R a+rX,go-w /opt/tracemason-service
 ```
@@ -149,7 +148,7 @@ WorkingDirectory=/opt/tracemason-service
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/tracemason/service.env
-ExecStart=/opt/tracemason-service/.venv/bin/python -B /opt/tracemason-service/server.py --host 127.0.0.1 --port 8769 --data-dir /var/lib/tracemason --master-key-file /etc/tracemason/keys/master.key
+ExecStart=/opt/tracemason-service/.venv/bin/tracemason-service serve --host 127.0.0.1 --port 8769 --data-dir /var/lib/tracemason --master-key-file /etc/tracemason/keys/master.key
 Restart=always
 RestartSec=3
 UMask=0077
@@ -249,7 +248,7 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
 ssh root@gcp "grep '^TRACEMASON_ADMIN_PASSWORD=' /etc/tracemason/service.env"
 
 # 若更换手机且恢复码全部用完：通过 SSH 紧急重置 2FA（会同时吊销全部会话，下次登录重新引导扫码绑定）
-ssh root@gcp "systemctl stop tracemason-service && /opt/tracemason-service/.venv/bin/python /opt/tracemason-service/server.py --reset-admin-totp --data-dir /var/lib/tracemason && systemctl start tracemason-service"
+ssh root@gcp "systemctl stop tracemason-service && /opt/tracemason-service/.venv/bin/tracemason-service reset-admin-totp --data-dir /var/lib/tracemason && systemctl start tracemason-service"
 ```
 
 > **生产已启用强 HMAC 验签**：当前生产 `/etc/tracemason/service.env` 已启用 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1`，所有未携带有效 `X-TM-Timestamp`/`X-TM-Nonce`/`X-TM-Signature` 的 `/device/*` 与 `/sync/*` 请求将被服务端直接拒收。
@@ -278,22 +277,21 @@ curl -m 5 -k https://<GCP_PUBLIC_IP>/              # 预期 TLS 握手拒绝 (ss
 
 ```bash
 # 示例：使用 SQLite 在线备份 + 密钥目录打包（在宿主机执行后加密传输至离线存储）
-sqlite3 /var/lib/tracemason/accounts.sqlite3 ".backup '/tmp/accounts.bak.sqlite3'"
-sqlite3 /var/lib/tracemason/sync.sqlite3 ".backup '/tmp/sync.bak.sqlite3'"
+sqlite3 /var/lib/tracemason/tracemason.sqlite3 ".backup '/tmp/tracemason.bak.sqlite3'"
 tar -czf /tmp/tracemason-backup-$(date +%F).tgz \
-  /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3 \
+  /tmp/tracemason.bak.sqlite3 \
   /var/lib/tracemason/blobs /etc/tracemason/keys/master.key /etc/tracemason/service.env
 chmod 0600 /tmp/tracemason-backup-*.tgz
-rm -f /tmp/accounts.bak.sqlite3 /tmp/sync.bak.sqlite3
+rm -f /tmp/tracemason.bak.sqlite3
 ```
 
 ### 4.4 升级与回滚
 
-1. 本机重新打包 `tracemason-service-deploy.tgz` 并 `scp` 至 `root@gcp:/tmp/`。
-2. 宿主机先备份当前 `/opt/tracemason-service`（`cp -a /opt/tracemason-service /opt/tracemason-service.prev`）与 `/var/lib/tracemason/*.sqlite3`。
-3. 覆盖解压代码并执行 `.venv/bin/pip install -r requirements.txt`（如依赖变更），修正属主 `chown -R root:tracemason /opt/tracemason-service && chmod -R a+rX,go-w /opt/tracemason-service`。
-4. `systemctl restart tracemason-service && curl -fsS http://127.0.0.1:8769/healthz`。
-5. 若需回滚：将 `/opt/tracemason-service.prev` 切回并重启 `tracemason-service`。
+1. 本机重新打包 `tracemason-service-deploy.tgz`（`VERSION README.md pyproject.toml uv.lock alembic.ini src migrations contracts web`）并 `scp` 至 `root@gcp:/tmp/`。
+2. 宿主机先备份当前 `/opt/tracemason-service`（`cp -a /opt/tracemason-service /opt/tracemason-service.prev`）与 `/var/lib/tracemason/*.sqlite3`（从 `v0.0.8` 升级时服务端首次启动也会自动落盘 `0600` `pre-v009-backup/` 并单事务原子迁入 `tracemason.sqlite3`）。
+3. 覆盖解压代码并执行 `cd /opt/tracemason-service && uv sync --frozen --no-dev`，修正属主 `chown -R root:tracemason /opt/tracemason-service && chmod -R a+rX,go-w /opt/tracemason-service`。
+4. 确认 `systemd` `ExecStart` 指向 `/opt/tracemason-service/.venv/bin/tracemason-service serve ...`，执行 `systemctl daemon-reload && systemctl restart tracemason-service && curl -fsS http://127.0.0.1:8769/healthz && curl -fsS http://127.0.0.1:8769/readyz`。
+5. 若需回滚：将 `/opt/tracemason-service.prev`（及必要时的 `pre-v009-backup/` 旧三库）切回并重启 `tracemason-service`。
 
 ---
 

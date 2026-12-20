@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.8 · 全栈系统架构与公有云/插件定稿</title>
+  <title>TraceMason v0.0.9 · 2026 企业级后端架构与全栈定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -122,6 +122,7 @@
         <a href="design/gemini-vision/index.html">产品原型</a>
         <a href="versions/v0.0.7/architecture.html">对照 v0.0.7 封板</a>
         <a href="versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
+        <a href="versions/v0.0.8/architecture.html">对照 v0.0.8 封板</a>
         <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
         <a href="versions/v0.0.4/architecture.html">对照 v0.0.4 封板</a>
         <a href="versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
@@ -129,24 +130,25 @@
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.8 全栈架构定稿 · 2026-12-19</span>
+      <span class="ver-pill">v0.0.9 企业级后端架构定稿 · 2026-12-20</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.8</code> · 公有云零信任部署、便携加密迁云与 VS Code 插件正式切换（<code>ADR-007</code>）</h1>
+      <h1>TraceMason <code>v0.0.9</code> · 2026 企业级后端 API、全异步双存储与 OpenTelemetry 底座（<code>ADR-008</code>）</h1>
       <p>
-        本版在 <code>v0.0.7-fix-1</code>（<code>ADR-006</code> 多客户端同步空间隔离）之上，正式完成 <strong>公有云零信任生产化 + 跨 <code>master.key</code> 便携加密迁云（<code>ADR-007</code> · <code>TMBAK1</code>）+ 主力客户端切换至官方 VS Code Marketplace 插件 <code>TraceMasonOne v0.0.4</code></strong>，并将原独立 macOS 客户端 <code>TraceMason-App</code> 正式退役归档至 <code>v0.0.7-legacy-final</code>：① <strong>公有云零信任加固（<code>https://t.l2do.com</code>）</strong>：Nginx TLS 1.3 + ACME EC-384 + Cloudflare Real-IP + 分场景边缘限流（<code>tm_sync</code> / <code>tm_backup_upload</code>）+ <code>systemd</code> 非特权沙箱 + 管理员强制 Google Authenticator TOTP 两步验证与可配置空闲自动登出 + <code>TRACEMASON_REQUIRE_SIGNED_CONTROL=1</code> HMAC-SHA256 防重放验签 + <code>TRACEMASON_REQUIRE_E2EE=1</code>；② <strong>便携加密备份与分片迁云（<code>ops/tmbak_codec.py</code> + <code>ops/server_backup.py</code>）</strong>：8 MB 流式分片上传至数据目录 <code>.backup-stage</code>（零 <code>/tmp</code> 溢出），AES-256-GCM + PBKDF2-HMAC-SHA256 重封装上游密钥与 E2EE CAS 块，导入前 Dry-Run 冲突预览且 100% 保留目标端密码/2FA/CIDR/域名环境配置；③ <strong>主力客户端 <code>TraceMasonOne v0.0.4</code>（VS Code 官方商店）</strong>：GitHub Actions OIDC 信任发布 Universal VSIX，内建零外部依赖 <code>mcpStdio.js</code>（经微软签名 <code>Code Helper (Plugin)</code> 运行，彻底免除自签名证书与独立 App 维护），全量流式索引 Codex/Claude/Antigravity 历史、单侧边栏克制 UI（0 重复 <code>.top-tabs</code>）、不中断原地凭据续期与失效账号实时告警；④ <strong>Web 控制台精修与网关观测闭环</strong>：去除桌面端重复顶栏、新增双语自定义 <code>.tmbak</code> 上传区与 Apple Switch、模型请求头自动推断 <code>cli_tool</code>，全栈通过新三仓 13/13 自动化门禁、18/18 跨栈守卫（含 <code>V008-BACKUP-01</code>）与 31/31 动态运行时探针。
+        本版在 <code>v0.0.8</code>（<code>ADR-007</code> 公有云零信任、便携加密迁云与 <code>TraceMasonOne v0.0.4</code> 官方商店切换）之上，完成 <code>TraceMason-Service</code> <strong>2026 企业级后端架构彻底重构（<code>ADR-008</code>）</strong>：① <strong>契约先行与 2026 协议规范</strong>：全面升级至 Python 3.13 + <code>uv.lock</code> + <code>Ruff</code> + <code>ty</code> + <code>FastAPI</code> + <code>Pydantic v2</code>，导出零漂移 <strong>OpenAPI 3.1.0</strong>（56 条 <code>/api/v1/*</code> 接口 + 本地 Scalar 交互文档），统一 RFC 9457 <code>application/problem+json</code>、RFC 9562 <strong>UUIDv7</strong>、Cursor 游标分页、<code>Idempotency-Key</code> 幂等键与 <code>/api/v1/events/stream</code> SSE 实时推送；② <strong>六边形模块化单体与零重写双存储端口</strong>：全部源码模块严格控制在 <code>&lt;= 600</code> 行以内、彻底清零字符串反射与业务 DDL，采用全异步 <code>SQLAlchemy 2.0</code> + <code>Alembic</code> 统一数据库、<code>BlobStore</code>（LocalFS ⇄ S3/R2）与 <code>StateStore</code>（Memory ⇄ Redis 7），实测 SQLite + PostgreSQL 17 + Redis 7 全量等价通过；③ <strong>原生 OpenTelemetry 与四域零信任加固</strong>：内建 W3C <code>traceparent</code>、脱敏 GenAI 语义属性、<code>structlog</code> 结构化日志、分体健康探针（<code>/healthz</code> + <code>/readyz</code>）、可信反代校验、防 SSRF / 禁 302 窃密重定向与四平面凭据隔离；④ <strong>零中断兼容与自动热迁移</strong>：首次启动自动落盘 <code>0600</code> <code>pre-v009-backup/</code> 并单事务原子迁入统一库（原密码与 2FA 有效，异常 Fail-Closed 回滚），旧 Web Console 经零 SQL 的 <code>legacy_compat/</code> 零改动运行，现役 <code>TraceMasonOne v0.0.4</code> 与 CLI 零配置修改直连。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">ADR-007 · TMBAK1 跨 master.key 加密迁云</span>
-        <span class="hero-tag">GCP 公有云 · 强制 2FA + 空闲登出 + HMAC 验签</span>
-        <span class="hero-tag">TraceMasonOne v0.0.4 · VS Code 官方商店主力客户端</span>
-        <span class="hero-tag">TraceMason-App 退役归档 v0.0.7-legacy-final</span>
-        <span class="hero-tag">新三仓治理：Service + TraceMasonOne + docs</span>
+        <span class="hero-tag">ADR-008 · OpenAPI 3.1 + RFC 9457 + UUIDv7 + SSE</span>
+        <span class="hero-tag">六边形模块化单体 · 全模块 &lt;= 600L · 12/12 严格审计</span>
+        <span class="hero-tag">双存储零重写 · SQLite ⇄ PostgreSQL 17 · Memory ⇄ Redis 7</span>
+        <span class="hero-tag">OpenTelemetry + GenAI 脱敏 + /healthz &amp; /readyz</span>
+        <span class="hero-tag">v0.0.8 三库原子热迁移 · TraceMasonOne v0.0.4 零中断</span>
       </div>
     </header>
 
     <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v009-upgrades">00E. v0.0.9 2026 企业级后端架构重构（ADR-008）</a>
       <a href="#sec-v008-upgrades">00D. v0.0.8 公有云加固、便携迁云与插件切换（ADR-007）</a>
       <a href="#sec-v007-upgrades">00C. v0.0.7 多客户端同步可见性隔离（ADR-006）</a>
       <a href="#sec-v006-upgrades">00B. v0.0.6 自动化无感体验与自治自愈</a>
@@ -164,6 +166,32 @@
       <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
       <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
     </nav>
+
+    <!-- SECTION 00E: v0.0.9 2026 ENTERPRISE BACKEND ARCHITECTURE (ADR-008) -->
+    <section id="sec-v009-upgrades" class="card">
+      <h2>00E. <code>v0.0.9</code> 2026 企业级后端 API、全异步双存储与 OpenTelemetry 底座（<code>ADR-008</code>） <small>v0.0.9 新增核心章</small></h2>
+      <p class="lead">
+        正式采纳 <a href="design/adr-008-enterprise-api-v1-dual-storage-architecture.md"><code>ADR-008</code></a>、<a href="design/v0.0.9-enterprise-backend-api-foundation-design.md">v0.0.9 产品与平台重构规范</a> 与永久跨栈守卫 <code>V009-ENTERPRISE-API-01</code>（联动通用 <code>enterprise-backend-architecture</code> 12 项硬门禁），将 <code>TraceMason-Service</code> 从早期脚本式架构彻底重构为可支撑未来 <code>v0.1.0+</code> 多端生态的 2026 工业级六边形模块化单体。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 契约先行与 2026 协议规范（<code>contracts/openapi.v1.json</code> + Scalar）</strong>
+          基于 Python 3.13 · <code>uv.lock</code> · <code>Ruff</code> · <code>ty</code> · <code>FastAPI</code> + <code>Pydantic v2</code>，固化 56 条 <code>/api/v1/*</code> 强类型接口与零漂移校验；全量错误统一 RFC 9457 <code>application/problem+json</code>、新实体与事件统一 UUIDv7、高变更列表采用 Cursor 游标分页、写操作支持 <code>Idempotency-Key</code>、管理端新增被动不续期 SSE 实时流（<code>/api/v1/events/stream</code>，支持 <code>Last-Event-ID</code> 断线续传）。
+        </div>
+        <div class="box">
+          <strong>2. 六边形模块化单体与双存储无重写（<code>ports/</code> + <code>adapters/</code>）</strong>
+          按 <code>auth</code> / <code>providers</code> / <code>clients</code> / <code>spaces</code> / <code>sync</code> / <code>privacy</code> / <code>backup</code> / <code>ops</code> 8 个单职责领域拆分，所有源码模块 <code>&lt;= 600</code> 行，彻底清零字符串反射与业务 DDL；通过全异步 <code>SQLAlchemy 2.0</code> + <code>Alembic</code>、<code>BlobStore</code>、<code>StateStore</code> 端口实现嵌入式默认（SQLite + LocalFS + Memory）与企业高可用（PostgreSQL 17 + S3/R2 + Redis 7）零改代码切换。
+        </div>
+        <div class="box">
+          <strong>3. 原生 OpenTelemetry 与零信任边缘边界（<code>core/{middleware,telemetry}.py</code>）</strong>
+          全链路注入 W3C <code>traceparent</code> 与 UUIDv7 <code>X-Request-Id</code>，网关上报脱敏 GenAI 语义属性（<code>gen_ai.*</code>，0 密钥/原文泄露）；可信反代直连校验阻断伪造 <code>CF-Connecting-IP</code> / <code>X-Forwarded-Proto</code>，严格四平面凭据隔离、防 SSRF / 禁 302 窃密重定向，公网模式默认隐藏文档路径（404）并分离 <code>/healthz</code>（存活）与 <code>/readyz</code>（依赖就绪）。
+        </div>
+        <div class="box">
+          <strong>4. 零中断兼容与 <code>v0.0.8</code> 三库原子热迁移（<code>legacy_migrator.py</code> + <code>legacy_compat/</code>）</strong>
+          首次启动检测旧三库时自动落盘 <code>0600</code> <code>pre-v009-backup/</code> 热备并在临时库完成 Alembic 建表与单事务搬迁，最后原子 <code>os.replace</code>（任意失败 Fail-Closed 清场回滚，原密码与 TOTP 2FA 无需重扫）；旧 Web Console 通过零 SQL 的 <code>legacy_compat/</code>（附 <code>Deprecation: true</code>）与现役 <code>TraceMasonOne v0.0.4</code> 零中断运行。
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 00D: v0.0.8 PUBLIC CLOUD, PORTABLE BACKUP & VSCODE CUTOVER (ADR-007) -->
     <section id="sec-v008-upgrades" class="card">
@@ -373,19 +401,19 @@
           <tr>
             <th style="width:14%">技术域</th>
             <th style="width:36%">早期基线（v0.0.1-r1 / r2）</th>
-            <th style="width:50%">v0.0.2 现行生产架构栈</th>
+            <th style="width:50%">v0.0.9 现行 2026 生产架构栈</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>Server 后端</strong></td>
-            <td>3 端口拆分（8766/8768/8769）+ 8766 零密码回环管理 + 无统一 TLS 复用</td>
-            <td><strong>Python 3 + <code>aiohttp</code> 单端口 8769 异步服务</strong>（首字节 TLS <code>MSG_PEEK</code> 自动分流本机 HTTP 与远程强制 HTTPS 1.3），统一路径鉴权、同源/CSRF 防护与可选 CIDR 白名单</td>
+            <td>3 端口拆分（8766/8768/8769）+ 8766 零密码回环管理 + 早期手写 <code>aiohttp</code> 反射路由</td>
+            <td><strong>Python 3.13 + <code>uv</code> + <code>FastAPI</code> 六边形模块化单体（单端口 8769）</strong>：56 条 OpenAPI 3.1 <code>/api/v1/*</code> + RFC 9457 + UUIDv7 + Cursor + SSE + OpenTelemetry + 可信反代校验 + 四平面凭据隔离 + 零 SQL <code>legacy_compat/</code></td>
           </tr>
           <tr>
             <td><strong>数据与存储</strong></td>
-            <td>裸 JSON 混用、备份无端到端加密、无孤儿块清理</td>
-            <td><strong>3 个职责分离 SQLite WAL 数据库</strong>（<code>accounts.sqlite3</code>、<code>privacy.sqlite3</code>、<code>device-sync.sqlite3</code>）+ 启动幂等 Schema 迁移；<strong>内容寻址文件存储 CAS（<code>/data/cas/{aa}/{bb}/{sha256}.bin</code>）</strong> + 进程内并发锁与引用计数 GC</td>
+            <td>裸 JSON 混用 → 早期 3 个同步 SQLite 文件割裂与业务内嵌 DDL</td>
+            <td><strong>全异步 <code>SQLAlchemy 2.0</code> + <code>Alembic</code> 统一库（<code>tracemason.sqlite3</code> ⇄ PostgreSQL 17）</strong> + <code>BlobStore</code>（LocalFS ⇄ S3/R2 密文 CAS）+ <code>StateStore</code>（Memory ⇄ Redis 7 限流/防重放/SSE 回放），支持 <code>v0.0.8</code> 三库原子热迁移</td>
           </tr>
           <tr>
             <td><strong>Server 前端</strong></td>
