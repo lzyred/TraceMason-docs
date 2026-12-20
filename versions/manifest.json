@@ -22,8 +22,9 @@
       ],
       "repos": {
         "TraceMason-Service": {
-          "branch": "feat/v0.0.9-enterprise-api",
-          "tag": "v0.0.9"
+          "branch": "release/v0.0.9",
+          "tag": "v0.0.9",
+          "commit": "517ae22"
         },
         "TraceMasonOne": {
           "branch": "main",
@@ -31,7 +32,7 @@
           "commit": "a70b1f3"
         },
         "TraceMason-docs": {
-          "branch": "feat/v0.0.9-backend-foundation",
+          "branch": "release/v0.0.9",
           "tag": "v0.0.9"
         },
         "TraceMason-App": {

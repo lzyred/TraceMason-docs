@@ -3,7 +3,7 @@
 > **更新时间**：2026-12-20  
 > **活跃三仓（自 `v0.0.8` 起）**：`TraceMason-Service`、`TraceMasonOne`（主力 VS Code 官方商店客户端）、`TraceMason-docs`  
 > **退役归档仓**：`TraceMason-App`（原独立 macOS SwiftUI 客户端，已归档于 `v0.0.7-legacy-final`，不再发布新 DMG）  
-> **当前最新候选封板**：**`v0.0.9`**（服务端/文档 `v0.0.9` 本地特性分支已验收，待合并打标与 GCP 切换 · 主力客户端 `TraceMasonOne v0.0.4`） · **历史封板基线**：`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新封板**：**`v0.0.9`**（服务端/文档 `v0.0.9` · 主力客户端 `TraceMasonOne v0.0.4`） · **历史封板基线**：`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -11,7 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| **`v0.0.9`** | `feat/v0.0.9-enterprise-api` (`TraceMasonOne: v0.0.4`) | `2026-12-20` | 待合并打标 | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `feat/v0.0.9-backend-foundation` | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ OpenAPI 3.1.0 契约 + 12/12 企业架构审计 | **候选封板（待放行合并与打标）** |
+| **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
 | **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `TraceMason-App` `1e24a05`（`build 63`） | `1da9cd8` | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 已冻结（不可变） |
 | **`v0.0.7`** | `release/v0.0.7` | `2026-12-15` | `80b487e` | `TraceMason-App` `68d6cc0`（`build 62`） | `385efb3` | Universal DMG `build 62`（14 MB）+ Docker `tracemason:v0.0.7` | 已冻结（不可变） |
@@ -32,12 +32,12 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0I. `v0.0.9`（候选封板 · 2026-12-20，2026 企业级后端架构、全异步双存储与 OpenTelemetry 底座 · `ADR-008`）
-- **版本定位**：在不中断现役商店客户端 `TraceMasonOne v0.0.4` 与既有 Web Console 的前提下，将 `TraceMason-Service` 彻底重构为符合 2026 工业级标准的六边形模块化单体，并沉淀可复用通用 `enterprise-backend-architecture`（12/12 严格自动化检查）：
+### 0I. `v0.0.9`（正式封板 · 2026-12-20，2026 企业级后端架构、全异步双存储、O(1) 流式迁移备份与 OpenTelemetry 底座 · `ADR-008`）
+- **版本定位**：在不中断现役商店客户端 `TraceMasonOne v0.0.4` 与既有 Web Console 的前提下，将 `TraceMason-Service` 彻底重构为符合 2026 工业级标准的六边形模块化单体，并沉淀可复用通用 `enterprise-backend-architecture`（**13/13 严格自动化检查**）：
   1. **契约先行与 2026 协议栈**：Python 3.13.18 · `uv.lock` · `Ruff` · `ty` · `FastAPI` + `Pydantic v2`，固化 56 条 `/api/v1/*` OpenAPI 3.1.0 契约 + Scalar 文档 + RFC 9457 `application/problem+json` + UUIDv7 + Cursor 游标分页 + `Idempotency-Key` + 被动不续期 SSE 实时事件流。
-  2. **六边形 8 领域拆分与零重写双存储**：全源码模块 `<= 600` 行，零字符串反射、零业务 DDL；全异步 `SQLAlchemy 2.0` + `Alembic`、`BlobStore`（LocalFS ⇄ S3）、`StateStore`（Memory ⇄ Redis 7，含 `Last-Event-ID` 等价回放），Docker 真实 `postgres:17-alpine` + `redis:7-alpine` 全量 24/24 测试 0 跳过通过。
-  3. **可观测性、零信任与首轮对抗审查收口**：原生 OpenTelemetry（W3C `traceparent` + 脱敏 `gen_ai.*`）+ `structlog` + `/healthz` & `/readyz`；完成首轮对抗审查全部 2 P0 + 7 P1 清零（Dockerfile & `.dockerignore` 白名单、可信反代直连校验、`Host` HTML 转义、`Path.is_relative_to`、Redis SSE 回放、非饿死空闲超时检测、网关无效令牌限流与流取消状态、对抗回归单测、全套文档与 Runbook 同步）并实测非 root 只读容器冷启动全绿。
-  4. **零中断迁移与向后兼容**：`v0.0.8` 三库自动 `0600` `pre-v009-backup/` 热备并单事务原子迁入统一库（Fail-Closed 回滚），零 SQL `legacy_compat/` 附 `Deprecation: true` 支撑既有 Web Console。
+  2. **六边形 8 领域拆分与零重写双存储**：全源码模块 `<= 600` 行，零字符串反射、零业务 DDL；全异步 `SQLAlchemy 2.0` + `Alembic`、`BlobStore`（LocalFS ⇄ S3）、`StateStore`（Memory ⇄ Redis 7，含 `Last-Event-ID` 等价回放），Docker 真实 `postgres:17-alpine` + `redis:7-alpine` 全量 **25/25 测试 0 跳过通过**。
+  3. **可观测性、零信任与全量对抗/容量审查收口**：原生 OpenTelemetry（W3C `traceparent` + 脱敏 `gen_ai.*`）+ `structlog` + `/healthz` & `/readyz`；完成全部 5 P0 + 7 P1 清零（Dockerfile & `.dockerignore` 白名单、可信反代直连校验、`Host` HTML 转义、`Path.is_relative_to`、Redis SSE 回放、非饿死空闲超时检测、网关无效令牌限流与流取消状态、以及 **GB 级生产卷 `v0.0.8` 迁移与 `TMBAK1` 全量导出/导入 O(1) 有界内存流式重构**，`ARCH-STREAM-MEM-01` 永久门禁）并实测非 root 只读容器冷启动全绿。
+  4. **零中断迁移与向后兼容**：`v0.0.8` 三库自动 `0600` `pre-v009-backup/` 热备并单事务原子迁入统一库（Fail-Closed 回滚，流式逐块迁入 `BlobStore` 峰值内存 `< 4 MiB`），零 SQL `legacy_compat/` 附 `Deprecation: true` 支撑既有 Web Console。
 - **关联文档**：[v0.0.9 发布说明](v0.0.9-release-notes.md) · [v0.0.9 测试报告](../acceptance/v0.0.9-test-report.md) · [v0.0.9 封板签收](../acceptance/v0.0.9-release-signoff.md) · [v0.0.9 验收标准](../acceptance/v0.0.9-acceptance-criteria.md) · [ADR-008](../design/adr-008-enterprise-api-v1-dual-storage-architecture.md) · [v0.0.9 设计规范](../design/v0.0.9-enterprise-backend-api-foundation-design.md) · [v0.0.9 冻结快照](../versions/v0.0.9/architecture.html)
 
 ### 0H. `v0.0.8`（历史正式封板 · 2026-12-19，公有云零信任部署、便携加密迁云与 VS Code 插件正式切换 · `ADR-007`）
