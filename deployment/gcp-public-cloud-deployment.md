@@ -29,7 +29,7 @@ flowchart LR
 | **直连 IP 与 Host 伪造** | 依赖默认路由 | Nginx 默认 `:80` 直接 `return 444;`、默认 `:443` 启用 `ssl_reject_handshake on;`（不泄露域名证书）；服务端强制校验 `TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost`（非法 Host 返回 `421`） |
 | **防重放与防篡改** | 仅校验 Bearer Token | 新增 `RequestSignatureVerifier` + `TraceMasonOne` 自动签名：每次 `/device/*`、`/sync/*` 请求附带 `X-TM-Timestamp`、`X-TM-Nonce`、`X-TM-Signature`（`HMAC-SHA256(SHA256(token), METHOD\nRAW_PATH\nTS\nNONCE\nSHA256(BODY))`），±300 秒窗口 + 有界防重放 Nonce 缓存；线上已开启 `TRACEMASON_REQUIRE_SIGNED_CONTROL=1` 强制拒绝无签名控制面/同步面请求 |
 | **强制端到端加密（E2EE）** | 允许明文同步块上传 | 服务端启用 `TRACEMASON_REQUIRE_E2EE=1`，同步分块必须以 `TME1` 密文头起头且清单必须携带 `e2ee` 元数据，明文上传直接 `400 e2ee_required` 拒收 |
-| **防爆破与限流** | 仅管理登录有限流 | **Nginx 边缘 + 应用层双层限流**：Nginx 配置 `tm_activate (5r/m)`、`tm_auth (60r/m)`、`tm_data (120r/m)`、`tm_sync (30r/s, burst=200)`、`tm_backup_upload (10r/s, burst=80, 32m)` 与并发连接上限；应用层 `PublicRateLimiter` 按真实客户端 IP 统计 `/device/activate`（5 次/5 分钟）与 Bearer 鉴权失败（20 次/5 分钟），超限返回 `429 + Retry-After` |
+| **防爆破与限流** | 仅管理登录有限流 | **Nginx 边缘 + 应用层双层限流**：Nginx 配置 `tm_activate (5r/m, burst=5)` 锁死登录与设备激活、`tm_console (10r/s, burst=60)` 专供白名单管理台静态页与已登录 `/api/`、`tm_auth (60r/m, burst=20)` 兜底收紧未知扫描路径、`tm_data (120r/m)`、`tm_sync (30r/s, burst=200)`、`tm_backup_upload (10r/s, burst=80, 32m)` 与并发连接上限；应用层 `PublicRateLimiter` 按真实客户端 IP 统计 `/device/activate`（5 次/5 分钟）与 Bearer 鉴权失败（20 次/5 分钟），超限返回 `429 + Retry-After` |
 | **真实客户端 IP 还原** | 易误记为 `127.0.0.1` 或被伪造头绕过 | Nginx 配置 Cloudflare 官方 IPv4/IPv6 `set_real_ip_from` + `CF-Connecting-IP`（含每周自动更新脚本 `/etc/cron.weekly/update-cloudflare-realip`）；直连场景下自动忽略伪造 `CF-Connecting-IP`，仅信任 TCP 来源 IP |
 | **进程与文件系统隔离** | 单目录存放代码、数据与密钥 | `systemd` 以无登录权限系统用户 `tracemason` 运行，启用 `ProtectSystem=strict`、`ProtectHome=yes`、`NoNewPrivileges=yes`、`PrivateTmp=yes`、`UMask=0077`；代码 `/opt/tracemason-service` 只读，数据 `/var/lib/tracemason (0700)`，主密钥 `/etc/tracemason/keys/master.key (0600)` 物理分离 |
 
@@ -215,6 +215,7 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
    ```nginx
    limit_req_zone $binary_remote_addr zone=tm_activate:10m rate=5r/m;
    limit_req_zone $binary_remote_addr zone=tm_auth:10m rate=60r/m;
+   limit_req_zone $binary_remote_addr zone=tm_console:10m rate=10r/s;
    limit_req_zone $binary_remote_addr zone=tm_data:10m rate=120r/m;
    limit_req_zone $binary_remote_addr zone=tm_sync:10m rate=30r/s;
    limit_req_zone $binary_remote_addr zone=tm_backup_upload:10m rate=10r/s;
@@ -227,7 +228,8 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
    - `:80 default_server` → `return 444;`
    - `:443 ssl default_server` → `ssl_reject_handshake on;`
    - `:80 t.l2do.com` → 放行 `/.well-known/acme-challenge/`，其余 `return 308 https://t.l2do.com$request_uri;`
-   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），`/sync/` 绑定 `tm_sync burst=200 nodelay`，`/api/admin/backup/import/` 绑定 `tm_backup_upload burst=80 nodelay` 与 `client_max_body_size 32m`，固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
+   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，登录与激活精确路由锁定 `tm_activate (5r/m, burst=5)`，白名单管理台页面/静态资源与 `/api/` 使用 `tm_console (10r/s, burst=60)`（避免快速切换侧栏触发误杀 `429`），未知兜底路径 `location /` 继续保持 `tm_auth (60r/m, burst=20)` 抗公网扫描；`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），`/sync/` 绑定 `tm_sync burst=200 nodelay`，`/api/admin/backup/` 与 `/api/v1/backups/` 绑定 `tm_backup_upload burst=80 nodelay` 与 `client_max_body_size 32m`，固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
+   - **Cloudflare 代理侧提示**：由于服务管理台强制实施严格 `Content-Security-Policy: script-src 'self'`（禁止 `'unsafe-inline'`），建议在 Cloudflare 控制台对 `t.l2do.com` 关闭 **Bot Fight Mode / JavaScript Detections**，避免 Cloudflare 边缘注入 `__CF$cv$params` 内联脚本在浏览器 Console 产生 CSP 拦截提示。
 
 ---
 
