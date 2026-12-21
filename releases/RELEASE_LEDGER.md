@@ -11,7 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| **`v0.0.10`** | `main` (`TraceMasonOne: main`) | `2026-12-21` | `v0.0.10` Tag | **`TraceMasonOne v0.0.5`** (`v0.0.5` Tag，Universal VSIX 244 KB) | `v0.0.10` Tag | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 封板就绪 |
+| **`v0.0.10`** | `release/v0.0.10` (`TraceMasonOne: main`) | `2026-12-21` | `f6131a0` | **`TraceMasonOne v0.0.5`** (`f51f514`，Universal VSIX 244 KB) | `release/v0.0.10`（见 `v0.0.10` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 已冻结（不可变） |
 | **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
 | **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `TraceMason-App` `1e24a05`（`build 63`） | `1da9cd8` | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 已冻结（不可变） |

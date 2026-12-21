@@ -21,15 +21,17 @@
       ],
       "repos": {
         "TraceMason-Service": {
-          "branch": "main",
-          "tag": "v0.0.10"
+          "branch": "release/v0.0.10",
+          "tag": "v0.0.10",
+          "commit": "f6131a0"
         },
         "TraceMasonOne": {
           "branch": "main",
-          "tag": "v0.0.5"
+          "tag": "v0.0.5",
+          "commit": "f51f514"
         },
         "TraceMason-docs": {
-          "branch": "main",
+          "branch": "release/v0.0.10",
           "tag": "v0.0.10"
         },
         "TraceMason-App": {
