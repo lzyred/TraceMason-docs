@@ -1,9 +1,9 @@
 # TraceMason 已发布版本总台账（全仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-20  
+> **更新时间**：2026-12-21  
 > **活跃三仓（自 `v0.0.8` 起）**：`TraceMason-Service`、`TraceMasonOne`（主力 VS Code 官方商店客户端）、`TraceMason-docs`  
 > **退役归档仓**：`TraceMason-App`（原独立 macOS SwiftUI 客户端，已归档于 `v0.0.7-legacy-final`，不再发布新 DMG）  
-> **当前最新封板**：**`v0.0.9`**（服务端/文档 `v0.0.9` · 主力客户端 `TraceMasonOne v0.0.4`） · **历史封板基线**：`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新封板**：**`v0.0.10`**（服务端/文档 `v0.0.10` · 主力客户端 `TraceMasonOne v0.0.5`） · **历史封板基线**：`v0.0.9`、`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -11,6 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
+| **`v0.0.10`** | `main` (`TraceMasonOne: main`) | `2026-12-21` | `v0.0.10` Tag | **`TraceMasonOne v0.0.5`** (`v0.0.5` Tag，Universal VSIX 244 KB) | `v0.0.10` Tag | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 封板就绪 |
 | **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
 | **`v0.0.7-fix-1`** | `fix/v0.0.7-fix-1` | `2026-12-16` | `447b612` | `TraceMason-App` `1e24a05`（`build 63`） | `1da9cd8` | Universal DMG `build 63`（14 MB）+ Docker `tracemason:v0.0.7-fix-1` | 已冻结（不可变） |
@@ -31,6 +32,17 @@
 ---
 
 ## 二、各版发布产物校验和与验收记录
+
+### 0J. `v0.0.10`（封板版本 · 2026-12-21，生产并发同步零 500、GCP Nginx 白名单限流、Web 移动端/暗色无障碍修补与 `TraceMasonOne v0.0.5` 状态真相全对齐）
+- **版本定位**：围绕公有云实机同步与浏览器控制台实测暴露出的全部并发、摘要漂移、会话截断、边缘限流与视觉无障碍问题完成全栈清零：
+  1. **服务端与边缘加固（`TraceMason-Service v0.0.10`）**：`domains/sync/service.py` 捕获并发同 `base` 写冲突 `IntegrityError`（含 SQLAlchemy autoflush）转为幂等 `200` 或 RFC 9457 `409`（新增 6 路并发集成测试，0 `HTTP 500`）；GCP Nginx 拆分 `tm_console (10r/s, burst=60)` 白名单放行管理台与 `/api/`、同时锁死 `tm_activate (5r/m)` 登录与 `tm_auth (60r/m)` 扫描器兜底；`web/admin-auth.js` 跨页持久化 `lastPingMs` 消除冗余保活；`web/app.css` 修复暗色错误文案 WCAG 对比度（`#FDA4AF`，28/28 视图 0 Blocker）及 `390px` 移动端已登录顶栏零溢出。
+  2. **主力客户端状态真相与 1:1 同步闭环（`TraceMasonOne v0.0.5`）**：清零全部 `F-01..F-12` 事实矛盾；新增进程内单飞锁 + SQLite 跨窗口 `BEGIN IMMEDIATE` 租约 + 6 路有界并发分块上传；消除 `McpProfile`/`Memory` 易变摘要刷版本；升级会话与 `TraceBundle` 备份至 `5000` 轮完整覆盖并纳入归档目录会话与 `~/.codex/memories_v2`；精确摘要 PreScan 人工放行闭环（已同步同摘要自动清零横幅、文件内容变动自动重拦）；新增 12 核心 + 5 Webview `verify-state-truth-matrix.mjs` 永久门禁。
+  3. **实机 1:1 零损耗对账与全门禁通过**：本机 `catalog.sqlite3` 与 GCP 私有空间 `private:7aa8c1677ca54301a3d6e7b2f7528b3b` 完成全量重建对账（`123 : 123` 单一密钥指纹、全量 `v1` 稳定零漂移、`outbox=0`、`conflicts=0`、外加 2 个待人工放行项目技能合计 125 项完整覆盖）；`audit_release_freeze.sh` **13/13 PASS**、`run_runtime_audit.sh --fail-on-p1` **31/31 PASS**、`audit_enterprise_backend.py --strict` **13/13 PASS**。
+- **主力客户端（VS Code Marketplace Universal VSIX）**：
+  - 商店标识：`TraceMason.tracemason-one@0.0.5`
+  - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.5-universal.vsix`（`244K`）
+  - SHA-256：`844cb655cb6b62aca0b3e4be96e40fabc42337c45206b2e8cfcd15e1ef12a4e4`
+- **关联文档**：[v0.0.10 发布说明](v0.0.10-release-notes.md) · [v0.0.10 测试报告](../acceptance/v0.0.10-test-report.md) · [v0.0.10 封板签收](../acceptance/v0.0.10-release-signoff.md) · [GCP 部署指南](../deployment/gcp-public-cloud-deployment.md) · [v0.0.10 冻结快照](../versions/v0.0.10/architecture.html)
 
 ### 0I. `v0.0.9`（正式封板 · 2026-12-20，2026 企业级后端架构、全异步双存储、O(1) 流式迁移备份与 OpenTelemetry 底座 · `ADR-008`）
 - **版本定位**：在不中断现役商店客户端 `TraceMasonOne v0.0.4` 与既有 Web Console 的前提下，将 `TraceMason-Service` 彻底重构为符合 2026 工业级标准的六边形模块化单体，并沉淀可复用通用 `enterprise-backend-architecture`（**13/13 严格自动化检查**）：

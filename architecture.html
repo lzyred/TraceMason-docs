@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.9 · 2026 企业级后端架构与全栈定稿</title>
+  <title>TraceMason v0.0.10 · 企业级并发同步加固与 TraceMasonOne v0.0.5 状态真相定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -122,6 +122,7 @@
         <a href="design/gemini-vision/index.html">产品原型</a>
         <a href="versions/v0.0.7/architecture.html">对照 v0.0.7 封板</a>
         <a href="versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
+        <a href="versions/v0.0.9/architecture.html">对照 v0.0.9 封板</a>
         <a href="versions/v0.0.8/architecture.html">对照 v0.0.8 封板</a>
         <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
         <a href="versions/v0.0.4/architecture.html">对照 v0.0.4 封板</a>
@@ -130,20 +131,20 @@
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.9 企业级后端架构定稿 · 2026-12-20</span>
+      <span class="ver-pill">v0.0.10 + TraceMasonOne v0.0.5 定稿 · 2026-12-21</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.9</code> · 2026 企业级后端 API、全异步双存储与 OpenTelemetry 底座（<code>ADR-008</code>）</h1>
+      <h1>TraceMason <code>v0.0.10</code> · 生产并发同步加固、白名单边缘限流与 <code>TraceMasonOne v0.0.5</code> 状态真相全对齐</h1>
       <p>
-        本版在 <code>v0.0.8</code>（<code>ADR-007</code> 公有云零信任、便携加密迁云与 <code>TraceMasonOne v0.0.4</code> 官方商店切换）之上，完成 <code>TraceMason-Service</code> <strong>2026 企业级后端架构彻底重构（<code>ADR-008</code>）</strong>：① <strong>契约先行与 2026 协议规范</strong>：全面升级至 Python 3.13 + <code>uv.lock</code> + <code>Ruff</code> + <code>ty</code> + <code>FastAPI</code> + <code>Pydantic v2</code>，导出零漂移 <strong>OpenAPI 3.1.0</strong>（56 条 <code>/api/v1/*</code> 接口 + 本地 Scalar 交互文档），统一 RFC 9457 <code>application/problem+json</code>、RFC 9562 <strong>UUIDv7</strong>、Cursor 游标分页、<code>Idempotency-Key</code> 幂等键与 <code>/api/v1/events/stream</code> SSE 实时推送；② <strong>六边形模块化单体与零重写双存储端口</strong>：全部源码模块严格控制在 <code>&lt;= 600</code> 行以内、彻底清零字符串反射与业务 DDL，采用全异步 <code>SQLAlchemy 2.0</code> + <code>Alembic</code> 统一数据库、<code>BlobStore</code>（LocalFS ⇄ S3/R2）与 <code>StateStore</code>（Memory ⇄ Redis 7），实测 SQLite + PostgreSQL 17 + Redis 7 全量等价通过；③ <strong>原生 OpenTelemetry 与四域零信任加固</strong>：内建 W3C <code>traceparent</code>、脱敏 GenAI 语义属性、<code>structlog</code> 结构化日志、分体健康探针（<code>/healthz</code> + <code>/readyz</code>）、可信反代校验、防 SSRF / 禁 302 窃密重定向与四平面凭据隔离；④ <strong>零中断兼容与自动热迁移</strong>：首次启动自动落盘 <code>0600</code> <code>pre-v009-backup/</code> 并单事务原子迁入统一库（原密码与 2FA 有效，异常 Fail-Closed 回滚），旧 Web Console 经零 SQL 的 <code>legacy_compat/</code> 零改动运行，现役 <code>TraceMasonOne v0.0.4</code> 与 CLI 零配置修改直连。
+        本版在 <code>v0.0.9</code>（<code>ADR-008</code> 2026 企业级后端架构底座）之上，完成实网压测与全链路 1:1 对账暴露出的客户端、服务端与边缘网关缺陷清零：① <strong>服务端并发提交零 500 加固（<code>v0.0.10</code>）</strong>：<code>domains/sync/service.py</code> 捕获并发同 <code>base</code> 写入触发的 <code>IntegrityError</code>（含 SQLAlchemy autoflush），回滚重查后同内容幂等返回 <code>200</code>、异内容返回规范 RFC 9457 <code>409</code>；② <strong>GCP Nginx 分层限流与 Web 控制台无障碍精修</strong>：白名单管理台页面与 <code>/api/</code> 绑定 <code>tm_console (10r/s, burst=60)</code>，登录与激活继续锁死 <code>tm_activate (5r/m)</code>、未知扫描路径兜底 <code>tm_auth (60r/m)</code>；<code>admin-auth.js</code> 跨页持久化 <code>lastPingMs</code> 杜绝切页冗余保活，修复暗色错误文案 WCAG 对比度（<code>&gt;= 4.5</code>）与 <code>390px</code> 移动端顶栏零溢出；③ <strong>主力客户端 <code>TraceMasonOne v0.0.5</code> 状态真相与 1:1 精确对齐</strong>：引入进程内单飞锁 + SQLite 跨窗口租约 + 6 路并发分块上传、确定性 <code>McpProfile</code>/<code>Memory</code> 摘要消除无变更刷版本、<code>5000</code> 轮无截断会话/<code>TraceBundle</code> 与归档目录会话 + <code>~/.codex/memories_v2</code> 全量识别、以及基于精确摘要的 PreScan 人工放行闭环（放行同步即清零、内容变更自动重拦）。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">ADR-008 · OpenAPI 3.1 + RFC 9457 + UUIDv7 + SSE</span>
-        <span class="hero-tag">六边形模块化单体 · 全模块 &lt;= 600L · 12/12 严格审计</span>
-        <span class="hero-tag">双存储零重写 · SQLite ⇄ PostgreSQL 17 · Memory ⇄ Redis 7</span>
-        <span class="hero-tag">OpenTelemetry + GenAI 脱敏 + /healthz &amp; /readyz</span>
-        <span class="hero-tag">v0.0.8 三库原子热迁移 · TraceMasonOne v0.0.4 零中断</span>
+        <span class="hero-tag">Service v0.0.10 · 并发提交 200/409 零 500</span>
+        <span class="hero-tag">TraceMasonOne v0.0.5 · 单飞锁 + 跨窗口租约 + 5000 轮完整同步</span>
+        <span class="hero-tag">GCP Nginx tm_console 白名单 · 0 切页 429 + 抗公网扫描</span>
+        <span class="hero-tag">Web 28/28 零 Blocker · 390px 零溢出 · 13/13 三仓封板全绿</span>
+        <span class="hero-tag">OpenAPI 3.1 + RFC 9457 + 13/13 架构审计 + 31/31 运行时探针</span>
       </div>
     </header>
 

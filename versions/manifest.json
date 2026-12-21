@@ -1,17 +1,81 @@
 {
   "product": "TraceMason",
-  "release": "v0.0.9",
-  "current": "v0.0.9",
-  "updatedAt": "2026-12-20",
+  "release": "v0.0.10",
+  "current": "v0.0.10",
+  "updatedAt": "2026-12-21",
   "versions": [
     {
-      "id": "v0.0.9",
-      "label": "v0.0.9（当前版本 · 2026 企业级后端架构重构、OpenAPI 3.1 / RFC 9457 / UUIDv7 / SSE 与全异步双存储底座 · ADR-008）",
+      "id": "v0.0.10",
+      "label": "v0.0.10（当前版本 · 服务端并发防 500、GCP Nginx 白名单限流、Web 无障碍精修与 TraceMasonOne v0.0.5 状态真相 1:1 对齐）",
       "status": "current",
-      "date": "2026-12-20",
-      "gitBase": "v0.0.9",
+      "date": "2026-12-21",
+      "gitBase": "v0.0.10",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
+      "summary": "在 v0.0.9 2026 企业级后端架构底座（ADR-008）之上完成实网生产同步、边缘限流、Web 无障碍与主力客户端 TraceMasonOne v0.0.5 的全栈缺陷清零与 1:1 状态真相闭环：① 服务端并发提交防 500：domains/sync/service.py 捕获并发同 base 写入触发的 IntegrityError（含 SQLAlchemy autoflush），回滚重查后同内容幂等返回 200、异内容返回规范 RFC 9457 409；② GCP 边缘分层限流与 Web 控制台精修：白名单管理台页面与 /api/ 走 tm_console (10r/s, burst=60)，登录/激活继续锁死 tm_activate (5r/m)、未知扫描路径兜底 tm_auth (60r/m)；admin-auth.js 持久化跨页 lastPingMs 消除切页冗余 ping，修复暗色错误文案 WCAG 对比度（28/28 零 Blocker）与 390px 移动端已登录顶栏零溢出；③ 主力客户端 TraceMasonOne v0.0.5：彻底修复 F-01..F-12 事实矛盾、新增进程内单飞备份锁 + SQLite 跨窗口租约 + 6 路并发分块上传、移除易变摘要时间戳杜绝无变更刷版本、5000 轮完整会话与 TraceBundle 备份、归档目录会话与 ~/.codex/memories_v2 识别、精确摘要 PreScan 人工放行闭环（同步即清零、改动自动重拦），实机本机与 GCP 私有空间 123/123 单一密钥指纹全量 v1 精确对齐。",
+      "highlights": [
+        "TraceMason-Service v0.0.10 并发提交零 500：domains/sync/service.py 处理同 base 并发 IntegrityError 为幂等 200 或 RFC 9457 409，新增 6 路异步并发回归测试，OpenAPI 3.1.0 同步升级至 0.0.10",
+        "GCP Nginx 白名单分层限流与 Web 控制台无障碍：tm_console (10r/s, burst=60) 消除正常切页 429 并保留扫描器 429 防护；admin-auth.js 持久化 lastPingMs；暗色错误文案 WCAG 对比度达标（28/28 0 Blocker）且 390px 移动端 0 溢出",
+        "TraceMasonOne v0.0.5 状态真相与零竞态同步：单飞锁 + SQLite 跨窗口租约 + 6 路分块并发 + 确定性摘要零刷版本 + 5000 轮完整会话/TraceBundle + 归档目录会话与 ~/.codex/memories_v2 识别 + 精确摘要 PreScan 放行清零",
+        "全量门禁与实机 1:1 核验：audit_release_freeze.sh 13/13 PASS、run_runtime_audit.sh 31/31 PASS、verify-state-truth-matrix.mjs 12 核心 + 5 Webview PASS、真实 VS Code Electron E2E 7/7 PASS，本机与 GCP 私有空间 123:123 单一指纹全 v1 对齐"
+      ],
+      "repos": {
+        "TraceMason-Service": {
+          "branch": "main",
+          "tag": "v0.0.10"
+        },
+        "TraceMasonOne": {
+          "branch": "main",
+          "tag": "v0.0.5"
+        },
+        "TraceMason-docs": {
+          "branch": "main",
+          "tag": "v0.0.10"
+        },
+        "TraceMason-App": {
+          "branch": "archive/v0.0.7-legacy-final",
+          "tag": "v0.0.7-legacy-final",
+          "commit": "ca049a5",
+          "status": "archived"
+        }
+      },
+      "artifacts": {
+        "marketplaceExtension": "TraceMason.tracemason-one@0.0.5",
+        "vsix": "tracemason-one-0.0.5-universal.vsix",
+        "vsixSha256": "844cb655cb6b62aca0b3e4be96e40fabc42337c45206b2e8cfcd15e1ef12a4e4",
+        "dockerImage": "tracemason:v0.0.10",
+        "productionCloudUrl": "https://t.l2do.com",
+        "legacyAppArchiveTag": "v0.0.7-legacy-final"
+      },
+      "summaryEn": "Hardens production sync concurrency, public-cloud edge rate limiting, Web Console accessibility, and TraceMasonOne v0.0.5 state-truth alignment on top of the v0.0.9 enterprise backend foundation (ADR-008): (1) TraceMason-Service v0.0.10 handles concurrent same-base PUT /sync/versions/{id} IntegrityError races (including SQLAlchemy autoflush) cleanly as idempotent 200 or RFC 9457 409 (zero HTTP 500); (2) GCP Nginx introduces an allowlisted tm_console (10r/s, burst=60) zone for console pages and non-login /api/ routes while preserving strict tm_activate (5r/m) login defense and tm_auth (60r/m) scanner catch-all, paired with persistent cross-page lastPingMs throttling, WCAG dark-mode error contrast fix (28/28 zero blockers), and zero 390px mobile overflow; (3) TraceMasonOne v0.0.5 eliminates all F-01..F-12 state contradictions, adds an in-process single-flight backup mutex + SQLite cross-window lease + 6-way parallel chunk uploader, deterministic digests (zero McpProfile/Memory revision churn), full 5000-turn Session/TraceBundle capture + archived-folder sessions + ~/.codex/memories_v2 discovery, and exact-digest PreScan manual-approval clearance (auto re-holding on any file edit).",
+      "highlightsEn": [
+        "TraceMason-Service v0.0.10 Concurrency & Contract Hardening: Concurrent same-base version commits never return HTTP 500 (verified by 6-way async race integration test); OpenAPI 3.1.0 updated cleanly to 0.0.10.",
+        "GCP Edge Rate-Limit Allowlist & Web Accessibility: Allowlisted tm_console (10r/s, burst=60) eliminates rapid-navigation 429s while keeping scanner 429 defense; persistent lastPingMs in admin-auth.js; dark-mode WCAG contrast >= 4.5 (28/28 zero blockers) and zero 390px mobile header overflow.",
+        "TraceMasonOne v0.0.5 State-Truth & 1:1 Sync Alignment: Eliminates F-01..F-12 contradictions, adds single-flight mutex + cross-window SQLite lease + 6-way chunk uploads, deterministic digests, 5000-turn un-truncated Sessions/TraceBundles + archived threads + ~/.codex/memories_v2, and exact-digest PreScan approval lifecycle.",
+        "Full Triad Verification: audit_release_freeze.sh 13/13 PASS, run_runtime_audit.sh 31/31 PASS, verify-state-truth-matrix.mjs 12 core + 5 Webview PASS, real VS Code Electron E2E 7/7 PASS, and live local <-> GCP 123:123 single-fingerprint v1 parity."
+      ],
+      "upgradeNotes": [
+        "从 v0.0.9 升级至 v0.0.10 为零停机平滑替换（无数据库 Schema 变更，保留全部账号、2FA、客户端与同步数据）；请确保 GCP Nginx 配置同步启用 tm_console 白名单限流。",
+        "VS Code 客户端升级至 TraceMasonOne v0.0.5 后无需重新配对，重载窗口即可生效单飞锁、5000 轮完整会话备份与精确摘要 PreScan 放行逻辑。"
+      ],
+      "upgradeNotesEn": [
+        "Zero-schema-change drop-in upgrade from v0.0.9 to v0.0.10 (all providers, 2FA, clients, and sync data preserved); ensure production Nginx enables the allowlisted tm_console zone.",
+        "Upgrade VS Code client to TraceMasonOne v0.0.5 and reload window to activate the single-flight mutex, 5000-turn session capture, and exact-digest PreScan clearance without re-pairing."
+      ],
+      "releaseNotesUrl": "releases/v0.0.10-release-notes.md",
+      "testReportUrl": "acceptance/v0.0.10-test-report.md",
+      "signoffUrl": "acceptance/v0.0.10-release-signoff.md",
+      "snapshotArchitectureUrl": "versions/v0.0.10/architecture.html",
+      "snapshotPrototypeUrl": "versions/v0.0.10/design/gemini-vision/index.html"
+    },
+    {
+      "id": "v0.0.9",
+      "label": "v0.0.9（历史封板 · 2026 企业级后端架构重构、OpenAPI 3.1 / RFC 9457 / UUIDv7 / SSE 与全异步双存储底座 · ADR-008）",
+      "status": "archived",
+      "date": "2026-12-20",
+      "gitBase": "v0.0.9",
+      "prototypeUrl": "versions/v0.0.9/design/gemini-vision/index.html",
+      "architectureUrl": "versions/v0.0.9/architecture.html",
       "summary": "完成 TraceMason-Service 2026 企业级后端架构底座彻底重构（ADR-008），同时零中断兼容主力客户端 TraceMasonOne v0.0.4 与既有 Web Console：① 契约先行与 2026 协议规范：升级至 Python 3.13.18 · uv.lock · Ruff · ty · FastAPI + Pydantic v2，固化零漂移 OpenAPI 3.1.0（56 条 /api/v1/* + 本地 Scalar 文档）、RFC 9457 application/problem+json、RFC 9562 UUIDv7、Cursor 游标分页、Idempotency-Key 与被动不续期 SSE 实时事件流（/api/v1/events/stream，含 Memory & Redis Last-Event-ID 等价回放）；② 六边形 8 领域模块化单体与双存储零重写：全部源码模块 <= 600 行、彻底清零字符串反射与业务 DDL，通过全异步 SQLAlchemy 2.0 + Alembic、BlobStore（LocalFS ⇄ S3/R2）与 StateStore（Memory ⇄ Redis 7）端口实现嵌入式单机与企业高可用集群零改代码切换（真实 Docker PostgreSQL 17 + Redis 7 全量 25/25 测试 0 跳过通过）；③ 原生 OpenTelemetry 与边缘零信任加固：W3C traceparent + 脱敏 GenAI 语义属性 + structlog 结构化日志 + /healthz & /readyz 分体探针 + 可信反代直连校验 + 四域凭据严格隔离 + 非 root 只读容器实构冷启验证；④ v0.0.8 三库原子热迁移、全链路 O(1) 有界内存流式处理与零 SQL 兼容层：首次启动自动落盘 0600 pre-v009-backup/ 热备并单事务无损迁入统一库，遗留 CAS 迁移与 TMBAK1 全量导入/导出全面重构为 O(1) 磁盘流式管道（彻底消除 1.31 GB+ 生产卷 OOM 风险，固化 ARCH-STREAM-MEM-01 13/13 严格审计），legacy_compat/ 零 SQL 附 Deprecation: true。",
       "highlights": [
         "契约先行与 2026 协议标准（ADR-008）：Python 3.13 + uv.lock + Ruff + ty + FastAPI + Pydantic v2，56 条 /api/v1/* OpenAPI 3.1.0 零漂移契约、Scalar 交互文档、RFC 9457、UUIDv7、Cursor 游标分页、Idempotency-Key 与非饿死空闲检测 SSE 实时推送",
@@ -900,6 +964,21 @@
     {
       "title": "v0.0.9 正式封板签收报告（Release Sign-Off）",
       "url": "acceptance/v0.0.9-release-signoff.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.10 中英双语发布说明（Release Notes）",
+      "url": "releases/v0.0.10-release-notes.md",
+      "category": "交付"
+    },
+    {
+      "title": "v0.0.10 自动化测试与全栈探针报告（Test Report）",
+      "url": "acceptance/v0.0.10-test-report.md",
+      "category": "验收"
+    },
+    {
+      "title": "v0.0.10 正式封板签收报告（Release Sign-Off）",
+      "url": "acceptance/v0.0.10-release-signoff.md",
       "category": "验收"
     }
   ]
