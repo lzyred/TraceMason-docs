@@ -11,7 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| **`v0.0.11`** | `release/v0.0.11` (`TraceMasonOne: main`) | `2026-12-25` | `d3adce0` | **`TraceMasonOne v0.0.6`** (`84042fe`，Universal VSIX 271 KB / 14 精简产物) | `release/v0.0.11`（见 `v0.0.11` Tag） | React 19 + OpenAPI 3.1 SDK + SSE 控制塔 SPA（`ADR-009`）+ 同步空间一等公民与 M:N 绑定/迁移/交换（`ADR-010` · Alembic `0003`）+ `TraceMasonOne v0.0.6` 严格 TS 5.8 / React 19 / 原生 TreeView+QuickPick / MCP 2025-03-26 重塑（`ADR-011` · `sha256: d77c07c7...`）+ GCP `https://t.l2do.com`（`339` 资产零丢失）+ 13/13 三仓封板 + 21/21 跨栈 + 31/31 运行时探针 | 已冻结（不可变） |
+| **`v0.0.11`** | `release/v0.0.11` (`TraceMasonOne: main`) | `2026-12-25` | `d3adce0` | **`TraceMasonOne v0.0.6`** (`691a6dd`，Universal VSIX 271 KB / 14 精简产物) | `release/v0.0.11`（见 `v0.0.11` Tag） | React 19 + OpenAPI 3.1 SDK + SSE 控制塔 SPA（`ADR-009`）+ 同步空间一等公民与 M:N 绑定/迁移/交换（`ADR-010` · Alembic `0003`）+ `TraceMasonOne v0.0.6` 严格 TS 5.8 / React 19 / 原生 TreeView+QuickPick / MCP 2025-03-26 重塑（`ADR-011` · `sha256: 60b4d36d...` · 本机真实 VS Code 149 MB 库冷启 `10.8ms`）+ GCP `https://t.l2do.com`（`339` 资产零丢失）+ 13/13 三仓封板 + 21/21 跨栈 + 31/31 运行时探针 | 已冻结（不可变） |
 | **`v0.0.10`** | `release/v0.0.10` (`TraceMasonOne: main`) | `2026-12-21` | `f6131a0` | **`TraceMasonOne v0.0.5`** (`f51f514`，Universal VSIX 244 KB) | `release/v0.0.10`（见 `v0.0.10` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 已冻结（不可变） |
 | **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
@@ -43,7 +43,7 @@
 - **主力客户端（VS Code Marketplace Universal VSIX）**：
   - 商店标识：`TraceMason.tracemason-one@0.0.6`
   - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.6-universal.vsix`（`271K`，14 个纯净构建文件，0 原生二进制）
-  - SHA-256：`d77c07c7982500a31e5c56d1c82df1cd5301593302f09da384fcf9fc01527ff6`
+  - SHA-256：`60b4d36d33da3e04576cb503a88c79be1a168c3f7994b1e8f33f5be787833d67`
 - **生产云端服务（GCP `https://t.l2do.com`）**：
   - 升级前在线热备：`/root/tracemason-backups/tracemason-pre-v011-w14.sqlite3`（`5.0M`, `0600`）
   - Alembic 平滑升级至 `0003_space_id_width_v011`（`providers=3`, `clients=1`, `sync_spaces=2`, `sync_versions=339` 零丢失，新进程 PID `620275` 0 报错）
