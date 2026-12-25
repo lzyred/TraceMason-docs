@@ -1,0 +1,18 @@
+{
+  "version": "v0.0.11",
+  "clientVersion": "TraceMason.tracemason-one@0.0.6",
+  "frozenAt": "2026-12-25T03:42:29Z",
+  "releaseDate": "2026-12-25",
+  "fileCount": 9,
+  "files": {
+    "architecture.html": "77d34271b90ebe85d38efd7d5a429f85e93204235480aee57aa70affa903d3f8",
+    "design/gemini-vision/app.js": "efe19d1acaf97e4f112f764fd69424d8deeedffde25966dd5ba39f24fc4bce48",
+    "design/gemini-vision/client-views.js": "24eb4b8d5dabf9c4978dd174dc9b566242576f5bc0375caaf0c6f5d04f34b4cf",
+    "design/gemini-vision/i18n.js": "c38a17ed413367f519f7775eb188ef52fbef03fe06353625757527ec8a35e027",
+    "design/gemini-vision/index.html": "4fea13093d7db3201bc59cc10f3722bc03f5ccf290d45febbc7d743291fcbd28",
+    "design/gemini-vision/mock-data.js": "e1f72a7f9017b08fe6c04f84403aeeb431e27c52aeee53dea503af1ed89ffaae",
+    "design/gemini-vision/service-views.js": "d2aee48859e769c3ba2ba64c15624f4d6d5563ad6b2a3290de27e399e0ce2428",
+    "design/gemini-vision/state.js": "e0a579d685b0b278d58a5a7c70c108f03d708b5a81bea7482dddec820c2aaa8b",
+    "design/gemini-vision/styles.css": "ae5d27080f501b1b17364023311b7536961da540e78661389b9a99b6cc84acb8"
+  }
+}

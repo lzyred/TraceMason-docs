@@ -23,7 +23,7 @@ flowchart LR
 | 安全维度 | 原始本地/内网默认行为 | 公有云加固方案（已落地并实测验证） |
 | :--- | :--- | :--- |
 | **管理面域名访问与强制 2FA（`/`、`/api/*`）** | 仅支持静态 CIDR 或无两步验证密码登录 | 启用 `TRACEMASON_PUBLIC_ADMIN=1` + `TRACEMASON_REQUIRE_ADMIN_TOTP=1`：允许通过 **`https://t.l2do.com/`** 访问管理台，但**首次密码登录后强制引导扫码绑定 Google Authenticator**（未绑定前业务 API 一律 `403 mfa_setup_required`），**第二次及后续登录必须通过 6 位动态验证码**（防重放 + 8 个一次性备用恢复码）；二维码 100% 本地 SVG 生成，密钥以 `master.key` AES-256-GCM 加密落库 |
-| **空闲无操作自动登出** | 仅支持 7 天绝对会话有效期 | 默认 **15 分钟无任何操作自动登出**（支持在 Web 控制台「设置 → Google Authenticator 两步验证与自动登出」热修改 `1–1440` 分钟，即时生效无需重启）；**服务端 + 浏览器跨标签页双端强制**，后台 30s 自动轮询附带 `X-TraceMason-Passive: 1` 绝不延长空闲倒计时 |
+| **空闲无操作自动登出** | 仅支持 7 天绝对会话有效期 | 默认 **15 分钟无任何操作自动登出**（支持在 Web 控制台「设置 → Google Authenticator 两步验证与自动登出」热修改 `1–1440` 分钟，即时生效无需重启）；**服务端 + 浏览器跨标签页双端强制**，后台 SSE 事件流（`/api/v1/events/stream`）与被动心跳检查附带 `X-TraceMason-Passive: 1` / `?passive=1`，绝不延长空闲倒计时 |
 | **未登录状态信息面** | `/api/admin/status` 返回 `allowed_cidrs` 与 `admin_user` | 未认证响应严格最小化，不暴露白名单 CIDR 与管理员用户名；新增零信息泄露健康探针 `GET /healthz`（仅返回 `{"status":"ok"}`） |
 | **传输加密（HTTPS）** | 仅直启 `--auto-tls` 时开启远程 HTTPS 强制；客户端未拦截远程明文 `http://` | 服务端新增 `TRACEMASON_ENFORCE_REMOTE_HTTPS=1`（反代模式下自动生效），非 HTTPS 返回 `426` + HSTS `max-age=31536000; includeSubDomains`；`TraceMasonOne` 客户端前置 `assertSecureServerUrl` 强拦非回环 `http://`、URL 内嵌凭据与 `3xx` 重定向 |
 | **直连 IP 与 Host 伪造** | 依赖默认路由 | Nginx 默认 `:80` 直接 `return 444;`、默认 `:443` 启用 `ssl_reject_handshake on;`（不泄露域名证书）；服务端强制校验 `TRACEMASON_ALLOWED_HOSTS=t.l2do.com,127.0.0.1,localhost`（非法 Host 返回 `421`） |
@@ -73,11 +73,16 @@ chown root:tracemason /etc/tracemason && chmod 0750 /etc/tracemason
 chmod 0755 /etc/tracemason/certs /var/www/acme
 ```
 
-### 3.2 打包并同步服务端代码（`v0.0.9` · `uv` + Python 3.13 运行时）
+### 3.2 打包并同步服务端代码（`v0.0.11+` · `uv` + Python 3.13 + Vite SPA 静态构建产物）
 
-在本机打包并上传：
+在本机构建 SPA 静态产物并打包上传（生产容器/宿主机**零 Node.js 运行时依赖**）：
 
 ```bash
+# 1. 在本机/CI 构建现代 SPA 产物至 TraceMason-Service/web/
+npm --prefix ./TraceMason-Service/web-src ci
+npm --prefix ./TraceMason-Service/web-src run build
+
+# 2. 打包运行期所需代码与静态构建产物（不打包 web-src/node_modules）
 tar -C ./TraceMason-Service \
   --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
   -czf /tmp/tracemason-service-deploy.tgz \
@@ -228,8 +233,35 @@ chmod 0600 /etc/tracemason/certs/privkey.pem
    - `:80 default_server` → `return 444;`
    - `:443 ssl default_server` → `ssl_reject_handshake on;`
    - `:80 t.l2do.com` → 放行 `/.well-known/acme-challenge/`，其余 `return 308 https://t.l2do.com$request_uri;`
-   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，登录与激活精确路由锁定 `tm_activate (5r/m, burst=5)`，白名单管理台页面/静态资源与 `/api/` 使用 `tm_console (10r/s, burst=60)`（避免快速切换侧栏触发误杀 `429`），未知兜底路径 `location /` 继续保持 `tm_auth (60r/m, burst=20)` 抗公网扫描；`/proxy/` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），`/sync/` 绑定 `tm_sync burst=200 nodelay`，`/api/admin/backup/` 与 `/api/v1/backups/` 绑定 `tm_backup_upload burst=80 nodelay` 与 `client_max_body_size 32m`，固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
+   - `:443 t.l2do.com` → `http2 on;`, `TLSv1.2 TLSv1.3`, 反向代理至 `http://127.0.0.1:8769`，登录与激活精确路由锁定 `tm_activate (5r/m, burst=5)`，白名单管理台 SPA 路由（`/`、`/providers`、`/gateway`、`/vault`、`/devices`、`/settings` 及旧书签 `.html` 入口）、指纹静态资源 `/assets/`（`Cache-Control: public, max-age=31536000, immutable`）与 `/api/v1/` 使用 `tm_console (10r/s, burst=60)`（避免快速切换侧栏触发误杀 `429`），未知兜底路径 `location /` 继续保持 `tm_auth (60r/m, burst=20)` 抗公网扫描；`/proxy/` 与 `/api/v1/events/stream` 禁用缓冲支持长流式 SSE（`proxy_buffering off; proxy_read_timeout 300s;`），`/sync/` 绑定 `tm_sync burst=200 nodelay`，`/api/admin/backup/` 与 `/api/v1/backups/` 绑定 `tm_backup_upload burst=80 nodelay` 与 `client_max_body_size 32m`，固定透传 `X-Forwarded-Proto https` 与 `X-Real-IP $remote_addr`。
    - **Cloudflare 代理侧提示**：由于服务管理台强制实施严格 `Content-Security-Policy: script-src 'self'`（禁止 `'unsafe-inline'`），建议在 Cloudflare 控制台对 `t.l2do.com` 关闭 **Bot Fight Mode / JavaScript Detections**，避免 Cloudflare 边缘注入 `__CF$cv$params` 内联脚本在浏览器 Console 产生 CSP 拦截提示。
+   - **v0.0.11+ SPA 路由与缓存补充示例（`/etc/nginx/sites-available/t.l2do.com.conf`）**：
+     > [!IMPORTANT]
+     > **切勿在子 `location` 块中随意添加 `add_header`**：Nginx 规范规定子 `location` 一旦声明 `add_header`，会自动清除 `server` 块继承的 `Strict-Transport-Security` 等安全头。`TraceMason-Service` 后端已对 `/assets/*` 原生下发 `Cache-Control: public, max-age=31536000, immutable`、对 SPA HTML 原生下发 `Cache-Control: no-store`，Nginx 直接透传即可保留全套安全响应头。
+     ```nginx
+     # 1. Vite 内容哈希静态资源（后端原生下发 immutable 缓存头，此处不写 add_header 以保留 server 级 HSTS 等安全头）
+     location ^~ /assets/ {
+       limit_req zone=tm_console burst=60 nodelay;
+       proxy_pass http://127.0.0.1:8769;
+     }
+
+     # 2. SPA 规范路由与旧书签白名单（直接刷新返回 no-store 的 index.html，未知路径交由后端返回 404 RFC 9457）
+     location ~ ^/(|providers|gateway|vault|devices|settings|index\.html|hub\.html|privacy\.html|clients\.html|settings\.html)$ {
+       limit_req zone=tm_console burst=60 nodelay;
+       proxy_pass http://127.0.0.1:8769;
+     }
+
+     # 3. 实时事件流 SSE（必须启用 HTTP/1.1 + 空 Connection 头并关闭缓冲，透传长连接）
+     location = /api/v1/events/stream {
+       limit_req zone=tm_console burst=20 nodelay;
+       proxy_http_version 1.1;
+       proxy_set_header Connection "";
+       proxy_buffering off;
+       proxy_cache off;
+       proxy_read_timeout 3600s;
+       proxy_pass http://127.0.0.1:8769;
+     }
+     ```
 
 ---
 
@@ -267,8 +299,9 @@ ssh root@gcp "/root/.acme.sh/acme.sh --list && crontab -l"
 # 3. 公网安全回归检查
 curl -i https://t.l2do.com/healthz                 # 预期 200 {"status": "ok"} + HSTS + X-Frame-Options: DENY
 curl -I http://t.l2do.com/                         # 预期 308 -> https://t.l2do.com/
-curl -s https://t.l2do.com/api/admin/status        # 预期 200，require_totp=true, authenticated=false（不泄露 CIDR/用户名）
-curl -i https://t.l2do.com/api/clients             # 预期 401 admin_auth_required
+curl -s https://t.l2do.com/api/v1/auth/status      # 预期 200，require_totp=true, authenticated=false（不泄露 CIDR/用户名）
+curl -i https://t.l2do.com/api/v1/clients          # 预期 401 RFC 9457 admin_auth_required
+curl -i https://t.l2do.com/wp-admin/probe          # 预期 404 RFC 9457（未知路径不回退 index.html）
 curl -m 5 http://<GCP_PUBLIC_IP>/                  # 预期空回复丢弃 (444)
 curl -m 5 -k https://<GCP_PUBLIC_IP>/              # 预期 TLS 握手拒绝 (ssl_reject_handshake)
 ```

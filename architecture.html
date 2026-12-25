@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.10 · 企业级并发同步加固与 TraceMasonOne v0.0.5 状态真相定稿</title>
+  <title>TraceMason v0.0.11 · 个人 AI 控制塔现代 SPA、M:N 空间治理与 TraceMasonOne v0.0.6 定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -122,6 +122,7 @@
         <a href="design/gemini-vision/index.html">产品原型</a>
         <a href="versions/v0.0.7/architecture.html">对照 v0.0.7 封板</a>
         <a href="versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
+        <a href="versions/v0.0.10/architecture.html">对照 v0.0.10 封板</a>
         <a href="versions/v0.0.9/architecture.html">对照 v0.0.9 封板</a>
         <a href="versions/v0.0.8/architecture.html">对照 v0.0.8 封板</a>
         <a href="versions/v0.0.5/architecture.html">对照 v0.0.5 封板</a>
@@ -131,20 +132,20 @@
         <a href="versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
         <a href="delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.10 + TraceMasonOne v0.0.5 定稿 · 2026-12-21</span>
+      <span class="ver-pill">v0.0.11 + TraceMasonOne v0.0.6 定稿 · 2026-12-25</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.10</code> · 生产并发同步加固、白名单边缘限流与 <code>TraceMasonOne v0.0.5</code> 状态真相全对齐</h1>
+      <h1>TraceMason <code>v0.0.11</code> · 现代 Web 控制塔 SPA（<code>ADR-009</code>）、M:N 空间治理（<code>ADR-010</code>）与 <code>TraceMasonOne v0.0.6</code> 多空间协议</h1>
       <p>
-        本版在 <code>v0.0.9</code>（<code>ADR-008</code> 2026 企业级后端架构底座）之上，完成实网压测与全链路 1:1 对账暴露出的客户端、服务端与边缘网关缺陷清零：① <strong>服务端并发提交零 500 加固（<code>v0.0.10</code>）</strong>：<code>domains/sync/service.py</code> 捕获并发同 <code>base</code> 写入触发的 <code>IntegrityError</code>（含 SQLAlchemy autoflush），回滚重查后同内容幂等返回 <code>200</code>、异内容返回规范 RFC 9457 <code>409</code>；② <strong>GCP Nginx 分层限流与 Web 控制台无障碍精修</strong>：白名单管理台页面与 <code>/api/</code> 绑定 <code>tm_console (10r/s, burst=60)</code>，登录与激活继续锁死 <code>tm_activate (5r/m)</code>、未知扫描路径兜底 <code>tm_auth (60r/m)</code>；<code>admin-auth.js</code> 跨页持久化 <code>lastPingMs</code> 杜绝切页冗余保活，修复暗色错误文案 WCAG 对比度（<code>&gt;= 4.5</code>）与 <code>390px</code> 移动端顶栏零溢出；③ <strong>主力客户端 <code>TraceMasonOne v0.0.5</code> 状态真相与 1:1 精确对齐</strong>：引入进程内单飞锁 + SQLite 跨窗口租约 + 6 路并发分块上传、确定性 <code>McpProfile</code>/<code>Memory</code> 摘要消除无变更刷版本、<code>5000</code> 轮无截断会话/<code>TraceBundle</code> 与归档目录会话 + <code>~/.codex/memories_v2</code> 全量识别、以及基于精确摘要的 PreScan 人工放行闭环（放行同步即清零、内容变更自动重拦）。
+        本版完成 2026 前端与多空间治理全面升级：① <strong>现代控制塔 SPA（<code>ADR-009</code>）</strong>：基于 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React OpenAPI 3.1 SDK + 单一持久 SSE 实时事件流重塑 6 大控制台路由与 <code>⌘K</code> 全局命令面板（0 旧 <code>/api/*</code> 调用、0 <code>!important</code>、严苛 CSP）；② <strong>同步空间一等公民与 M:N 原子迁移交换（<code>ADR-010</code> · Alembic <code>0003</code>）</strong>：128 位私有专属空间自动物化、空间↔设备多对多绑定、清空空间与单资产迁移、强制预检与二次确认的迁移/交换、以及按空间统计 CAS 密文占用；③ <strong>模型渠道两步向导与探测闭环</strong>：5 模板全宽自定义、真实厂商模型、密钥显隐、保存并探测与 401 就地换钥；④ <strong>主力客户端 <code>TraceMasonOne v0.0.6</code> 多空间协议闭环</strong>：单条 ACL 403 与整机认证解耦、<code>?space_id=</code> &amp; <code>dedupe=0</code> 全链路透传、挂载只读独立标签以及迁移重绑后明文校验静默采纳（根除 409 风暴）。
       </p>
       <div class="hero-meta">
-        <span class="hero-tag">Service v0.0.10 · 并发提交 200/409 零 500</span>
-        <span class="hero-tag">TraceMasonOne v0.0.5 · 单飞锁 + 跨窗口租约 + 5000 轮完整同步</span>
-        <span class="hero-tag">GCP Nginx tm_console 白名单 · 0 切页 429 + 抗公网扫描</span>
-        <span class="hero-tag">Web 28/28 零 Blocker · 390px 零溢出 · 13/13 三仓封板全绿</span>
-        <span class="hero-tag">OpenAPI 3.1 + RFC 9457 + 13/13 架构审计 + 31/31 运行时探针</span>
+        <span class="hero-tag">Service v0.0.11 · React 19 SPA + OpenAPI 3.1 (78 /api/v1/*) + SSE</span>
+        <span class="hero-tag">ADR-010 · M:N 空间绑定 + 原子迁移/交换/清空 + Alembic 0003</span>
+        <span class="hero-tag">TraceMasonOne v0.0.6 · 多空间同步协议 + 迁移零冲突采纳</span>
+        <span class="hero-tag">Web 32/32 UI + 21/21 人体工学 + 19/19 双语 0 告警 · 13/13 三仓封板全绿</span>
+        <span class="hero-tag">GCP t.l2do.com 零丢失实机升级 · 339 同步资产 100% 保留</span>
       </div>
     </header>
 
@@ -534,9 +535,9 @@
         </thead>
         <tbody>
           <tr>
-            <td>Web 控制台页面（<code>/</code>、<code>/hub.html</code> 等）&amp; <code>/api/*</code></td>
-            <td>管理员密码登录 → 7 天 SQLite 持久 <code>HttpOnly + SameSite=Strict</code> Cookie + <code>X-TraceMason-Token</code> CSRF</td>
-            <td>首次启动自动生成随机引导密码写入卷内 <code>/data/admin-bootstrap.txt</code>（或经 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定）；支持配置来源 CIDR 白名单（默认仅本机回环 <code>127.0.0.1/32</code>，NAS/远端运维可按需放行内网、Tailscale 或自定义网段）</td>
+            <td>Web 控制台 SPA（<code>/</code>、<code>/providers</code>、<code>/gateway</code>、<code>/vault</code>、<code>/devices</code>、<code>/settings</code>，兼容旧 <code>.html</code> 书签）&amp; <code>/api/v1/*</code>（含 SSE <code>/api/v1/events/stream</code>）</td>
+            <td>管理员密码 + 公有云强制 TOTP 2FA → 持久化 <code>HttpOnly + SameSite=Strict</code> Cookie + <code>X-TraceMason-Token</code> CSRF + 空闲超时自动登出</td>
+            <td>首次启动自动生成随机引导密码写入卷内 <code>/data/admin-bootstrap.txt</code>（或经 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定）；支持配置来源 CIDR 白名单（默认仅本机回环 <code>127.0.0.1/32</code>，公有云启用强制 TOTP）；<code>v0.0.11</code>（<code>ADR-009</code>）全量升级为 React 19 + TypeScript + OpenAPI SDK + SSE 现代 SPA，严格执行零 <code>unsafe-inline</code> CSP 与未知路径 RFC 9457 404</td>
           </tr>
           <tr>
             <td><code>/device/*</code></td>

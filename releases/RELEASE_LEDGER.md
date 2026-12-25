@@ -1,9 +1,9 @@
 # TraceMason 已发布版本总台账（全仓 Tag 映射与产物校验）
 
-> **更新时间**：2026-12-21  
+> **更新时间**：2026-12-25  
 > **活跃三仓（自 `v0.0.8` 起）**：`TraceMason-Service`、`TraceMasonOne`（主力 VS Code 官方商店客户端）、`TraceMason-docs`  
 > **退役归档仓**：`TraceMason-App`（原独立 macOS SwiftUI 客户端，已归档于 `v0.0.7-legacy-final`，不再发布新 DMG）  
-> **当前最新封板**：**`v0.0.10`**（服务端/文档 `v0.0.10` · 主力客户端 `TraceMasonOne v0.0.5`） · **历史封板基线**：`v0.0.9`、`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新封板**：**`v0.0.11`**（服务端/文档 `v0.0.11` · 主力客户端 `TraceMasonOne v0.0.6`） · **历史封板基线**：`v0.0.10`、`v0.0.9`、`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -11,6 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
+| **`v0.0.11`** | `release/v0.0.11` (`TraceMasonOne: main`) | `2026-12-25` | `d3adce0` | **`TraceMasonOne v0.0.6`** (`2867fa0`，Universal VSIX 246 KB) | `release/v0.0.11`（见 `v0.0.11` Tag） | React 19 + OpenAPI 3.1 SDK + SSE 控制塔 SPA（`ADR-009`）+ 同步空间一等公民与 M:N 绑定/迁移/交换（`ADR-010` · Alembic `0003`）+ Universal VSIX (`sha256: 4d715854...`) + GCP `https://t.l2do.com`（`339` 资产零丢失）+ 13/13 三仓封板 + 31/31 运行时探针 | 已冻结（不可变） |
 | **`v0.0.10`** | `release/v0.0.10` (`TraceMasonOne: main`) | `2026-12-21` | `f6131a0` | **`TraceMasonOne v0.0.5`** (`f51f514`，Universal VSIX 244 KB) | `release/v0.0.10`（见 `v0.0.10` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 已冻结（不可变） |
 | **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
@@ -33,7 +34,23 @@
 
 ## 二、各版发布产物校验和与验收记录
 
-### 0J. `v0.0.10`（封板版本 · 2026-12-21，生产并发同步零 500、GCP Nginx 白名单限流、Web 移动端/暗色无障碍修补与 `TraceMasonOne v0.0.5` 状态真相全对齐）
+### 0K. `v0.0.11`（当前封板 · 2026-12-25，现代 Web 控制塔 SPA、同步空间一等公民化与 M:N 绑定/迁移交换、模型渠道两步向导与 `TraceMasonOne v0.0.6` 多空间协议闭环 · `ADR-009` / `ADR-010`）
+- **版本定位**：完成 2026 前端与多空间治理全面重构，并在 GCP 实测反馈驱动下完成 Wave 1–4 全部 26 项闭环单（`COMP-01..26`）：
+  1. **个人 AI 控制塔现代 SPA（`ADR-009`）**：基于 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React 强类型 OpenAPI 3.1 SDK + 单一持久 SSE 实时事件流重塑 6 大路由与 `⌘K` 全局命令面板，全仓模块 `≤ 600` 行、手写 CSS `1,104` 行、`0` `!important`、`0` 旧 `/api/*` 请求、严苛 CSP。
+  2. **同步空间一等公民化与 M:N 多设备绑定/迁移交换（`ADR-010` · Alembic `0003_space_id_width_v011`）**：128 位私有专属空间自动物化、新建/编辑设备原子绑定任意主空间与多个挂载空间（RO/RW）、清空空间（`POST /api/v1/sync-spaces/{id}/clear`）与单资产迁至空间、带完整冲突表与 E2EE 指纹核验二次确认的原子迁移/交换、按空间精准统计 CAS 密文占用，以及老版 `TMBAK1` 导入自动补齐空间。
+  3. **模型渠道两步向导与探测闭环**：5 模板选型卡（自定义全宽对称）+ 真实厂商推荐模型（`gpt-5.4` / `claude-sonnet-4-5` / `deepseek-chat` / `gemini-2.5-pro`）+ 密钥显隐与防自动填充 + 一键「保存并测试连通性」+ 探测抽屉上游模型搜索设默认与 401 就地换钥 + 全站 `noValidate` 双语行内校验。
+  4. **主力客户端 `TraceMasonOne v0.0.6` 多空间协议闭环（Wave 4 · `COMP-26`）**：全链路透传 `?space_id=` 与 `/sync/catalog?dedupe=0`，单条 ACL `403`（`space_mount_readonly` / `machine_owner_required` / `read_only_shared_asset` / `space_access_denied`）绝不暂停整机同步，解耦「挂载空间（只读）」与「云端公开共享」，并在空间迁移重绑后通过解密校验明文摘要静默采纳目标空间 `revision` 彻底根除 409 冲突风暴。
+- **主力客户端（VS Code Marketplace Universal VSIX）**：
+  - 商店标识：`TraceMason.tracemason-one@0.0.6`
+  - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.6-universal.vsix`（`246K`，42 文件，0 原生二进制）
+  - SHA-256：`4d715854dd19f6f361816b1c492fa448f716c76c3744dfe4383277bda7e8739a`
+- **生产云端服务（GCP `https://t.l2do.com`）**：
+  - 升级前在线热备：`/root/tracemason-backups/tracemason-pre-v011-w14.sqlite3`（`5.0M`, `0600`）
+  - Alembic 平滑升级至 `0003_space_id_width_v011`（`providers=3`, `clients=1`, `sync_spaces=2`, `sync_versions=339` 零丢失，新进程 PID `620275` 0 报错）
+- **门禁与验片实绩**：`audit_acceptance_criteria.py --stage signoff` PASS、`audit_release_freeze.sh` **13/13 PASS（0 告警）**、`run_runtime_audit.sh --fail-on-p1` **31/31 CLEAN**、`audit_enterprise_backend.py --strict` **13/13 PASS**、`audit_cross_stack_and_hygiene.py` **20/20 PASS**、`audit_web_ui` **32/32** & `audit_web_ergonomics` **21/21** & `audit_bilingual_and_interactions` **19/19** 全 0 告警、13 张 2× Retina 实图人工验片通过。
+- **关联文档**：[v0.0.11 发布说明](v0.0.11-release-notes.md) · [v0.0.11 测试报告](../acceptance/v0.0.11-test-report.md) · [v0.0.11 封板签收](../acceptance/v0.0.11-release-signoff.md) · [v0.0.11 验收标准](../acceptance/v0.0.11-acceptance-criteria.md) · [ADR-009](../design/adr-009-web-console-modern-spa-openapi-sdk-sse.md) · [ADR-010](../design/adr-010-sync-space-mn-bindings-and-migration.md) · [v0.0.11 冻结快照](../versions/v0.0.11/architecture.html)
+
+### 0J. `v0.0.10`（历史封板 · 2026-12-21，生产并发同步零 500、GCP Nginx 白名单限流、Web 移动端/暗色无障碍修补与 `TraceMasonOne v0.0.5` 状态真相全对齐）
 - **版本定位**：围绕公有云实机同步与浏览器控制台实测暴露出的全部并发、摘要漂移、会话截断、边缘限流与视觉无障碍问题完成全栈清零：
   1. **服务端与边缘加固（`TraceMason-Service v0.0.10`）**：`domains/sync/service.py` 捕获并发同 `base` 写冲突 `IntegrityError`（含 SQLAlchemy autoflush）转为幂等 `200` 或 RFC 9457 `409`（新增 6 路并发集成测试，0 `HTTP 500`）；GCP Nginx 拆分 `tm_console (10r/s, burst=60)` 白名单放行管理台与 `/api/`、同时锁死 `tm_activate (5r/m)` 登录与 `tm_auth (60r/m)` 扫描器兜底；`web/admin-auth.js` 跨页持久化 `lastPingMs` 消除冗余保活；`web/app.css` 修复暗色错误文案 WCAG 对比度（`#FDA4AF`，28/28 视图 0 Blocker）及 `390px` 移动端已登录顶栏零溢出。
   2. **主力客户端状态真相与 1:1 同步闭环（`TraceMasonOne v0.0.5`）**：清零全部 `F-01..F-12` 事实矛盾；新增进程内单飞锁 + SQLite 跨窗口 `BEGIN IMMEDIATE` 租约 + 6 路有界并发分块上传；消除 `McpProfile`/`Memory` 易变摘要刷版本；升级会话与 `TraceBundle` 备份至 `5000` 轮完整覆盖并纳入归档目录会话与 `~/.codex/memories_v2`；精确摘要 PreScan 人工放行闭环（已同步同摘要自动清零横幅、文件内容变动自动重拦）；新增 12 核心 + 5 Webview `verify-state-truth-matrix.mjs` 永久门禁。

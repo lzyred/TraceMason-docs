@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.10 · 统一文档与原型门户</title>
+  <title>TraceMason v0.0.11 · 统一文档与原型门户</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -345,8 +345,8 @@
   <header class="portal-bar">
     <div class="portal-brand">
       <span class="portal-mark">Tm</span>
-      <span>TraceMason v0.0.10</span>
-      <span id="active-ver-badge" class="pill current">v0.0.10 当前定稿</span>
+      <span>TraceMason v0.0.11</span>
+      <span id="active-ver-badge" class="pill current">v0.0.11 当前定稿</span>
     </div>
 
     <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
@@ -364,7 +364,7 @@
 
   <div id="archive-banner" class="archive-banner" role="status">
     <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
-    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.10</button>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.11</button>
   </div>
 
   <main class="portal-stage">
@@ -374,7 +374,7 @@
     <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
       <div class="container">
         <div class="hero-card">
-          <h1>专题设计规范、演进路线与验收回执（v0.0.10）</h1>
+          <h1>专题设计规范、演进路线与验收回执（v0.0.11）</h1>
           <p>收录 TraceMason 灵魂与工程宪章、<code>v0.0.3</code>–<code>v0.3.0</code> 个人智能体演进规范、历代产品设计总规范、五大专题技术规范、三仓 Tag 总台账及全量自动化验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
         </div>
         <div class="section-head">
@@ -389,7 +389,7 @@
       <div class="container">
         <div class="hero-card">
           <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
-          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>、<code>v0.0.7</code>、<code>v0.0.8</code>、<code>v0.0.9</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.10</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
+          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>、<code>v0.0.7</code>、<code>v0.0.8</code>、<code>v0.0.9</code>、<code>v0.0.10</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.11</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
         </div>
 
         <div class="section-head">
@@ -466,18 +466,34 @@
     (function () {
       const FALLBACK_MANIFEST = {
         product: 'TraceMason',
-        release: 'v0.0.10',
-        current: 'v0.0.10',
-        updatedAt: '2026-12-21',
+        release: 'v0.0.11',
+        current: 'v0.0.11',
+        updatedAt: '2026-12-25',
         versions: [
           {
-            id: 'v0.0.10',
-            label: 'v0.0.10（当前版本 · 服务端并发防 500、GCP Nginx 白名单限流、Web 无障碍精修与 TraceMasonOne v0.0.5 状态真相 1:1 对齐）',
+            id: 'v0.0.11',
+            label: 'v0.0.11（当前版本 · Web 控制塔现代 SPA、同步空间一等公民与 M:N 迁移交换、模型渠道两步向导与 TraceMasonOne v0.0.6 多空间协议 · ADR-009/010）',
             status: 'current',
-            date: '2026-12-21',
-            gitBase: 'v0.0.10',
+            date: '2026-12-25',
+            gitBase: 'v0.0.11',
             prototypeUrl: 'design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
+            summary: '完成个人 AI 控制塔 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React 强类型 OpenAPI 3.1 SDK + 单一 SSE 实时事件流现代 SPA 重构（ADR-009），并交付同步空间一等公民化、空间↔客户端 M:N 多对多绑定、原子迁移/交换/清空空间（ADR-010）、模型渠道两步向导与探测闭环，以及 TraceMasonOne v0.0.6 多空间同步协议与迁移零冲突采纳（Wave 1–4 全部 26 项闭环）。',
+            highlights: [
+              '现代 Web 控制塔 SPA（ADR-009）：6 大路由 0ms 切换、⌘K 命令面板、单一持久 SSE 实时事件流、零旧 /api/* 调用、OpenAPI 3.1 SDK 零漂移（78 /api/v1/* 路径）与多阶段无 Node 生产容器',
+              '同步空间一等公民化与 M:N 治理（ADR-010 · Alembic 0003）：128 位私有空间自动物化、空间↔设备 M:N 绑定、清空空间与单资产迁移、原子迁移/交换（冲突明细表 + E2EE 校验 + 强制确认）与空间级 CAS 统计',
+              '模型渠道两步向导与探测闭环：5 模板全宽自定义、真实厂商推荐模型、密码显隐、保存并测试、上游模型搜索直填默认与 401 就地换钥',
+              'TraceMasonOne v0.0.6 多空间协议闭环：单条 ACL 403 不锁整机同步、?space_id= & dedupe=0 全链路透传、挂载只读独立标识与空间迁移后明文摘要静默采纳（彻底根除 409 风暴）'
+            ]
+          },
+          {
+            id: 'v0.0.10',
+            label: 'v0.0.10（历史封板 · 服务端并发防 500、GCP Nginx 白名单限流、Web 无障碍精修与 TraceMasonOne v0.0.5 状态真相 1:1 对齐）',
+            status: 'archived',
+            date: '2026-12-21',
+            gitBase: 'v0.0.10',
+            prototypeUrl: 'versions/v0.0.10/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.10/architecture.html',
             summary: '在 v0.0.9 企业级后端架构底座（ADR-008）之上完成实网生产同步与控制台体验全量收口：服务端 domains/sync/service.py 捕获并发提交 IntegrityError（含 SQLAlchemy autoflush）转为幂等 200 或 RFC 9457 409（0 HTTP 500）；GCP Nginx 拆分白名单 tm_console (10r/s, burst=60) 与兜底抗扫 tm_auth / 登录锁死 tm_activate；Web 控制台持久化跨页 lastPingMs、修复暗色错误文案 WCAG 对比度与 390px 移动端顶栏零溢出；主力客户端 TraceMasonOne v0.0.5 消除全部 F-01..F-12 事实矛盾，新增进程内单飞锁 + SQLite 跨窗口租约 + 6 路并发分块 + 确定性摘要零刷版本 + 5000 轮完整会话与 ~/.codex/memories_v2 识别 + 精确摘要预检人工放行清零闭环，实机本机与 GCP 私有空间 123/123 单一密钥指纹全部 v1 精确对齐。',
             highlights: [
               'TraceMason-Service v0.0.10 并发同步防 500 与 Web/边缘加固：并发同 base 提交永不返回 500（6 路异步并发回归测试 PASS）；GCP Nginx tm_console 白名单零切页 429 且保持扫描器 429 拦截；Web 28/28 零 Blocker、390px 移动端 0 溢出',
@@ -703,6 +719,9 @@
         ],
         specs: [
           { title: 'TraceMason 灵魂与工程宪章（v0.0.5+ 永久规范）', url: 'design/soul-and-craft-charter.md', category: '规划' },
+          { title: 'ADR-009 永久架构决策（v0.0.11 Web 控制台现代 SPA · React 19 + OpenAPI SDK + SSE）', url: 'design/adr-009-web-console-modern-spa-openapi-sdk-sse.md', category: '规范' },
+          { title: 'v0.0.11 产品与前端架构设计规范：Web 控制台现代 SPA 重构（控制塔 + 飞行记录仪）', url: 'design/v0.0.11-web-console-modern-spa-design.md', category: '规划' },
+          { title: 'v0.0.11 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.11-acceptance-criteria.md', category: '验收' },
           { title: 'ADR-008 永久架构决策（2026 企业级 /api/v1、OpenAPI 3.1、全异步双存储与 OpenTelemetry）', url: 'design/adr-008-enterprise-api-v1-dual-storage-architecture.md', category: '规范' },
           { title: 'v0.0.9 产品与平台重构设计规范：2026 企业级后端架构底座', url: 'design/v0.0.9-enterprise-backend-api-foundation-design.md', category: '规划' },
           { title: 'v0.0.9 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.9-acceptance-criteria.md', category: '验收' },
@@ -716,7 +735,14 @@
           { title: 'v0.0.7 锁定验收标准与安全攻击矩阵签收表', url: 'acceptance/v0.0.7-acceptance-criteria.md', category: '验收' },
           { title: 'ADR-005 永久架构不变量（直连网关 / Codex 托管迁移 / 技能矩阵）', url: 'design/adr-005-direct-gateway-codex-migration-skills.md', category: '规范' },
           { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md', category: '规划' },
-          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.10 + TraceMasonOne v0.0.5）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: 'ADR-010 永久架构决策（同步空间一等公民、M:N 多设备绑定与原子迁移交换）', url: 'design/adr-010-sync-space-mn-bindings-and-migration.md', category: '规范' },
+          { title: 'ADR-009 永久架构决策（Web Console 现代 SPA 控制塔 + OpenAPI SDK + SSE）', url: 'design/adr-009-web-console-modern-spa-openapi-sdk-sse.md', category: '规范' },
+          { title: 'v0.0.11 产品与交互设计规范：个人 AI 控制塔与黑匣子 SPA', url: 'design/v0.0.11-web-console-modern-spa-design.md', category: '规划' },
+          { title: 'v0.0.11 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.11-acceptance-criteria.md', category: '验收' },
+          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.11 + TraceMasonOne v0.0.6）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: 'v0.0.11 中英双语发布说明（Release Notes）', url: 'releases/v0.0.11-release-notes.md', category: '交付' },
+          { title: 'v0.0.11 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.11-test-report.md', category: '验收' },
+          { title: 'v0.0.11 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.11-release-signoff.md', category: '验收' },
           { title: 'v0.0.10 中英双语发布说明（Release Notes）', url: 'releases/v0.0.10-release-notes.md', category: '交付' },
           { title: 'v0.0.10 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.10-test-report.md', category: '验收' },
           { title: 'v0.0.10 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.10-release-signoff.md', category: '验收' },
