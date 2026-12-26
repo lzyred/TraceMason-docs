@@ -1,8 +1,1 @@
-# Generated MkDocs output
-site/
-.cache/
-__pycache__/
-*.py[cod]
-.venv/
-.env
 .DS_Store

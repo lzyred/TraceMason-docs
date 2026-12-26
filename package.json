@@ -1,0 +1,9 @@
+{
+  "name": "tracemason-docs",
+  "version": "0.0.9",
+  "private": true,
+  "description": "TraceMason 0.0.9 2026 enterprise backend architecture docs, GCP runbook, interactive prototype, and acceptance checks",
+  "scripts": {
+    "test": "node acceptance/verify_repairs.js"
+  }
+}

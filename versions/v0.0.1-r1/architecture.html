@@ -1,0 +1,165 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>0.0.1 双端技术架构</title><style>body{font:16px/1.5 system-ui;color:#18373d;max-width:880px;margin:auto;padding:24px}section{border-top:1px solid #b5cdca;padding:12px 0}h2 small{display:block;font-size:.75rem;color:#526b68}li{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:8px;margin:8px 0;text-align:center}li b{background:#e6f3ef;padding:8px;border-radius:6px}li span{border-bottom:1px solid #61847c;font-size:.88rem}ul{padding:0}pre{overflow:auto}a{color:#126754}</style><main><a href="../../handoff.html">工作交接</a> · <a href="../../delivery.html">九项接口、实现差异与验收条件</a> · <a href="../../deploy-settings-spec.html">部署与设置规范</a> · <a href="../../device-auth-spec.html">设备身份与授权表</a> · <a href="../../cli-takeover.html">三款 CLI 接管对照表</a> · <a href="../../privacy-audit-spec.html">网关与隐私三路径</a> · <a href="../../rotation-spec.html">七天轮换状态表</a> · <a href="../../session-skill-sync-spec.html">会话与技能同步契约</a> · <a href="design/gemini-vision/index.html">产品原型</a><h1>0.0.1 双端技术架构</h1><p>源码参照 Service 33177eb、App f8a4458。目标时序用于实现评审，部署与运行结果由交付回执记录。</p>
+<section><h2>部署与信任边界<small>源码基线</small></h2><ul>
+<li><b>管理浏览器</b><span>账号与设备管理 →</span><b>8766 · 管理 API</b></li>
+<li><b>本机程序</b><span>按账号转发 →</span><b>8768 · 本机代理</b></li>
+<li><b>Mini 或托管 CLI</b><span>设备会话或网关 Key →</span><b>8769 · 设备入口</b></li>
+<li><b>Mini 备份</b><span>独立配对 Bearer →</span><b>8766 · sync</b></li>
+<li><b>直连 CLI</b><span>本机直连凭据 →</span><b>上游 API</b></li>
+</ul><p>默认 Compose 绑定回环。支持 HTTP；异机部署须使用对端可达地址。管理域与备份共用监听器，开放设备入口不会自动开放备份。详见 <a href="../../deploy-settings-spec.html">部署拓扑与双端设置规范</a> 与 <a href="../../device-auth-spec.html">设备身份与授权状态表</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;管理浏览器&quot;]
+  n1[&quot;8766 · 管理 API&quot;]
+  n0 --&gt;|&quot;账号与设备管理&quot;| n1
+  n2[&quot;本机程序&quot;]
+  n3[&quot;8768 · 本机代理&quot;]
+  n2 --&gt;|&quot;按账号转发&quot;| n3
+  n4[&quot;Mini 或托管 CLI&quot;]
+  n5[&quot;8769 · 设备入口&quot;]
+  n4 --&gt;|&quot;设备会话或网关 Key&quot;| n5
+  n6[&quot;Mini 备份&quot;]
+  n7[&quot;8766 · sync&quot;]
+  n6 --&gt;|&quot;独立配对 Bearer&quot;| n7
+  n8[&quot;直连 CLI&quot;]
+  n9[&quot;上游 API&quot;]
+  n8 --&gt;|&quot;本机直连凭据&quot;| n9</pre></details></section>
+<section><h2>Provider 底座与模型网关<small>目标调用顺序</small></h2><ul>
+<li><b>管理台选账号</b><span>以上游账号鉴权分页取模型 →</span><b>账号模型目录</b></li>
+<li><b>管理员选模型</b><span>保留实际模型 ID →</span><b>生成测试</b></li>
+<li><b>托管请求</b><span>验证 Key、账号授权与启用态 →</span><b>设备授权</b></li>
+<li><b>设备授权</b><span>按该账号策略处置 →</span><b>隐私检查</b></li>
+<li><b>隐私检查</b><span>放行或脱敏后发送 →</span><b>Provider 适配器</b></li>
+<li><b>隐私检查</b><span>拦截时外发零次 →</span><b>审计记录</b></li>
+<li><b>Provider 适配器</b><span>协议、地址与凭据注入 →</span><b>上游模型 API</b></li>
+<li><b>处置详情</b><span>按请求 ID 查结果 →</span><b>审计记录</b></li>
+</ul><p>目录成功与生成成功分别记录。上游凭据留在 Server；客户端仅取得获准账号及设备凭据。三路径鉴权、脱敏、拦截与审计对照见 <a href="../../privacy-audit-spec.html">网关与隐私三路径规范</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;管理台选账号&quot;]
+  n1[&quot;账号模型目录&quot;]
+  n0 --&gt;|&quot;以上游账号鉴权分页取模型&quot;| n1
+  n2[&quot;管理员选模型&quot;]
+  n3[&quot;生成测试&quot;]
+  n2 --&gt;|&quot;保留实际模型 ID&quot;| n3
+  n4[&quot;托管请求&quot;]
+  n5[&quot;设备授权&quot;]
+  n4 --&gt;|&quot;验证 Key、账号授权与启用态&quot;| n5
+  n6[&quot;隐私检查&quot;]
+  n5 --&gt;|&quot;按该账号策略处置&quot;| n6
+  n7[&quot;Provider 适配器&quot;]
+  n6 --&gt;|&quot;放行或脱敏后发送&quot;| n7
+  n8[&quot;审计记录&quot;]
+  n6 --&gt;|&quot;拦截时外发零次&quot;| n8
+  n9[&quot;上游模型 API&quot;]
+  n7 --&gt;|&quot;协议、地址与凭据注入&quot;| n9
+  n10[&quot;处置详情&quot;]
+  n10 --&gt;|&quot;按请求 ID 查结果&quot;| n8</pre></details></section>
+<section><h2>本机配置与生效<small>目标状态转换</small></h2><ul>
+<li><b>启动或刷新</b><span>定位可执行文件 →</span><b>CLI 可用性</b></li>
+<li><b>工具配置目录</b><span>各适配器独立读取 →</span><b>配置快照</b></li>
+<li><b>编辑草稿</b><span>比较快照与目标 →</span><b>差异预览</b></li>
+<li><b>用户确认</b><span>先重验磁盘快照 →</span><b>备份与写入</b></li>
+<li><b>写入成功</b><span>回读一致后更新 →</span><b>生效配置</b></li>
+<li><b>部分失败</b><span>保留错误与重试入口 →</span><b>恢复原快照</b></li>
+</ul><p>Codex 读取 <code>config.toml</code> 与 <code>auth.json</code>（仅写 <code>config.toml</code>，不覆写官方登录），Claude Code 使用 <code>settings.json</code>，Gemini CLI 使用 <code>.env</code> 与 <code>settings.json</code> 双文件事务。取消与复制均不触发写盘。详见 <a href="../../cli-takeover.html">三款 CLI 接管对照表与测试矩阵</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;启动或刷新&quot;]
+  n1[&quot;CLI 可用性&quot;]
+  n0 --&gt;|&quot;定位可执行文件&quot;| n1
+  n2[&quot;工具配置目录&quot;]
+  n3[&quot;配置快照&quot;]
+  n2 --&gt;|&quot;各适配器独立读取&quot;| n3
+  n4[&quot;编辑草稿&quot;]
+  n5[&quot;差异预览&quot;]
+  n4 --&gt;|&quot;比较快照与目标&quot;| n5
+  n6[&quot;用户确认&quot;]
+  n7[&quot;备份与写入&quot;]
+  n6 --&gt;|&quot;先重验磁盘快照&quot;| n7
+  n8[&quot;写入成功&quot;]
+  n9[&quot;生效配置&quot;]
+  n8 --&gt;|&quot;回读一致后更新&quot;| n9
+  n10[&quot;部分失败&quot;]
+  n11[&quot;恢复原快照&quot;]
+  n10 --&gt;|&quot;保留错误与重试入口&quot;| n11</pre></details></section>
+<section><h2>设备激活与七天凭据<small>目标时序</small></h2><ul>
+<li><b>管理员</b><span>按稳定 ID 签发激活码 →</span><b>设备与授权</b></li>
+<li><b>Mini</b><span>一次激活换会话与临时 Key →</span><b>设备入口</b></li>
+<li><b>剩余不超过一天</b><span>同一操作幂等续领 →</span><b>待确认代次</b></li>
+<li><b>活动或状态未知</b><span>保留待办并延后写入 →</span><b>等待空闲</b></li>
+<li><b>受管工具空闲</b><span>逐工具写入、回读、真实请求 →</span><b>新代次验证</b></li>
+<li><b>全部受管工具通过</b><span>校验授权 revision 后退役旧代 →</span><b>服务端确认</b></li>
+<li><b>零受管工具</b><span>已定案：延后确认，不自动 ACK →</span><b>等待确认</b></li>
+</ul><p>会话与网关 Key 独立到期。旧 Key 按到期时间失效，部分失败只重试尚未通过的工具。零受管 CLI 策略已于 2026-11-27 拍板定案：保留待确认态、不自动 ACK、允许旧 Key 自然到期。详见 <a href="../../rotation-spec.html">七天临时 Key 轮换状态表与组合时序</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;管理员&quot;]
+  n1[&quot;设备与授权&quot;]
+  n0 --&gt;|&quot;按稳定 ID 签发激活码&quot;| n1
+  n2[&quot;Mini&quot;]
+  n3[&quot;设备入口&quot;]
+  n2 --&gt;|&quot;一次激活换会话与临时 Key&quot;| n3
+  n4[&quot;剩余不超过一天&quot;]
+  n5[&quot;待确认代次&quot;]
+  n4 --&gt;|&quot;同一操作幂等续领&quot;| n5
+  n6[&quot;活动或状态未知&quot;]
+  n7[&quot;等待空闲&quot;]
+  n6 --&gt;|&quot;保留待办并延后写入&quot;| n7
+  n8[&quot;受管工具空闲&quot;]
+  n9[&quot;新代次验证&quot;]
+  n8 --&gt;|&quot;逐工具写入、回读、真实请求&quot;| n9
+  n10[&quot;全部受管工具通过&quot;]
+  n11[&quot;服务端确认&quot;]
+  n10 --&gt;|&quot;校验授权 revision 后退役旧代&quot;| n11
+  n12[&quot;零受管工具&quot;]
+  n13[&quot;等待确认&quot;]
+  n12 --&gt;|&quot;候选：延后确认&quot;| n13</pre></details></section>
+<section><h2>会话、技能与版本恢复<small>目标时序</small></h2><ul>
+<li><b>原生会话或技能</b><span>按工具、项目及标识发现 →</span><b>Mini 本机索引</b></li>
+<li><b>本机选择</b><span>比较文件摘要与远端基准 →</span><b>差异预览</b></li>
+<li><b>确认备份</b><span>配对令牌授权并校验摘要 →</span><b>分块存储</b></li>
+<li><b>提交清单</b><span>比较 base，分配 revision →</span><b>版本记录</b></li>
+<li><b>基准冲突</b><span>返回 409，保留本地 →</span><b>重新比较</b></li>
+<li><b>选择版本</b><span>校验摘要后落盘 →</span><b>本机恢复</b></li>
+<li><b>本机恢复</b><span>继续会话或核验技能发现 →</span><b>原 CLI</b></li>
+</ul><p>已落实 <code>GET /sync/history/{id}</code> 倒序历史列表与 <code>device_sync.py</code> 稳定 <code>device_id</code> 兼容迁移，详见 <a href="../../session-skill-sync-spec.html">会话与技能同步冲突及历史契约</a>。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;原生会话或技能&quot;]
+  n1[&quot;Mini 本机索引&quot;]
+  n0 --&gt;|&quot;按工具、项目及标识发现&quot;| n1
+  n2[&quot;本机选择&quot;]
+  n3[&quot;差异预览&quot;]
+  n2 --&gt;|&quot;比较文件摘要与远端基准&quot;| n3
+  n4[&quot;确认备份&quot;]
+  n5[&quot;分块存储&quot;]
+  n4 --&gt;|&quot;配对令牌授权并校验摘要&quot;| n5
+  n6[&quot;提交清单&quot;]
+  n7[&quot;版本记录&quot;]
+  n6 --&gt;|&quot;比较 base，分配 revision&quot;| n7
+  n8[&quot;基准冲突&quot;]
+  n9[&quot;重新比较&quot;]
+  n8 --&gt;|&quot;返回 409，保留本地&quot;| n9
+  n10[&quot;选择版本&quot;]
+  n11[&quot;本机恢复&quot;]
+  n10 --&gt;|&quot;校验摘要后落盘&quot;| n11
+  n12[&quot;原 CLI&quot;]
+  n11 --&gt;|&quot;继续会话或核验技能发现&quot;| n12</pre></details></section>
+<section><h2>数据归属与标识<small>源码基线与目标</small></h2><ul>
+<li><b>设备 ID</b><span>通过 grants 多对多关联 →</span><b>账号 ID</b></li>
+<li><b>设备 ID</b><span>按 client 与 generation 唯一 →</span><b>网关 Key 代次</b></li>
+<li><b>账号 ID</b><span>服务端凭据存储 →</span><b>上游密钥</b></li>
+<li><b>备份对象 ID</b><span>按 id 与 revision 唯一 →</span><b>修订清单</b></li>
+<li><b>修订清单</b><span>文件引用 SHA-256 分块 →</span><b>内容块</b></li>
+<li><b>本机偏好</b><span>语言、Debug 和工具目录 →</span><b>Mini 设置</b></li>
+<li><b>Debug 日志</b><span>仅记录脱敏元数据 →</span><b>本地诊断</b></li>
+</ul><p>备份属于独立认证域。目标设计用稳定标识区分同名设备；已有码、会话、网关 Key 与备份令牌各有用途。</p><details><summary>Mermaid 图源</summary><pre>flowchart LR
+  n0[&quot;设备 ID&quot;]
+  n1[&quot;账号 ID&quot;]
+  n0 --&gt;|&quot;通过 grants 多对多关联&quot;| n1
+  n2[&quot;网关 Key 代次&quot;]
+  n0 --&gt;|&quot;按 client 与 generation 唯一&quot;| n2
+  n3[&quot;上游密钥&quot;]
+  n1 --&gt;|&quot;服务端凭据存储&quot;| n3
+  n4[&quot;备份对象 ID&quot;]
+  n5[&quot;修订清单&quot;]
+  n4 --&gt;|&quot;按 id 与 revision 唯一&quot;| n5
+  n6[&quot;内容块&quot;]
+  n5 --&gt;|&quot;文件引用 SHA-256 分块&quot;| n6
+  n7[&quot;本机偏好&quot;]
+  n8[&quot;Mini 设置&quot;]
+  n7 --&gt;|&quot;语言、Debug 和工具目录&quot;| n8
+  n9[&quot;Debug 日志&quot;]
+  n10[&quot;本地诊断&quot;]
+  n9 --&gt;|&quot;仅记录脱敏元数据&quot;| n10</pre></details></section>
+</main></html>

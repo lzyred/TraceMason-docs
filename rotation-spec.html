@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason 0.0.1 · 七天临时 Key 轮换状态表与组合时序</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2,h3{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.5}.decision{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}.warn{background:#fff8eb;border-left:4px solid #b56500;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="handoff.html">← 工作交接</a> · <a href="architecture.html">双端技术架构</a> · <a href="delivery.html">九项源码映射与验收清单</a> · <a href="cli-takeover.html">三款 CLI 接管对照表</a> · <a href="design/gemini-vision/index.html">八页原型</a></nav>
+<h1>七天临时网关 Key 轮换状态表与组合时序（v0.0.1）</h1>
+<p>源码对照基线：Service <code>33177eb</code>（<code>accounts/clients.py:11-170</code>、<code>http_api/devices.py:36-83</code>）与 App <code>f8a4458</code>（<code>Sources/Device/GatewayDevice.swift:116-209</code>、<code>Sources/Configuration/ConfigurationStore.swift:262-274</code>、<code>Sources/Diagnostics/CLIAudit.swift</code>）。</p>
+
+<div class="decision"><strong>已拍板产品决策 · 零受管 CLI 策略（2026-11-27 确认）：</strong>
+当已激活设备当前有 <strong>0 个生效中的托管 CLI</strong> 时，<strong>禁止自动 ACK，保留待确认态，允许旧 Key 自然到期</strong>。
+<ul>
+<li><strong>依据</strong>：未经任意受管工具用新代次完成真实请求验证，服务端不应提前退役旧代；零受管工具时旧 Key 自然到期不会中断任何工具任务；与原型回归 <code>verify_repairs.js</code> 第 7 条一致。</li>
+<li><strong>待修源码精确定位（批次 3 落地）</strong>：<code>TraceMason-App/Sources/Device/GatewayDevice.swift:140,176-178</code> 当前在 <code>required</code> 为空数组时，<code>required.allSatisfy(...)</code> 返回 <code>true</code> 并立即调用 <code>DeviceRoute.acknowledge</code>。批次 3 必须改为 <code>guard !required.isEmpty, required.allSatisfy(...) else { message = "当前无生效中的托管 CLI，待接管并验证后确认新代次"; return }</code>，同时保留 <code>saved.pending</code> 与 <code>saved.operation</code>。</li>
+</ul></div>
+
+<h2>1. 两套独立凭据边界与时间窗口</h2>
+<table>
+<thead><tr><th>凭据对象</th><th>有效期与校验者</th><th>适用范围</th><th>到期或失效后的行为</th></tr></thead>
+<tbody>
+<tr><td><strong>设备会话（<code>tms_*</code>）</strong></td><td>激活时签发，30 天（<code>session_until</code>）；<code>Clients.session_id()</code> 按服务端整数秒校验（<code>session_until &gt; now</code> 且 <code>revoked = 0</code>）。</td><td><code>GET /device/me</code>、<code>POST /device/rotations</code>、<code>POST /device/rotations/ack</code>、<code>POST/GET /device/verifications</code>。</td><td>仅设备会话到期时：控制面接口返回 <code>401 invalid_session</code>，Mini 提示「重新绑定设备」；<strong>尚未到期且未撤销的网关 Key 仍可继续转发模型请求</strong>（两者必须分开测试）。</td></tr>
+<tr><td><strong>七天网关 Key（<code>tmk_*</code>）</strong></td><td>每次签发 7 天（<code>604800s</code>，<code>expires</code>）；<code>Clients.authorize()</code> 校验 <code>hash</code> 存在、<code>expires &gt; now</code>、且 <code>grants</code> + <code>accounts.enabled = 1</code>。</td><td>设备入口 <code>8769</code> 的 <code>/proxy/{account_id}/...</code> 与 <code>/catalog/{account_id}</code>。</td><td>仅网关 Key 到期或被 ACK 删除后：模型转发返回 <code>401 invalid_gateway_key</code>，<strong>上游调用次数为 0</strong>；已退役旧代即使物理时间尚未过期，因表记录已删除同样返回 <code>401</code>。</td></tr>
+<tr><td><strong>首次续领窗口</strong></td><td>以服务端当前整数秒 <code>now</code> 计算 <code>current.expires - now</code>：<ul><li><code>&gt; 86400s</code>（如 <code>86401s</code>）：返回 <code>409 rotation_unavailable</code>，不产生 <code>pending</code> 代次，不触发任何 CLI 写入。</li><li><code>&lt;= 86400s</code>（如 <code>86400s</code>）：允许签发唯一 <code>pending=1</code> 新代次，旧代 <code>pending=0</code> 继续有效直至 ACK 或自然到期。</li></ul></td><td><code>POST /device/rotations</code>（携带 <code>generation</code> 与 <code>operation_id</code>）与 Mini 轮换入口复用同一条件。</td><td>同一 <code>operation_id</code> 重试直接解密 <code>replay</code> 返回同一 <code>pending</code> 代次；存在 <code>pending</code> 时用不同 <code>operation_id</code> 发起新轮换返回 <code>409 rotation_pending</code>；已过期的 <code>pending</code> 在下次 <code>rotate</code> 时自动清理。</td></tr>
+</tbody>
+</table>
+
+<h2>2. 轮换组合场景状态迁移表</h2>
+<table>
+<thead><tr><th>#</th><th>触发事件 / 异常组合</th><th>调用者与接口</th><th>持久化状态变更（Server / Mini）</th><th>事件后有效代次</th><th>可用受管工具</th><th>恢复触发者与下一步动作</th><th>用户可见状态</th></tr></thead>
+<tbody>
+<tr><td><strong>S1</strong></td><td>剩余 <code>86401s</code> 触发续领</td><td>Mini → <code>POST /device/rotations</code></td><td>Server 拒绝 <code>409 rotation_unavailable</code>，无新行；Mini 不写盘。</td><td>仅 <code>Gen N</code>（<code>pending=0</code>）</td><td>全部已接管 CLI（使用 <code>Gen N</code>）</td><td>等待至到期前 24 小时（<code>&lt;=86400s</code>）自动或手动再试。</td><td>续领按钮禁用，显示最早可续领时间；零 CLI 写入。</td></tr>
+<tr><td><strong>S2</strong></td><td>剩余 <code>86400s</code> 首次续领</td><td>Mini → <code>POST /device/rotations(op, Gen N)</code></td><td>Server 写入 <code>Gen N+1 (pending=1, op, replay)</code>；Mini 在 Keychain 持久化 <code>operation</code> 与 <code>pending=Gen N+1</code>。</td><td><strong>双代并存</strong>：<code>Gen N</code> + <code>Gen N+1</code> 均可通过网关鉴权</td><td>全部受管 CLI（仍在用 <code>Gen N</code>，等待空闲切换）</td><td>Mini 立刻进入受管 CLI 枚举（基于当前磁盘已生效配置 <code>gatewayPlans</code>）。</td><td>显示「待切换凭据 · Gen N+1」，列出受管工具进度。</td></tr>
+<tr><td><strong>S3</strong></td><td>受管 CLI 之一正在运行，或 <code>/bin/ps</code> 无法确认活动态</td><td>Mini 本地 <code>GatewayDevice.idle(tool)</code></td><td>不修改该 CLI 磁盘配置，不延长旧 Key；已空闲的其他 CLI 可先完成写入与验证并记入 <code>replyVerified[connId]=N+1</code>。</td><td>双代并存（<code>Gen N</code> 未退役）</td><td>忙碌 CLI 继续使用 <code>Gen N</code>；已切换 CLI 使用 <code>Gen N+1</code></td><td>用户结束该 CLI 会话后，由 Mini 下次周期对账或手动点「继续轮换/重试」接续。</td><td>明确指出具体工具名与原因（「等待 CLI 退出」或「无法确认 CLI 活动状态」）。</td></tr>
+<tr><td><strong>S4</strong></td><td>部分成功：工具 1 通过，工具 2 磁盘写入或真实 CLI 审计验证失败</td><td>Mini：工具 1 <code>apply</code>+<code>CLIVerifier</code>+<code>audit.records</code> 成功；工具 2 失败抛错</td><td>工具 1 写入 <code>Gen N+1</code> 且记录 <code>replyVerified[tool1]=N+1</code>；工具 2 写失败自动回滚原文件（若验证失败保留 <code>Gen N+1</code> 但不标 <code>replyVerified</code>）；Server 不调用 ACK。</td><td>双代并存（<code>Gen N</code> 保留）</td><td>工具 1（<code>Gen N+1</code>）、工具 2（<code>Gen N</code> 或待修）</td><td>用户修复工具 2 权限/配置后点重试；Mini 跳过已记入 <code>replyVerified</code> 的工具 1，<strong>只重试未通过的工具 2</strong>。</td><td>逐工具展示：工具 1「已验证 Gen N+1」，工具 2 标具体错误文件/原因及重试按钮。</td></tr>
+<tr><td><strong>S5</strong></td><td>轮换途中 Mini 崩溃或用户退出重启</td><td>重启后 Mini 从 Keychain 读取 <code>DeviceBinding</code>（含 <code>operation</code>、<code>pending</code>、<code>replyVerified</code>）→ <code>GET /device/me</code></td><td>若 Server 已完成 ACK（<code>Gen N+1</code> 为 <code>pending=0</code>），Mini 直接收敛状态清空 <code>pending</code>；若仍在 <code>pending=1</code>，继续用原 <code>operation_id</code> 幂等续跑未完成的工具（<code>identify()</code> 同时认新旧两代 Key）。</td><td>与重启前一致（不重复签发 <code>Gen N+2</code>）</td><td>已切换工具用 <code>Gen N+1</code>，未切换工具仍可用 <code>Gen N</code></td><td>Mini 启动/打开设置自动或手动触发 <code>reconcile</code> 续跑。</td><td>恢复显示同一待确认代次与已完成工具进度，不丢失上下文。</td></tr>
+<tr><td><strong>S6</strong></td><td>全部受管 CLI 验证通过且存在至少 1 个受管 CLI</td><td>Mini → <code>POST /device/rotations/ack(Gen N+1, revision)</code></td><td>Server 校验 <code>revision</code> 与 <code>Gen N+1</code> 未过期 → <strong>删除 <code>Gen N (pending=0)</code></strong>，将 <code>Gen N+1</code> 置 <code>pending=0, replay=NULL</code>；Mini 升级本地 <code>generation/key/expires</code>，清空 <code>pending/operation/replyVerified</code>。</td><td>仅 <code>Gen N+1</code>（<strong><code>Gen N</code> 立即退役失效</strong>）</td><td>全部受管 CLI（均已验证运行在 <code>Gen N+1</code>）</td><td>轮换闭环完成；旧 Key 再请求必返 <code>401</code>。</td><td>显示当前生效代次 <code>Gen N+1</code> 与新到期时间，清除待办告警。</td></tr>
+<tr><td><strong>S7</strong></td><td><strong>零受管 CLI</strong>（设备已绑定但磁盘无生效中的托管工具，或用户已全部切回直连）</td><td>Mini <code>reconcile</code> 检测到 <code>required.isEmpty</code></td><td><strong>不调用 ACK</strong>；保留 Server <code>Gen N+1 (pending=1)</code> 与 Mini <code>saved.pending</code>；允许旧 <code>Gen N</code> 按原 <code>expires</code> 自然到期。</td><td><code>Gen N</code>（到期前有效）+ <code>Gen N+1 (pending=1)</code></td><td>0 个受管 CLI（直连 CLI 不受影响）</td><td>用户后续将任意 CLI 切换至托管线路并验证后，或手动刷新对账进入 S6。</td><td>显示「当前无生效中的托管 CLI，暂不自动退役旧凭据（待确认）」。</td></tr>
+<tr><td><strong>S8</strong></td><td>轮换期间管理员修改账号授权（增删 <code>grants</code>）或撤销设备</td><td>管理员 <code>PATCH /api/clients/{id}</code>（<code>revision+1</code>）或 <code>POST .../revoke</code></td><td><strong>仅改授权</strong>：Mini 提交旧 <code>revision</code> 调 ACK 返回 <code>409 client_changed</code>；Mini 刷新 <code>/device/me</code> 重算 <code>gatewayPlans</code>（剔除已失权账号）后重新确认。<br><strong>设备撤销</strong>：Server 删除全部 <code>gateway_keys</code> 并置 <code>revoked=1, session=NULL</code>，控制面与网关均立即返 <code>401</code>。</td><td>改授权：仍双代并存直到新 <code>revision</code> 确认；<br>撤销：<strong>无有效代次</strong></td><td>改授权：仅保留仍获授权的账号线路；<br>撤销：全部托管 CLI 不可用</td><td>改授权：Mini 自动刷新 <code>/device/me</code> 后继续确认；<br>撤销：管理员重发新激活码，用户在 Mini 重新绑定。</td><td>改授权提示「授权已更新，已重新核对受管工具」；撤销明确区分「设备已被撤销，请重新绑定」。</td></tr>
+<tr><td><strong>S9</strong></td><td>旧 Key 到期时仍有受管 CLI 处于忙碌状态</td><td>网关收到忙碌 CLI 携带已过期 <code>Gen N</code> 的请求</td><td>不延长 <code>Gen N</code>；网关立即返 <code>401 invalid_gateway_key</code>（上游调用 0 次）；Mini 保留 <code>Gen N+1 (pending=1)</code> 等待该 CLI 空闲。</td><td><code>Gen N</code> 已到期不可用；<code>Gen N+1 (pending=1)</code> 仍有效</td><td>忙碌 CLI 暂不可用；其余已切至 <code>Gen N+1</code> 的 CLI 正常可用</td><td>用户退出该 CLI → Mini 检测到空闲 → 写入 <code>Gen N+1</code>、回读、验证 → 调 ACK 恢复。</td><td>明确提示「旧临时凭据已到期，&lt;工具名&gt; 仍在运行中，请退出后自动/手动完成切换恢复」。</td></tr>
+</tbody>
+</table>
+
+<h2>3. 组合时序图（正常轮换 + 忙时延后 + 失败局部重试）</h2>
+<pre>sequenceDiagram
+  participant U as 用户 / CLI
+  participant M as Mini (GatewayDevice)
+  participant S as Server (8769 设备入口)
+
+  M-&gt;&gt;S: GET /device/me (Bearer device_session)
+  S--&gt;&gt;M: server_time, revision, accounts, generations[Gen1]
+  alt current.expires - server_time &gt; 86400
+    M--&gt;&gt;U: 窗口未开启（409 rotation_unavailable），零写入
+  else &lt;= 86400
+    M-&gt;&gt;M: 持久化 operation_id 至 Keychain
+    M-&gt;&gt;S: POST /device/rotations {generation:1, operation_id}
+    S--&gt;&gt;M: Gen2 (pending=1, gateway_key, expires_at)
+    M-&gt;&gt;M: 持久化 pending=Gen2，基于 live 磁盘枚举受管 CLI
+    alt 受管 CLI 集合为空 (S7)
+      M--&gt;&gt;U: 保留 pending，禁止自动 ACK，允许 Gen1 自然到期
+    else 存在受管 CLI [Codex, Gemini]
+      M-&gt;&gt;U: 检查 Codex 空闲 → 写 config.toml → CLIVerifier+marker 审计通过
+      M-&gt;&gt;M: 记录 replyVerified[codex]=2
+      M-&gt;&gt;U: 检查 Gemini → 忙碌或写盘失败 → 回滚 Gemini，保留 Gen1
+      M--&gt;&gt;U: 提示 Gemini 待退出/失败原因（不调 ACK）
+      Note over M,U: 用户退出/修复 Gemini（即使中途重启 Mini）
+      M-&gt;&gt;M: 跳过 replyVerified[codex]=2，仅重试 Gemini 写入与审计验证
+      M-&gt;&gt;S: POST /device/rotations/ack {generation:2, revision}
+      S-&gt;&gt;S: 校验 revision → 删除 Gen1，转正 Gen2 (pending=0)
+      S--&gt;&gt;M: 最新 DeviceState
+      M-&gt;&gt;M: 升级本地 key=Gen2，清空 pending/operation/replyVerified
+    end
+  end</pre>
+
+<div class="warn"><strong>批次 3 实施清单（由本规范直接映射）：</strong>
+<ol>
+<li>修正 <code>GatewayDevice.swift:176-178</code> 空集合自动 ACK 问题，落实 S7。</li>
+<li>在 <code>GatewayBindingPanel</code> 增加显式状态展示：区分「设备会话状态」与「网关 Key 到期倒计时」、展示最早可续领时间、逐工具等待/失败原因及手动「继续轮换/重试」按钮。</li>
+<li>核查 <code>GatewayDevice.reconcile</code> 在 <code>CLIVerifier</code> 失败但磁盘已写新 Key 时的重试路径，确保只重试未验证工具且 <code>identify()</code> 保持双代识别。</li>
+</ol></div>
+</main></html>

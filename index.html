@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason v0.0.11 · 统一文档与原型门户</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #0f172a;
+      --primary-fg: #ffffff;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    code {
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #eef2f7;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+    button, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Unified Portal Navigation Bar */
+    .portal-bar {
+      min-height: 54px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 40;
+    }
+    .portal-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 750;
+      font-size: 14.5px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .portal-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #0f172a, #334155);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .portal-tabs {
+      display: inline-flex;
+      background: var(--subtle);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .portal-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .portal-tab:hover { color: var(--text); }
+    .portal-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .portal-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ver-select {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 32px;
+      line-height: 30px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 196px;
+    }
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--subtle); text-decoration: none; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    .btn-primary:hover { background: #1e293b; color: #fff; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.current { background: var(--green-soft); color: var(--green); }
+    .pill.archived { background: var(--amber-soft); color: var(--amber); }
+    .pill.blue { background: var(--accent-soft); color: var(--accent); }
+    .pill.purple { background: var(--purple-soft); color: var(--purple); }
+    .pill.muted { background: var(--subtle); color: var(--muted); }
+
+    /* Archive Notice Banner (only visible when viewing historical snapshot) */
+    .archive-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 18px;
+      background: var(--amber-soft);
+      border-bottom: 1px solid #fcd34d;
+      color: var(--amber);
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+    .archive-banner.show { display: flex; }
+
+    /* Main Content Stage */
+    .portal-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .frame-view {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+      display: none;
+    }
+    .frame-view.active { display: block; }
+
+    .scroll-view {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 22px 48px;
+    }
+    .scroll-view.active { display: block; }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    .hero-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 160%);
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.35);
+    }
+    .hero-card h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+    .hero-card p { margin: 0; font-size: 13.5px; color: #cbd5e1; max-width: 860px; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 18px 0 10px;
+    }
+    .section-head h2 { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -0.015em; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+    .spec-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .spec-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .spec-title { font-weight: 700; font-size: 14px; color: var(--text); }
+    .spec-path { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+
+    .ver-card {
+      border-left: 4px solid var(--border-strong);
+    }
+    .ver-card.current { border-left-color: var(--green); }
+    .ver-card.archived { border-left-color: var(--amber); }
+    .ver-card h3 { margin: 0; font-size: 15.5px; }
+    .ver-highlights { margin: 8px 0 12px; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+    .ver-highlights li { margin: 4px 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: var(--subtle); font-weight: 700; color: var(--text-2); font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+
+    .seg {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .seg button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Inline Spec Preview Drawer */
+    .preview-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: flex-end;
+      z-index: 90;
+    }
+    .preview-overlay.open { display: flex; }
+    .preview-sheet {
+      width: min(920px, 95vw);
+      height: 100%;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -16px 0 48px rgba(15, 23, 42, 0.22);
+    }
+    .preview-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+
+    @media (max-width: 1120px) {
+      .portal-bar { padding: 8px 12px; }
+      .portal-tabs { order: 3; width: 100%; overflow-x: auto; justify-content: flex-start; }
+      .ver-select { max-width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="portal-bar">
+    <div class="portal-brand">
+      <span class="portal-mark">Tm</span>
+      <span>TraceMason v0.0.11</span>
+      <span id="active-ver-badge" class="pill current">v0.0.11 当前定稿</span>
+    </div>
+
+    <nav class="portal-tabs" role="tablist" aria-label="文档与原型主导航">
+      <button type="button" role="tab" class="portal-tab active" data-tab="prototype" aria-selected="true">① 产品交互原型</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="architecture" aria-selected="false">② 架构与工程设计</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="specs" aria-selected="false">③ 专题规范与验收</button>
+      <button type="button" role="tab" class="portal-tab" data-tab="versions" aria-selected="false">④ 版本管理与变更</button>
+    </nav>
+
+    <div class="portal-right">
+      <select id="ver-select" class="ver-select" aria-label="切换文档与原型版本"></select>
+      <a id="open-external" class="btn" href="design/gemini-vision/index.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+  </header>
+
+  <div id="archive-banner" class="archive-banner" role="status">
+    <span>⚠ 当前正在浏览历史冻结快照 <strong id="archive-ver-name">v0.0.1-r1</strong>（仅作前后版本对照与审计溯源，不再继续迭代）。</span>
+    <button type="button" id="btn-back-latest" class="btn btn-primary">切回当前定稿 v0.0.11</button>
+  </div>
+
+  <main class="portal-stage">
+    <iframe id="frame-prototype" class="frame-view active" title="TraceMason 产品交互原型"></iframe>
+    <iframe id="frame-architecture" class="frame-view" title="TraceMason 架构与工程设计"></iframe>
+
+    <section id="view-specs" class="scroll-view" aria-label="专题规范与验收报告">
+      <div class="container">
+        <div class="hero-card">
+          <h1>专题设计规范、演进路线与验收回执（v0.0.11）</h1>
+          <p>收录 TraceMason 灵魂与工程宪章、<code>v0.0.3</code>–<code>v0.3.0</code> 个人智能体演进规范、历代产品设计总规范、五大专题技术规范、三仓 Tag 总台账及全量自动化验收报告。点击任意条目可侧滑预览或新窗口打开。</p>
+        </div>
+        <div class="section-head">
+          <h2>文档索引 <span id="specs-count" class="pill blue">0</span></h2>
+          <div id="spec-cat-filter" class="seg" role="tablist" aria-label="按文档分类筛选"></div>
+        </div>
+        <div id="specs-grid" class="grid grid-3"></div>
+      </div>
+    </section>
+
+    <section id="view-versions" class="scroll-view" aria-label="版本管理与变更日志">
+      <div class="container">
+        <div class="hero-card">
+          <h1>TraceMason 文档与原型版本管理（<code>versions/manifest.json</code>）</h1>
+          <p>所有已封板历史版本（<code>v0.0.1-r1..r5</code>、<code>v0.0.2</code>、<code>v0.0.3</code>、<code>v0.0.4</code>、<code>v0.0.5</code>、<code>v0.0.6</code>、<code>v0.0.7</code>、<code>v0.0.8</code>、<code>v0.0.9</code>、<code>v0.0.10</code>）均不可变归档于 <code>versions/</code>，绝不被后续 <code>v0.0.11</code> 迭代覆盖。顶部版本切换器支持在 <strong>产品交互原型</strong> 与 <strong>架构与工程设计</strong> 间自由切回历代版本对照。</p>
+        </div>
+
+        <div class="section-head">
+          <h2>版本注册表（Version Registry）</h2>
+          <a class="btn" href="versions/manifest.json" target="_blank" rel="noopener">查看 manifest.json ↗</a>
+        </div>
+        <div id="versions-list"></div>
+
+        <div class="section-head">
+          <h2>v0.0.1-r1 → v0.0.1 封板（r5）→ v0.0.2 全代际架构演进对照矩阵</h2>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:14%">演进维度</th>
+                <th style="width:22%">v0.0.1-r1（原始基线 · 8375b23）</th>
+                <th style="width:30%">v0.0.1 封板（r5 · 单端口 + Sync Hub）</th>
+                <th style="width:34%">v0.0.2（历史定稿 · 零隔离 + 透明审计）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>端口与管理安全</strong></td>
+                <td>8766(管理+同步) + 8768(本机代理) + 8769(设备)，零密码回环管理</td>
+                <td><strong>单一端口 8769（生产反代 443）</strong>，废除 8766/8768；首次启动强制管理员密码 + 7 天 SQLite 持久 Cookie + CSRF + 可选 CIDR 白名单</td>
+                <td>延续单端口 8769 + 首字节 TLS <code>MSG_PEEK</code> 分流，增强反代 <code>X-Forwarded-Proto</code>/<code>X-Forwarded-For</code> 显式信任开关、全量中英双语 i18n 与未登录零元数据泄露</td>
+              </tr>
+              <tr>
+                <td><strong>CLI 托管与零隔离</strong></td>
+                <td>直连 Server 端口，无自签证书处理，切换强制写 <code>custom</code> 隔离历史会话</td>
+                <td><strong>主推 Mini 本机回环桥接（127.0.0.1:18769）</strong>，零自签证书报错、内存静默热切 7 天凭据</td>
+                <td><strong>真流式 SSE + <code>/bridge/account/{id}</code> 多账号隔离 + Codex 原地保留 <code>model_provider</code> ID（零 Session 隔离）</strong>；Claude Code 自动保留认证形态；Antigravity 本地无侵入治理</td>
+              </tr>
+              <tr>
+                <td><strong>模型网关与隐私审计</strong></td>
+                <td>64 KiB 硬拒收（HTTP 413），默认主动脱敏/阻断且无详情回看</td>
+                <td>统一至 8769，保留 <code>redact</code>/<code>block</code> 隐私防线与工作台</td>
+                <td><strong>默认 <code>observe</code> 透明代理（零篡改、解除 64 KiB 限制、8 MiB 安全上限 + gzip 副本扫描）</strong> + <code>AES-256-GCM</code> 敏感明细加密存证按需解密查看；保留可选 <code>redact</code>/<code>block</code></td>
+              </tr>
+              <tr>
+                <td><strong>自动备份与同步闭环</strong></td>
+                <td>纯手工逐条点备份，无加密，Skill 无统一目录</td>
+                <td>默认客户端 <strong><code>ChaCha20-Poly1305</code> E2EE</strong> 盲存 + 服务端 Sync Hub / Skill Hub + 三模式删除</td>
+                <td><strong>双端 <code>compatible_tools</code> 统一筛选 + 递归 <code>FSEventStream</code> 15s 防抖 + 单文件命令同步 + 墓碑一键解除 + PreScan 头尾大文件扫描与 SHA-256 绑定放行/记忆跳过</strong></td>
+              </tr>
+              <tr>
+                <td><strong>设备可观测与发布治理</strong></td>
+                <td>无在线态/指纹感知，手工汇总测试报告</td>
+                <td>全局配对状态胶囊 + 14 项自动化门禁</td>
+                <td><strong>客户端在线态/IP 变更历史/OS/时钟偏差 + <code>tmfp_*</code> 隐私安全指纹</strong> + <strong>15 项 0 告警门禁 + 26 项动态探针 + 6 角色评审 + 自动化版本归档</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="preview-overlay" class="preview-overlay" role="dialog" aria-modal="true" aria-label="文档预览">
+    <div class="preview-sheet">
+      <div class="preview-head">
+        <strong id="preview-title">文档预览</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="preview-open-new" class="btn" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
+          <button type="button" id="preview-close" class="btn btn-primary">关闭</button>
+        </div>
+      </div>
+      <iframe id="preview-frame" class="preview-frame" title="专题规范预览"></iframe>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FALLBACK_MANIFEST = {
+        product: 'TraceMason',
+        release: 'v0.0.11',
+        current: 'v0.0.11',
+        updatedAt: '2026-12-25',
+        versions: [
+          {
+            id: 'v0.0.11',
+            label: 'v0.0.11（当前版本 · Web 控制塔现代 SPA、同步空间一等公民与 M:N 迁移交换、模型渠道两步向导与 TraceMasonOne v0.0.6 多空间协议 · ADR-009/010）',
+            status: 'current',
+            date: '2026-12-25',
+            gitBase: 'v0.0.11',
+            prototypeUrl: 'design/gemini-vision/index.html',
+            architectureUrl: 'architecture.html',
+            summary: '完成个人 AI 控制塔 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React 强类型 OpenAPI 3.1 SDK + 单一 SSE 实时事件流现代 SPA 重构（ADR-009），并交付同步空间一等公民化、空间↔客户端 M:N 多对多绑定、原子迁移/交换/清空空间（ADR-010）、模型渠道两步向导与探测闭环，以及 TraceMasonOne v0.0.6 多空间同步协议与迁移零冲突采纳（Wave 1–4 全部 26 项闭环）。',
+            highlights: [
+              '现代 Web 控制塔 SPA（ADR-009）：6 大路由 0ms 切换、⌘K 命令面板、单一持久 SSE 实时事件流、零旧 /api/* 调用、OpenAPI 3.1 SDK 零漂移（78 /api/v1/* 路径）与多阶段无 Node 生产容器',
+              '同步空间一等公民化与 M:N 治理（ADR-010 · Alembic 0003）：128 位私有空间自动物化、空间↔设备 M:N 绑定、清空空间与单资产迁移、原子迁移/交换（冲突明细表 + E2EE 校验 + 强制确认）与空间级 CAS 统计',
+              '模型渠道两步向导与探测闭环：5 模板全宽自定义、真实厂商推荐模型、密码显隐、保存并测试、上游模型搜索直填默认与 401 就地换钥',
+              'TraceMasonOne v0.0.6 多空间协议闭环：单条 ACL 403 不锁整机同步、?space_id= & dedupe=0 全链路透传、挂载只读独立标识与空间迁移后明文摘要静默采纳（彻底根除 409 风暴）'
+            ]
+          },
+          {
+            id: 'v0.0.10',
+            label: 'v0.0.10（历史封板 · 服务端并发防 500、GCP Nginx 白名单限流、Web 无障碍精修与 TraceMasonOne v0.0.5 状态真相 1:1 对齐）',
+            status: 'archived',
+            date: '2026-12-21',
+            gitBase: 'v0.0.10',
+            prototypeUrl: 'versions/v0.0.10/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.10/architecture.html',
+            summary: '在 v0.0.9 企业级后端架构底座（ADR-008）之上完成实网生产同步与控制台体验全量收口：服务端 domains/sync/service.py 捕获并发提交 IntegrityError（含 SQLAlchemy autoflush）转为幂等 200 或 RFC 9457 409（0 HTTP 500）；GCP Nginx 拆分白名单 tm_console (10r/s, burst=60) 与兜底抗扫 tm_auth / 登录锁死 tm_activate；Web 控制台持久化跨页 lastPingMs、修复暗色错误文案 WCAG 对比度与 390px 移动端顶栏零溢出；主力客户端 TraceMasonOne v0.0.5 消除全部 F-01..F-12 事实矛盾，新增进程内单飞锁 + SQLite 跨窗口租约 + 6 路并发分块 + 确定性摘要零刷版本 + 5000 轮完整会话与 ~/.codex/memories_v2 识别 + 精确摘要预检人工放行清零闭环，实机本机与 GCP 私有空间 123/123 单一密钥指纹全部 v1 精确对齐。',
+            highlights: [
+              'TraceMason-Service v0.0.10 并发同步防 500 与 Web/边缘加固：并发同 base 提交永不返回 500（6 路异步并发回归测试 PASS）；GCP Nginx tm_console 白名单零切页 429 且保持扫描器 429 拦截；Web 28/28 零 Blocker、390px 移动端 0 溢出',
+              'TraceMasonOne v0.0.5 状态真相与 1:1 精确对齐：修复 F-01..F-12 全部 UI/状态事实矛盾、项目默认授权、512 文件技能收集、按工具独立 McpProfile、Claude 记忆与规则及 ~/.codex/memories_v2 全量识别',
+              '零竞态与零版本漂移：进程内单飞锁 + SQLite 跨窗口租约 + 6 路并发分块上传 + 确定性摘要（移除易变时间戳与重扫计数抖动）+ 5000 轮无截断会话/TraceBundle 备份 + 精确摘要 PreScan 放行清零（修改文件自动重拦）',
+              '全栈三仓门禁全绿：audit_release_freeze.sh 13/13 PASS、run_runtime_audit.sh 31/31 PASS、verify-state-truth-matrix.mjs 12 核心 + 5 Webview PASS、真实 VS Code 1.151.1 Electron E2E 7/7 PASS'
+            ]
+          },
+          {
+            id: 'v0.0.9',
+            label: 'v0.0.9（历史封板 · 2026 企业级后端架构、OpenAPI 3.1 / RFC 9457 / UUIDv7 / SSE 与双存储底座 · ADR-008）',
+            status: 'archived',
+            date: '2026-12-20',
+            gitBase: 'v0.0.9',
+            prototypeUrl: 'versions/v0.0.9/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.9/architecture.html',
+            summary: '完成 TraceMason-Service 2026 企业级后端架构底座重构（ADR-008）：基于 Python 3.13 + uv.lock + Ruff + ty + FastAPI + Pydantic v2 + 全异步 SQLAlchemy 2.0 + Alembic，落地六边形 8 领域模块化单体（全模块 <= 600 行、零反射、零业务 DDL）、56 条 /api/v1/* OpenAPI 3.1 零漂移契约 + Scalar 文档 + RFC 9457 + UUIDv7 + Cursor 分页 + Idempotency-Key + SSE 实时流（含 Redis/Memory Last-Event-ID 等价回放），双存储零重写适配（SQLite ⇄ PostgreSQL 17、LocalFS ⇄ S3、Memory ⇄ Redis 7），原生 OpenTelemetry（W3C traceparent + GenAI 脱敏）与分体 /healthz /readyz 探针，v0.0.8 三库原子热迁移（0600 热备 + Fail-Closed 回滚），零 SQL 兼容层支撑既有 Web Console 与现役 TraceMasonOne v0.0.4 零中断运行。',
+            highlights: [
+              '2026 契约先行与协议规范：OpenAPI 3.1.0（56 条 /api/v1/*）零漂移 + Scalar + RFC 9457 + UUIDv7 + Cursor 分页 + Idempotency-Key + 被动不续期 SSE 实时事件流',
+              '六边形模块化单体与双存储无重写：全模块 <= 600L、12/12 严格架构审计 PASS；SQLite ⇄ PostgreSQL 17、LocalFS ⇄ S3、Memory ⇄ Redis 7 全量 24/24 集成实测通过',
+              '原生可观测性与零信任加固：OpenTelemetry GenAI 脱敏、structlog 结构化日志、/healthz & /readyz 探针、可信反代直连校验、四平面隔离与非 root 只读容器实构通过',
+              'v0.0.8 三库原子热迁移与全栈零退化：0600 pre-v009-backup/ 热备 + Fail-Closed 回滚，legacy_compat/ 零 SQL，TraceMasonOne v0.0.4 Electron E2E 7/7 与 31/31 运行探针全绿'
+            ]
+          },
+          {
+            id: 'v0.0.8',
+            label: 'v0.0.8（历史封板 · GCP 公有云零信任、TMBAK1 跨机加密迁云与 VS Code 官方插件正式切换 · ADR-007）',
+            status: 'archived',
+            date: '2026-12-19',
+            gitBase: 'v0.0.8',
+            prototypeUrl: 'versions/v0.0.8/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.8/architecture.html',
+            summary: '完成公有云零信任部署（GCP https://t.l2do.com，强制 Google Authenticator TOTP 2FA、可配置空闲自动登出、HMAC 防重放验签、Nginx 分场景限流）、ADR-007 跨 master.key 便携加密迁云（TMBAK1 8 MB 分片上传 + Dry-Run 预览 + 目标端环境配置 100% 隔离）、原地网关凭据续期、网关请求头 cli_tool 自动推断与 Web 控制台精修；主力客户端正式切换为 VS Code Marketplace 官方插件 TraceMasonOne v0.0.4（OIDC validated），原独立 macOS 客户端 TraceMason-App 正式退役归档至 v0.0.7-legacy-final。',
+            highlights: [
+              '公有云零信任部署与强制 2FA（t.l2do.com）：Nginx TLS 1.3 + ACME EC-384 + Cloudflare Real-IP + tm_sync/tm_backup_upload 分场景限流 + systemd 沙箱 + 首次强制绑定 Google Authenticator + 默认 15 分钟空闲自动登出 + SIGNED_CONTROL=1 + E2EE=1',
+              '便携加密备份与一键跨机迁云（ADR-007 · TMBAK1）：PBKDF2-HMAC-SHA256 + AES-256-GCM 流式分片导入（.backup-stage 零 /tmp 溢出），Dry-Run 冲突预览，自动重封装目标 master.key 并严格跳过目标密码/2FA/CIDR/域名环境配置（实机 1.31 GB Docker 数据零损耗迁入 GCP）',
+              '主力客户端 TraceMasonOne v0.0.4 上线官方商店（原 App 归档 v0.0.7-legacy-final）：OIDC Universal VSIX，内建微软签名进程零依赖 mcpStdio.js 一键接管原生 MCP、Codex/Claude/Antigravity 全量流式扫描去噪、单侧边栏无重复顶栏 UI、原地凭据续期与失效服务端账号告警',
+              '网关可观测性与新三仓治理收敛：429 代理限流与设备 401/403 鉴权隔离、请求头自动推断 cli_tool、Web 控制台去除桌面冗余顶栏与升级双语 .tmbak 上传区/Apple Switch；封板门禁全面切换至新三仓（Service + TraceMasonOne + docs）'
+            ]
+          },
+          {
+            id: 'v0.0.7',
+            label: 'v0.0.7（历史封板 · 多客户端同步数据可见性隔离、空间治理与防探针 CAS · ADR-006 · 含 v0.0.7-fix-1）',
+            status: 'archived',
+            date: '2026-12-16',
+            gitBase: 'v0.0.7',
+            prototypeUrl: 'versions/v0.0.7/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.7/architecture.html',
+            summary: '在 v0.0.6-fix-1 永久宪章与静谧自治闭环基础上正式确立 ADR-006（INV-SYNC-ACL-01..04）：新客户端默认仅本机私有（private），存量设备与历史云端资产首次升级自动生成 0600 一次性热备份（device-sync.sqlite3.pre-v007.bak）并原子迁入 default 空间；versions 与 tombstones 升级为空间复合主键；建立 chunk_refs + staged_chunks（24h TTL）防探针 CAS 与严格文件白名单；支持管理员显式开启跨空间只读共享 Skill（自动抹除来源设备、私有空间 client_id 与项目工作区）；强化同空间 scope=machine 属主写保护与控制面/数据面解耦。',
+            highlights: [
+              '默认私有与命名同步空间治理（accounts/spaces.py）：新创建客户端默认仅本机私有（private:<client_id>），存量设备与历史资产零感知迁入 default 空间并自动生成 0600 热备份',
+              '单事务原子复合主键与防探针 CAS（backup/{migrations,store,asset_service}.py）：杜绝跨空间 IDOR、HEAD/GET 存在性探针、files[].sha256 注入与路径穿越，24h staged_chunks TTL 保护长传',
+              '仅限 Skill 跨空间只读共享与同空间 scope=machine 属主写保护（backup/acl.py）：自动脱敏来源设备/私有空间 ID/项目工作区，服务端确定性去重，同空间异机写删返回 403 machine_owner_required',
+              '控制面/数据面分离与双端克制 UX：backup/routes.py（254L）与 backup/admin_routes.py（315L）分离，Web 客户端隔离抽屉与 Sync Hub 空间筛选/共享全双语 0 漏译，macOS 客户端 0 新增胶囊并支持共享技能无冲突另存本空间'
+            ]
+          },
+          {
+            id: 'v0.0.6',
+            label: 'v0.0.6（历史封板 · 灵魂融入——自动化无感体验、自治自愈与双端 7 日静谧概览 · 含 v0.0.6-fix-1）',
+            status: 'archived',
+            date: '2026-12-14',
+            gitBase: 'v0.0.6',
+            prototypeUrl: 'versions/v0.0.6/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.6/architecture.html',
+            summary: '在 v0.0.5-fix-2 永久架构底座上将「Apple 原生静谧 × 顶级云服务自治自愈」全面落地为五大无感闭环：NWPathMonitor + 系统唤醒静谧自愈守护与 0600 审计流水（一键暂停/开启）、FSEvents 1.5s 增量知识保鲜与空闲非阻塞 WAL 维护 + P50/P95 真实遥测、Shannon 熵低噪上下文隐私预检与 15s→300s 弹性退避同步队列、纯本地 0600 跨端延续建议与双端 Apple Health 风格 7 日静谧概览（客户端 CalmDigestCardView + 服务端 GET /api/ops/weekly-digest 与 Web 可折叠概览条）。',
+            highlights: [
+              '静谧自治守护（AmbientAutopilotEngine）：监听网络恢复与休眠唤醒，无感自愈 tracemason-mcp 软链与 0700/0600 权限（绝不触碰 ~/.gemini/config/config.json），落盘 0600 审计流水，健康态零打扰并支持一键暂停/恢复',
+              '事件驱动增量知识保鲜与空闲 WAL 维护（KnowledgeIncrementalSync）：FSEvents 真实路径抽取 + 1.5s 防抖触发单文件增量入库/删除与 Codex state_*.sqlite 增量更新，空闲自动执行非阻塞 wal_checkpoint(PASSIVE) + optimize，真实采集 P50/P95/刷新/查询分段遥测',
+              '低噪上下文 PreScan 与 iCloud 级弹性队列（ResilientSyncQueue）：Shannon 信息熵 + 文档/夹具/正则上下文抑制误报并保持真实密钥 100% 检出；网络瞬断 15s→300s 指数退避，唤醒/重连即时清队',
+              '静谧跨端延续建议与双端 7 日清晰概览：纯本地 0600 工作区跨端延续建议（绝不自动修改仓库规则文件），客户端 0 新增胶囊 7 日概览卡 + 服务端 GET /api/ops/weekly-digest 与 Web 控制台默认折叠静谧概览条（0 告警）'
+            ]
+          },
+          {
+            id: 'v0.0.5',
+            label: 'v0.0.5（历史封板 · 灵魂宪章、云级架构解耦、GB 级流式上传、三端统一工具 · 含 v0.0.5-fix-2）',
+            status: 'archived',
+            date: '2026-12-14',
+            gitBase: 'v0.0.5',
+            prototypeUrl: 'versions/v0.0.5/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.5/architecture.html',
+            summary: '确立 TraceMason 永久灵魂宪章（Apple 原生质感 × 顶级云服务秩序），在 100% 兼容 v0.0.4-fix-1 前提下完成服务端路由/服务/序列化解耦、全链路 X-Request-Id、/api/ops/health-summary 与三层配置中心（默认 0 不限实际字节上传配额 + 自定义 CIDR 防误锁 + 定时 CAS GC），落地 GB 级 512 KiB O(1) 流式分片加密上传与全文件流式 PreScan，将 Codex / Claude Code / Antigravity 三端开发工具与托盘 100% 统一为「官方订阅登录 + API / 托管网关」，拆分客户端 20+ 单一职责模块并削减 68% 视觉胶囊，Web 控制台升级发丝概览条与浏览器密码自动填充。',
+            highlights: [
+              '灵魂立宪与永久门禁（ARCH-HYGIENE-01 / UX-CALM-01）：单文件行数上限、徽标克制（117→38，-68%）与统一 CSS 体系自动化守护',
+              '服务端云级分层、三层配置与可观测：backup/routes.py 三层解耦，新增 ops/config.py、/api/settings/runtime 热策略（默认 0 不限上传配额、自定义 CIDR 防误锁、定时 CAS GC）、X-Request-Id 与 /api/ops/health-summary（85/85 单测全绿）',
+              'GB 级 O(1) 流式分片上传与三端统一开发工具：大文件与 TraceBundle 512 KiB 流式加密上传 + 全文件流式 PreScan（~2 MB RAM）；Codex / Claude Code / Antigravity 统一「官方订阅无损切回 + API / 托管网关」与托盘快捷切换',
+              '双端 Apple Sequoia × Cloudscape 克制美学：客户端 20+ 单一职责模块与高频原生设置；Web 发丝概览条、完整适配浏览器记住密码与中英双语零泄露（0 告警）'
+            ]
+          },
+          {
+            id: 'v0.0.4',
+            label: 'v0.0.4（历史封板 · 无头原生 tracemason-mcp Stdio 3 工具、跨端实时召回与热接力 · 含 0.0.4-fix-1）',
+            status: 'archived',
+            date: '2026-12-11',
+            gitBase: 'v0.0.4',
+            prototypeUrl: 'versions/v0.0.4/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.4/architecture.html',
+            releaseNotesUrl: 'releases/v0.0.4-release-notes.md',
+            testReportUrl: 'acceptance/v0.0.4-test-report.md',
+            signoffUrl: 'acceptance/v0.0.4-release-signoff.md',
+            snapshotArchitectureUrl: 'versions/v0.0.4/architecture.html',
+            snapshotPrototypeUrl: 'versions/v0.0.4/design/gemini-vision/index.html',
+            summary: '交付无头原生编译型 tracemason-mcp（Stdio · 3 工具：tm_recall / tm_inspect / tm_handoff），基于本地 0600 加固 SQLite3 WAL + CJK/Latin 5 列 BM25 FTS5 知识库打通 Antigravity / Claude Code / Codex 跨端实时召回与上下文热接力，全量落实工作区硬边界隔离（0 跨仓串味）、全资产敏感凭据脱敏入库（云端同步叠加 E2EE）、SWR 分段耗时可观测与非破坏式三端零审批一键装配。',
+            highlights: [
+              '无头原生 tracemason-mcp（零 SwiftUI/AppKit/Metal 依赖）与零崩溃抗畸形 Stdio 帧解析器，严格暴露 tm_recall / tm_inspect / tm_handoff 3 工具（≤ 6 KiB Schema），全工具强制 workspace 硬边界隔离（0 串味）',
+              '5 列 BM25 FTS5 知识库与分段耗时可观测：轻量 TraceBundle 清单 + SWR 异步刷新 + resolve_ws/ensure_fresh/fts_match/row_scan 分段打点（常规热索引毫秒级）、原生接入 Codex state_*.sqlite 全量历史与按需 rollout_path 脱敏加载、Claude Auto Memory 真实工作区反解与跨进程统一 ~/.tracemason/machine_id',
+              '非破坏式三端零审批装配与热接力工作台（0.0.4-fix-1）：Antigravity 原生插件（tracemason_memory，零改 config.json）、Claude/Codex 0600 原子写入与免审批放行、DATA-PARITY-01 逐条交集严格核验（读取失败标 SKIP 绝不误报 PASS）'
+            ]
+          },
+          {
+            id: 'v0.0.3',
+            label: 'v0.0.3（历史封板 · 6 类一等资产底座、Antigravity 三运行面全量采集、脱敏 MCP 与双端资产中心）',
+            status: 'archived',
+            date: '2026-12-09',
+            gitBase: 'v0.0.3',
+            prototypeUrl: 'versions/v0.0.3/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.3/architecture.html',
+            releaseNotesUrl: 'releases/v0.0.3-release-notes.md',
+            testReportUrl: 'acceptance/v0.0.3-test-report.md',
+            signoffUrl: 'acceptance/v0.0.3-release-signoff.md',
+            snapshotArchitectureUrl: 'versions/v0.0.3/architecture.html',
+            snapshotPrototypeUrl: 'versions/v0.0.3/design/gemini-vision/index.html',
+            summary: '在 v0.0.2 稳定基线上落地 6 类一等资产（TraceBundle / Memory / Rule / Skill / Artifact / McpProfile）与 3 级作用域（global / machine / workspace）协议底座（100% 兼容 v0.0.2），完成 Antigravity 三运行面（app/ide/cli）一等采集、Claude/Codex 原生记忆与规则采集、McpProfile 结构化密钥脱敏（fail-closed 零明文）及双端「记忆与多类资产中心」闭环。',
+            highlights: [
+              '服务端扩展 6 类一等资产与 3 级作用域协议，新增 /api/backup/assets、版本历史与双模式删除，裸 GET /sync/catalog 100% 兼容 v0.0.2 老客户端',
+              'Antigravity 三运行面一等采集（transcript_full + 子 Agent 树 TraceBundle、brain/*.md Artifacts、knowledge/ KI、hooks.json、plugins/ 及旧 .agent/ 只读兼容）+ 本机多路径校准报告与升级回归夹具',
+              'Claude Code / Codex 原生 Memory（含 memories_1.sqlite WAL 只读提取）、Rules（32 KiB 预算）与 McpProfile 结构化密钥脱敏（<REDACTED_BY_TRACEMASON>）+ 双端资产中心（macOS ⌘4 工作区 & Web 5 维 KPI）'
+            ]
+          },
+          {
+            id: 'v0.0.2',
+            label: 'v0.0.2（历史封板 · 透明审计网关、零隔离本机接管、真流式 SSE、双语与设备指纹）',
+            status: 'archived',
+            date: '2026-12-08',
+            gitBase: 'v0.0.2',
+            prototypeUrl: 'versions/v0.0.2/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.2/architecture.html',
+            releaseNotesUrl: 'releases/v0.0.2-release-notes.md',
+            testReportUrl: 'acceptance/v0.0.2-test-report.md',
+            signoffUrl: 'acceptance/v0.0.2-release-signoff.md',
+            snapshotArchitectureUrl: 'versions/v0.0.2/architecture.html',
+            snapshotPrototypeUrl: 'versions/v0.0.2/design/gemini-vision/index.html',
+            summary: '全栈运行时加固与核心产品架构演进：真流式 SSE 桥接与 /bridge/account/{accountId} 多账号隔离、macOS 红叉菜单栏常驻、Codex 原地保留 model_provider ID 实现零 Session 隔离接管（Antigravity 本地无侵入）、模型网关默认 observe 透明代理（解除 64 KiB 限制 + AES-256-GCM 敏感明细按需查看）、Skill 双端兼容筛选与 PreScan 人工放行/记忆跳过、Antigravity/Gemini 预设、客户端设备指纹 Telemetry、Web 全量双语及 Release Skill 自动化交付。',
+            highlights: [
+              '零隔离本机接管（ADR-03 / D-09）：Codex 原地保留 model_provider ID + Claude Code 无隔离接管 + Antigravity 本地无侵入',
+              '透明代理模型网关（ADR-02 / D-10）：默认 observe 零篡改透传大包 + AES-256-GCM 加密敏感详情按需查看 + 保留可选 redact/block',
+              '真流式 LocalBridgeServer + macOS 红叉菜单栏常驻 + Skill 双端兼容筛选 + PreScan 人工处置 + Antigravity 预设/设备指纹/Web 双语/Release 自动化'
+            ]
+          },
+          {
+            id: 'v0.0.1-r5',
+            label: 'v0.0.1（历史封板 · Sync Hub/Skill Hub、双端 Flagship UX 与项目技能同步）',
+            status: 'archived',
+            date: '2026-12-02',
+            gitBase: 'v0.0.1',
+            prototypeUrl: 'versions/v0.0.1-r5/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r5/architecture.html',
+            signoffUrl: 'acceptance/v0.0.1-release-signoff.md',
+            summary: '作为 v0.0.1 正式封板版本，已完成服务端一级「同步中心（Skill Hub 卡片墙 + 项目工作区标识 + 云端会话 + CAS 概览）」、双端 Flagship 视觉与人体工学升级、全局 ~/.agents/skills、Antigravity 2.0 ~/.gemini/config/skills 与项目级 .agents/skills 全链路 E2EE 同步及跨端安装到项目能力，并通过 14 项自动化门禁与 5 角色联合评审清零全部 P0/P1。',
+            highlights: [
+              '服务端 5 项一级导航 + 独立同步中心（hub.html）：Skill Hub 卡片墙（来源设备、工具、分类、项目工作区徽标、摘要、文件数与 E2EE）+ 云端会话',
+              '通用与项目级技能全链路隔离同步（project 命名空间隔离 + 排除工作区防软链绕过 + E2EE 覆盖恢复 + 未同步基线冲突保护）',
+              '双端 Flagship UX & 人体工学达标 + 14/14 自动化发布门禁全绿封板'
+            ]
+          },
+          {
+            id: 'v0.0.1-r4',
+            label: 'v0.0.1-r4（历史快照 · d202cd3 智能传输、4 工具扫描与 30ms 流式会话）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: 'd202cd3',
+            prototypeUrl: 'versions/v0.0.1-r4/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r4/architecture.html',
+            summary: '落定单端口 8769 本机 HTTP / 非本机强制 HTTPS、四工具统一扫描、30ms 字节流尾窗解析与默认近 7 天活跃会话、三模式删除、客户端记录删除与 SQLite 7 天持久管理会话。',
+            highlights: [
+              '单端口 8769 智能传输：localhost/127.0.0.1 支持 HTTP，非本机地址强制 HTTPS（308 / 426）',
+              '四工具统一扫描 + 常驻 SessionStore + 30ms 字节流尾窗解析 + 默认近 7 天活跃倒序',
+              'Session 三模式删除（cloud_excluded / tombstones）+ 客户端物理删除 + 7 天持久管理会话'
+            ]
+          },
+          {
+            id: 'v0.0.1-r3',
+            label: 'v0.0.1-r3（历史快照 · 553d2f5 单端口/桥接/E2EE 定稿）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: '553d2f5',
+            prototypeUrl: 'versions/v0.0.1-r3/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r3/architecture.html',
+            summary: '清零 v0.0.1-r2 残余 8 处逻辑硬伤：单一端口 8769 + 强制管理登录/CIDR、Mini 本机回环桥接 + 可选正规 TLS 直连、默认 E2EE 盲存 + 出机前本地隐私扫描、双端全局已配对标识。',
+            highlights: [
+              '单端口 8769 + 强制管理员认证 + 可选 CIDR 白名单（废除 8766/8768）',
+              'Mini 本机回环桥接为主 + 客户端 E2EE 盲存 + 双端全局已配对标识'
+            ]
+          },
+          {
+            id: 'v0.0.1-r2',
+            label: 'v0.0.1-r2（历史快照 · 06cb8c1 审查初版）',
+            status: 'archived',
+            date: '2026-11-29',
+            gitBase: '06cb8c1',
+            prototypeUrl: 'versions/v0.0.1-r2/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r2/architecture.html',
+            summary: '初轮审查升级快照：引入一次激活双 Scope、自动下发路由、可配置自动备份与 FTS5；保留作三代演进对照。',
+            highlights: [
+              '一次设备激活双 Scope（旧静态备份码仍并存）',
+              '/sync/* 迁入 8769（仍保留 8766/8768 三端口）',
+              '可配置自动备份与 FTS5 索引（尚未开启 E2EE 盲存）'
+            ]
+          },
+          {
+            id: 'v0.0.1-r1',
+            label: 'v0.0.1-r1（原始基线快照 · 8375b23）',
+            status: 'archived',
+            date: '2026-11-28',
+            gitBase: '8375b23',
+            prototypeUrl: 'versions/v0.0.1-r1/design/gemini-vision/index.html',
+            architectureUrl: 'versions/v0.0.1-r1/architecture.html',
+            summary: '原始 v0.0.1 交付基线：8 页日常 UI 原型、独立双配对流程、手工逐条备份与零依赖原型架构。',
+            highlights: [
+              '8 页日常 UI 原型基线与 14 项核心契约回归',
+              '独立双配对模型（8769 设备入口与 8766 回环备份域分离）'
+            ]
+          }
+        ],
+        specs: [
+          { title: 'TraceMason 灵魂与工程宪章（v0.0.5+ 永久规范）', url: 'design/soul-and-craft-charter.md', category: '规划' },
+          { title: 'ADR-009 永久架构决策（v0.0.11 Web 控制台现代 SPA · React 19 + OpenAPI SDK + SSE）', url: 'design/adr-009-web-console-modern-spa-openapi-sdk-sse.md', category: '规范' },
+          { title: 'v0.0.11 产品与前端架构设计规范：Web 控制台现代 SPA 重构（控制塔 + 飞行记录仪）', url: 'design/v0.0.11-web-console-modern-spa-design.md', category: '规划' },
+          { title: 'v0.0.11 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.11-acceptance-criteria.md', category: '验收' },
+          { title: 'ADR-008 永久架构决策（2026 企业级 /api/v1、OpenAPI 3.1、全异步双存储与 OpenTelemetry）', url: 'design/adr-008-enterprise-api-v1-dual-storage-architecture.md', category: '规范' },
+          { title: 'v0.0.9 产品与平台重构设计规范：2026 企业级后端架构底座', url: 'design/v0.0.9-enterprise-backend-api-foundation-design.md', category: '规划' },
+          { title: 'v0.0.9 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.9-acceptance-criteria.md', category: '验收' },
+          { title: 'GCP 公有云零信任部署与 2FA 运维指南（t.l2do.com）', url: 'deployment/gcp-public-cloud-deployment.md', category: '规范' },
+          { title: 'ADR-007 永久架构决策（便携加密迁云 TMBAK1 与 TraceMasonOne MCP 接管）', url: 'design/adr-007-portable-server-backup-and-mcp-takeover.md', category: '规范' },
+          { title: 'v0.0.8 产品设计规范：服务端跨机加密迁移与 VS Code 插件正式切换', url: 'design/v0.0.8-server-migration-and-vscode-cutover-design.md', category: '规划' },
+          { title: 'v0.0.8 验收标准与安全攻击矩阵签收账本', url: 'acceptance/v0.0.8-acceptance-criteria.md', category: '验收' },
+          { title: 'VS Code 客户端设计草案（历史留档 · 已由 TraceMasonOne v0.0.4 落地替代）', url: 'design/vscode-client-proposal.md', category: '规划' },
+          { title: 'ADR-006 永久架构不变量（多客户端同步空间隔离 / 防探针 CAS / 共享只读技能）', url: 'design/adr-006-sync-space-visibility-acl.md', category: '规范' },
+          { title: 'v0.0.7 产品设计规范：多客户端同步数据可见性隔离与空间治理', url: 'design/v0.0.7-sync-visibility-design.md', category: '规划' },
+          { title: 'v0.0.7 锁定验收标准与安全攻击矩阵签收表', url: 'acceptance/v0.0.7-acceptance-criteria.md', category: '验收' },
+          { title: 'ADR-005 永久架构不变量（直连网关 / Codex 托管迁移 / 技能矩阵）', url: 'design/adr-005-direct-gateway-codex-migration-skills.md', category: '规范' },
+          { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md', category: '规划' },
+          { title: 'ADR-010 永久架构决策（同步空间一等公民、M:N 多设备绑定与原子迁移交换）', url: 'design/adr-010-sync-space-mn-bindings-and-migration.md', category: '规范' },
+          { title: 'ADR-009 永久架构决策（Web Console 现代 SPA 控制塔 + OpenAPI SDK + SSE）', url: 'design/adr-009-web-console-modern-spa-openapi-sdk-sse.md', category: '规范' },
+          { title: 'v0.0.11 产品与交互设计规范：个人 AI 控制塔与黑匣子 SPA', url: 'design/v0.0.11-web-console-modern-spa-design.md', category: '规划' },
+          { title: 'v0.0.11 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.11-acceptance-criteria.md', category: '验收' },
+          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.11 + TraceMasonOne v0.0.6）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: 'v0.0.11 中英双语发布说明（Release Notes）', url: 'releases/v0.0.11-release-notes.md', category: '交付' },
+          { title: 'v0.0.11 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.11-test-report.md', category: '验收' },
+          { title: 'v0.0.11 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.11-release-signoff.md', category: '验收' },
+          { title: 'v0.0.10 中英双语发布说明（Release Notes）', url: 'releases/v0.0.10-release-notes.md', category: '交付' },
+          { title: 'v0.0.10 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.10-test-report.md', category: '验收' },
+          { title: 'v0.0.10 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.10-release-signoff.md', category: '验收' },
+          { title: 'v0.0.9 中英双语发布说明（Release Notes）', url: 'releases/v0.0.9-release-notes.md', category: '交付' },
+          { title: 'v0.0.9 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.9-test-report.md', category: '验收' },
+          { title: 'v0.0.9 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.9-release-signoff.md', category: '验收' },
+          { title: 'v0.0.8 中英双语发布说明（Release Notes）', url: 'releases/v0.0.8-release-notes.md', category: '交付' },
+          { title: 'v0.0.8 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.8-test-report.md', category: '验收' },
+          { title: 'v0.0.8 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.8-release-signoff.md', category: '验收' },
+          { title: 'v0.0.7 中英双语发布说明（Release Notes）', url: 'releases/v0.0.7-release-notes.md', category: '交付' },
+          { title: 'v0.0.7 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.7-test-report.md', category: '验收' },
+          { title: 'v0.0.7 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.7-release-signoff.md', category: '验收' },
+          { title: 'v0.0.6 中英双语发布说明（Release Notes）', url: 'releases/v0.0.6-release-notes.md', category: '交付' },
+          { title: 'v0.0.6 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.6-test-report.md', category: '验收' },
+          { title: 'v0.0.6 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.6-release-signoff.md', category: '验收' },
+          { title: 'v0.0.5 中英双语发布说明（Release Notes）', url: 'releases/v0.0.5-release-notes.md', category: '交付' },
+          { title: 'v0.0.5 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.5-test-report.md', category: '验收' },
+          { title: 'v0.0.5 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.5-release-signoff.md', category: '验收' },
+          { title: 'v0.0.4 中英双语发布说明（Release Notes）', url: 'releases/v0.0.4-release-notes.md', category: '交付' },
+          { title: 'v0.0.4 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.4-test-report.md', category: '验收' },
+          { title: 'v0.0.4 封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.4-release-signoff.md', category: '验收' },
+          { title: 'v0.0.3 中英双语发布说明（Release Notes）', url: 'releases/v0.0.3-release-notes.md', category: '交付' },
+          { title: 'v0.0.3 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.3-test-report.md', category: '验收' },
+          { title: 'v0.0.3 正式封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.3-release-signoff.md', category: '验收' },
+          { title: 'v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）', url: 'v0.0.2-product-design-spec.html', category: '规划' },
+          { title: 'v0.0.2 全量实施与交付执行计划（Phase 1 ~ Phase 4）', url: 'acceptance/v0.0.2-execution-plan.md', category: '规划' },
+          { title: 'v0.0.2 缺陷排查与需求缺口台账（10 项全量分析）', url: 'acceptance/v0.0.2-defect-ledger.md', category: '治理' },
+          { title: 'v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划', url: 'sync-hub-ux-spec.html', category: '规划' },
+          { title: '工作交接总览', url: 'handoff.html', category: '治理' },
+          { title: '九项功能源码映射与验收清单', url: 'delivery.html', category: '交付' },
+          { title: '部署拓扑、Provider 预设与双端设置规范（v0.0.2）', url: 'deploy-settings-spec.html', category: '规范' },
+          { title: '设备身份、授权与设备指纹 Telemetry 规范（v0.0.2）', url: 'device-auth-spec.html', category: '规范' },
+          { title: 'CLI 零隔离接管与 Antigravity 边界规范（v0.0.2）', url: 'cli-takeover.html', category: '规范' },
+          { title: '模型网关透明代理与隐私审计规范（v0.0.2）', url: 'privacy-audit-spec.html', category: '规范' },
+          { title: '七天临时 Key 轮换状态表', url: 'rotation-spec.html', category: '规范' },
+          { title: '会话与技能同步、兼容筛选及 PreScan 闭环契约（v0.0.2）', url: 'session-skill-sync-spec.html', category: '规范' },
+          { title: '最终开发验收复核总表', url: 'acceptance/batch4_sync_and_final_review.md', category: '验收' },
+          { title: 'v0.0.1 正式封板验收与 14 项自动化门禁签收报告', url: 'acceptance/v0.0.1-release-signoff.md', category: '验收' },
+          { title: 'v0.0.2 中英双语发布说明（Release Notes）', url: 'releases/v0.0.2-release-notes.md', category: '交付' },
+          { title: 'v0.0.2 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.2-test-report.md', category: '验收' },
+          { title: 'v0.0.2 正式封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.2-release-signoff.md', category: '验收' }
+        ]
+      };
+
+      let manifest = FALLBACK_MANIFEST;
+      let currentTab = 'prototype';
+      let currentVerId = FALLBACK_MANIFEST.current;
+      let specCat = '全部';
+      const loadedFrames = { prototype: '', architecture: '' };
+
+      function esc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function parseHash() {
+        const raw = (location.hash || '').replace(/^#/, '');
+        const params = new URLSearchParams(raw);
+        const tab = params.get('tab');
+        const ver = params.get('ver');
+        if (['prototype', 'architecture', 'specs', 'versions'].includes(tab)) currentTab = tab;
+        if (ver) {
+          const matched = manifest.versions.find((v) => v.id === ver || v.gitBase === ver);
+          if (matched) currentVerId = matched.id;
+        }
+      }
+
+      function syncHash() {
+        const next = `#tab=${encodeURIComponent(currentTab)}&ver=${encodeURIComponent(currentVerId)}`;
+        if (location.hash !== next) history.replaceState(null, '', next);
+      }
+
+      function getActiveVersion() {
+        return manifest.versions.find((v) => v.id === currentVerId) || manifest.versions[0];
+      }
+
+      function renderVersionSelect() {
+        const sel = document.getElementById('ver-select');
+        sel.innerHTML = manifest.versions.map((v) => {
+          const shortLabel = `${v.id} · ${v.status === 'current' ? '当前定稿' : '历史快照'}`;
+          return `<option value="${esc(v.id)}" title="${esc(v.label)}" ${v.id === currentVerId ? 'selected' : ''}>${esc(shortLabel)}</option>`;
+        }).join('');
+      }
+
+      function renderSpecs() {
+        const cats = ['全部', ...new Set(manifest.specs.map((s) => s.category))];
+        const filterEl = document.getElementById('spec-cat-filter');
+        filterEl.innerHTML = cats.map((c) => (
+          `<button type="button" role="tab" aria-selected="${specCat === c}" class="${specCat === c ? 'active' : ''}" data-spec-cat="${esc(c)}">${esc(c)}</button>`
+        )).join('');
+
+        const items = manifest.specs.filter((s) => specCat === '全部' || s.category === specCat);
+        document.getElementById('specs-count').textContent = `${items.length} 份`;
+        const grid = document.getElementById('specs-grid');
+        grid.innerHTML = items.map((s) => `
+          <div class="spec-card">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+                <span class="pill ${s.category === '验收' ? 'current' : s.category === '交付' ? 'purple' : 'blue'}">${esc(s.category)}</span>
+                <span class="pill muted">${s.url.endsWith('.md') ? 'Markdown' : 'HTML'}</span>
+              </div>
+              <div class="spec-title">${esc(s.title)}</div>
+              <div class="spec-path"><code>${esc(s.url)}</code></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary" data-preview-url="${esc(s.url)}" data-preview-title="${esc(s.title)}">页内预览</button>
+              <a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">新窗口打开 ↗</a>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderVersionsTab() {
+        const wrap = document.getElementById('versions-list');
+        wrap.innerHTML = manifest.versions.map((v) => {
+          const isCur = v.status === 'current';
+          const isSelected = v.id === currentVerId;
+          return `
+            <div class="card ver-card ${isCur ? 'current' : 'archived'}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <h3>${esc(v.label)}</h3>
+                  <span class="pill ${isCur ? 'current' : 'archived'}">${isCur ? '当前版本' : '历史冻结快照'}</span>
+                  ${isSelected ? '<span class="pill blue">● 当前门户已选中</span>' : ''}
+                  <span class="pill muted">${esc(v.date)} · git ${esc(v.gitBase)}</span>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-primary" data-jump-ver="${esc(v.id)}" data-jump-tab="prototype">查看此版原型</button>
+                  <button type="button" class="btn" data-jump-ver="${esc(v.id)}" data-jump-tab="architecture">查看此版架构</button>
+                  ${v.releaseNotesUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.releaseNotesUrl)}" data-preview-title="${esc(v.id)} Release Notes">发布说明</button>` : ''}
+                  ${v.testReportUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.testReportUrl)}" data-preview-title="${esc(v.id)} 测试报告">测试报告</button>` : ''}
+                  ${v.signoffUrl ? `<button type="button" class="btn" data-preview-url="${esc(v.signoffUrl)}" data-preview-title="${esc(v.id)} 封板签收报告">签收报告</button>` : ''}
+                </div>
+              </div>
+              <p style="margin:6px 0 0;color:var(--text-2);font-size:13px">${esc(v.summary)}</p>
+              <ul class="ver-highlights">
+                ${(v.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('')}
+              </ul>
+              <div style="font-size:12px;color:var(--muted)">
+                原型入口：<code>${esc(v.prototypeUrl)}</code> · 架构入口：<code>${esc(v.architectureUrl)}</code>${v.snapshotArchitectureUrl ? ` · 冻结快照：<code>${esc(v.snapshotArchitectureUrl)}</code>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function applyView() {
+        const ver = getActiveVersion();
+        const isCurrent = ver.status === 'current';
+        const badge = document.getElementById('active-ver-badge');
+        badge.textContent = isCurrent ? `${ver.id} 当前定稿` : `${ver.id} 历史快照`;
+        badge.className = `pill ${isCurrent ? 'current' : 'archived'}`;
+
+        const banner = document.getElementById('archive-banner');
+        document.getElementById('archive-ver-name').textContent = ver.label;
+        banner.classList.toggle('show', !isCurrent);
+
+        document.querySelectorAll('.portal-tab').forEach((btn) => {
+          const on = btn.dataset.tab === currentTab;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        const frameProto = document.getElementById('frame-prototype');
+        const frameArch = document.getElementById('frame-architecture');
+        const viewSpecs = document.getElementById('view-specs');
+        const viewVers = document.getElementById('view-versions');
+
+        frameProto.classList.toggle('active', currentTab === 'prototype');
+        frameArch.classList.toggle('active', currentTab === 'architecture');
+        viewSpecs.classList.toggle('active', currentTab === 'specs');
+        viewVers.classList.toggle('active', currentTab === 'versions');
+
+        const extLink = document.getElementById('open-external');
+        if (currentTab === 'prototype') {
+          if (loadedFrames.prototype !== ver.prototypeUrl) {
+            frameProto.src = ver.prototypeUrl;
+            loadedFrames.prototype = ver.prototypeUrl;
+          }
+          extLink.href = ver.prototypeUrl;
+          extLink.style.display = 'inline-flex';
+        } else if (currentTab === 'architecture') {
+          if (loadedFrames.architecture !== ver.architectureUrl) {
+            frameArch.src = ver.architectureUrl;
+            loadedFrames.architecture = ver.architectureUrl;
+          }
+          extLink.href = ver.architectureUrl;
+          extLink.style.display = 'inline-flex';
+        } else if (currentTab === 'versions') {
+          renderVersionsTab();
+          extLink.href = 'versions/manifest.json';
+          extLink.style.display = 'inline-flex';
+        } else {
+          renderSpecs();
+          extLink.style.display = 'none';
+        }
+
+        renderVersionSelect();
+        syncHash();
+      }
+
+      document.addEventListener('click', (e) => {
+        const tabBtn = e.target.closest('.portal-tab');
+        if (tabBtn) {
+          currentTab = tabBtn.dataset.tab;
+          applyView();
+          return;
+        }
+        const catBtn = e.target.closest('[data-spec-cat]');
+        if (catBtn) {
+          specCat = catBtn.dataset.specCat;
+          renderSpecs();
+          return;
+        }
+        const jumpBtn = e.target.closest('[data-jump-ver]');
+        if (jumpBtn) {
+          currentVerId = jumpBtn.dataset.jumpVer;
+          currentTab = jumpBtn.dataset.jumpTab || 'prototype';
+          applyView();
+          return;
+        }
+        const prevBtn = e.target.closest('[data-preview-url]');
+        if (prevBtn) {
+          const url = prevBtn.dataset.previewUrl;
+          document.getElementById('preview-title').textContent = prevBtn.dataset.previewTitle || url;
+          document.getElementById('preview-open-new').href = url;
+          document.getElementById('preview-frame').src = url;
+          document.getElementById('preview-overlay').classList.add('open');
+          return;
+        }
+        if (e.target.id === 'btn-back-latest') {
+          currentVerId = manifest.current;
+          applyView();
+          return;
+        }
+        if (e.target.id === 'preview-close' || e.target.id === 'preview-overlay') {
+          document.getElementById('preview-overlay').classList.remove('open');
+          document.getElementById('preview-frame').src = 'about:blank';
+        }
+      });
+
+      document.getElementById('ver-select').addEventListener('change', (e) => {
+        currentVerId = e.target.value;
+        applyView();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const ov = document.getElementById('preview-overlay');
+          if (ov.classList.contains('open')) {
+            ov.classList.remove('open');
+            document.getElementById('preview-frame').src = 'about:blank';
+          }
+        }
+      });
+
+      window.addEventListener('hashchange', () => {
+        parseHash();
+        applyView();
+      });
+
+      fetch('versions/manifest.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : FALLBACK_MANIFEST))
+        .then((data) => {
+          if (data && Array.isArray(data.versions) && data.versions.length) {
+            manifest = data;
+            currentVerId = data.current || data.versions[0].id;
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          parseHash();
+          renderSpecs();
+          renderVersionsTab();
+          applyView();
+        });
+    })();
+  </script>
+</body>
+</html>

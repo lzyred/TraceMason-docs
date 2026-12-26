@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason v0.0.2 · 透明代理模型网关与隐私审计规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}.note{background:#eef8f4;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="index.html">← 统一文档门户</a> · <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a> · <a href="architecture.html">双端技术架构</a> · <a href="deploy-settings-spec.html">部署与设置规范</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
+<h1>模型网关透明代理与隐私审计规范（v0.0.2）</h1>
+<div class="note"><strong>v0.0.2 核心架构升级（ADR-02 / D-10 · 2026-12-04 确认）</strong>：
+<ul>
+  <li><strong>默认透明代理模式（<code>gateway_mode='observe'</code>）</strong>：模型网关默认执行<strong>零篡改、零阻断</strong>透传并同步进行敏感内容识别打标；彻底取消原 <code>MAX_BYTES = 65536</code>（64 KiB）引发的真实大上下文编码 <code>HTTP 413</code> 硬拒收（<code>≤ 512 KiB</code> 全量扫描，<code>&gt; 512 KiB</code> 全量透传 + 头部/尾部/最近消息窗口分段采样识别，记 <code>scan_scope='sampled'</code>）。</li>
+  <li><strong>敏感命中详情 <code>AES-256-GCM</code> 加密存证与按需查看</strong>：<code>privacy.sqlite3</code> 幂等扩展 <code>gateway_mode</code>、<code>scan_scope</code>、<code>finding_count</code> 与 <code>finding_details_enc</code>（由服务端 <code>/keys/master.key</code> 派生子密钥加密、<code>AAD=record_id</code>，含 <code>json_path</code>、<code>masked_preview</code> 及前后 40 字符上下文）。外发列表 <code>GET /api/privacy/records</code> <strong>绝不返回明文</strong>；管理员在详情抽屉主动点击「查看敏感内容详情」时调用 <code>GET /api/privacy/records/{record_id}/details</code>（强制登录态与访问审计）按需解密展示，并支持 TTL 自动过期、一键清空及留存开关关闭。</li>
+  <li><strong>保留可选严格模式</strong>：仍按账号完整支持显式切换为 <code>redact</code>（脱敏放行）或 <code>block</code>（命中拦截，上游 0 调用），兼顾无干扰透明审计与高敏严格管控两类场景。</li>
+  <li><strong>单端口统一承载</strong>：管理台账号测试（<code>/api/providers/test</code>）与托管 CLI 模型网关（<code>/proxy/{account_id}/...</code>）均统一由单一端口 <code>8769</code> 承载。</li>
+</ul></div>
+<p>源码基线：<code>TraceMason-Service/http_api/devices.py</code>、<code>provider/transport.py</code>、<code>privacy/{detector,standards,service,routes,repository}.py</code>、<code>ops/service.py</code> 与 <code>TraceMason-App/Sources/Diagnostics/CLIAudit.swift</code>。</p>
+
+<h2>1. 三条请求路径的鉴权、隐私处置与审计落点对照</h2>
+<table>
+<thead><tr><th>维度</th><th>路径 A · 直连 CLI（绕过网关）</th><th>路径 B · 托管 CLI（经 <code>8769</code> 单端口网关）</th><th>路径 C · 管理台账号测试（<code>8769</code> 管理域）</th></tr></thead>
+<tbody>
+<tr><td><strong>入口与鉴权</strong></td><td>CLI 直接连接外部上游 API，使用用户本机直连凭据（不经过 TraceMason）。</td><td><code>POST 8769/proxy/{account_id}/...</code> → <code>Clients.authorize()</code> 校验 <code>tmk_*</code> 哈希、未到期、<code>grants</code> 授权及 <code>accounts.enabled=1</code>；拒绝返回 <code>401</code> / <code>403</code> 且上游 0 调用。</td><td><code>POST 8769/api/providers/test</code> → 管理员 Cookie + 同源 + <code>X-TraceMason-Token</code> + <code>If-Match</code> 校验 → <code>AccountService.resolve(id, allow_disabled=True)</code>；缺凭据返 <code>409</code> 且上游 0 调用。</td></tr>
+<tr><td><strong>隐私预检与处置</strong></td><td><strong>无</strong>（直连边界明确：不进入 TraceMason 隐私检测，也不计入网关调用次数）。</td><td><code>Transport.request(source='gateway')</code> → <code>PrivacyService.prepare()</code> 按该账号 <code>policy</code> 判定 <code>release</code> / <code>redacted</code> / <code>blocked</code>（含不可检查格式/附件 <code>422</code> 闭环拒止）。<strong>必须先落盘持久授权记录再建连上游</strong>。</td><td><code>Transport.request(source='ops')</code> → 同样经过 <code>PrivacyService.prepare()</code> 强制预检，不可绕过隐私门禁。</td></tr>
+<tr><td><strong>流式响应与中断处理</strong></td><td>由 CLI 与上游直接处理。</td><td><code>Transport.pipe_response()</code> 透传 SSE，剥离 <code>Location</code> / <code>Refresh</code>（防重定向泄漏原文）并回写 <code>X-TraceMason-Request-ID</code>；客户端取消记 <code>forward_state='cancelled'</code>，上游中断或非 2xx 记 <code>'failed'</code>，完成记 <code>'completed'</code>。</td><td>非流式读取正文并按 <code>verify_model_text</code> 校验模型回复文本；超时/网络错误保留已生成的 <code>request_id</code>，未生成时返回 <code>null</code>。</td></tr>
+<tr><td><strong>审计落点与缺失请求 ID 展示</strong></td><td>无记录；界面明确标注「直连线路不经过网关审计」。</td><td>落库 <code>privacy.sqlite3</code>（基础审计字段存脱敏后规则、分类、处置、外发状态、设备 ID 与账号 ID，<strong>严禁落库任何明文敏感原文或上游密钥</strong>；当开启加密存证时，命中详情以 <code>AES-256-GCM</code> 密文存入 <code>finding_details_enc</code>，仅管理员经鉴权访问 <code>/details</code> 按需解密）；无事件时展示空态；缺失 <code>request_id</code> 一律展示「未取得」。</td><td>落库 <code>accounts.sqlite3</code> 的 <code>checks</code> / <code>accounts.probe</code>（含实发 <code>model</code> 快照与 <code>request_id</code>）及 <code>privacy.sqlite3</code>；缺失 <code>request_id</code> 展示「未取得」。</td></tr>
+<tr><td><strong>并发 CLI 验证关联</strong></td><td>不适用。</td><td><code>CLIAudit</code> 先调用 <code>POST /device/verifications</code>（或 <code>/api/privacy/cli-checks</code>）申请唯一 <code>TM_VERIFY_&lt;32hex&gt;</code> marker，凭本次 marker 精确反查对应 <code>record_id</code>；<strong>并发多条请求严禁用“最近一条”替代</strong>。</td><td>单次同步响应直接返回本次 <code>request_id</code>。</td></tr>
+</tbody>
+</table>
+
+<h2>2. 合成样本核对矩阵（用户所见 vs 上游实收 vs 落库扫描）</h2>
+<table>
+<thead><tr><th>合成样本与账号策略</th><th>网关返回与 <code>X-TraceMason-Request-ID</code></th><th>受控上游实收内容与次数</th><th>管理台审计详情与 SQLite 原文扫描</th></tr></thead>
+<tbody>
+<tr><td><strong>透明代理命中（<code>observe</code> · 默认）</strong>：128 KB 或 1.5 MB 请求体含虚构凭据/邮箱</td><td><code>200</code> + 有效 <code>request_id</code>（零 <code>413</code> / <code>422</code>）</td><td>调用 <strong>1 次</strong>，上游收到 100% 原始未篡改请求体</td><td><code>gateway_mode='observe'</code>、<code>decision='flagged'</code>、列表仅呈脱敏标签与掩码预览；原始 <code>privacy.sqlite3</code> 字节扫描 <strong>0 处明文</strong>（仅密文 <code>finding_details_enc</code>）；管理员显式调 <code>/details</code> 解密可查看完整 <code>json_path</code> 与前后上下文</td></tr>
+<tr><td><strong>放行（<code>release</code>）</strong>：普通文本无敏感项</td><td><code>200</code> + 有效 <code>request_id</code></td><td>调用 <strong>1 次</strong>，收到完整业务文本（不含上游密钥回显）</td><td><code>decision='release'</code>、<code>forward_state='completed'</code>、<code>findings=[]</code></td></tr>
+<tr><td><strong>脱敏（<code>redacted</code>）</strong>：含虚构邮箱 <code>canary@example.net</code> 或姓名，策略 <code>identity=alias</code></td><td><code>200</code> + 有效 <code>request_id</code></td><td>调用 <strong>1 次</strong>，上游收到 <code>[邮箱_1]</code>，<strong>绝对不含</strong> <code>canary@example.net</code></td><td><code>decision='redacted'</code>、匹配规则与占位符对应同一 <code>request_id</code>；扫描 <code>privacy.sqlite3</code> 与日志字节 <strong>0 处命中原文</strong></td></tr>
+<tr><td><strong>拦截（<code>blocked</code>）</strong>：含虚构密码 <code>password=BlockedCanary991</code>，策略 <code>secrets=block</code></td><td><code>409</code> + 有效 <code>request_id</code></td><td>上游调用 <strong>0 次</strong></td><td><code>decision='blocked'</code>、外发次数 0、记录规则 ID；扫描数据库与界面 <strong>0 处命中 <code>BlockedCanary991</code></strong></td></tr>
+<tr><td><strong>不可检查附件/结构</strong>：如 Gemini <code>inlineData</code> 或 Codex <code>input_file</code></td><td><code>422</code>（fail-closed）</td><td>上游调用 <strong>0 次</strong></td><td>明确拒绝原因码，原文不外发</td></tr>
+</tbody>
+</table>
+</main></html>

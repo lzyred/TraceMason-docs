@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMason v0.0.2 · 部署拓扑、Provider 预设与双端设置规范</title><style>*{box-sizing:border-box}body{font:15px/1.65 system-ui,-apple-system,sans-serif;color:#162e37;background:#f7f9f8;max-width:1080px;margin:auto;padding:24px}h1,h2{color:#0f2b33}h2{margin-top:2em;border-bottom:1px solid #c9dad5;padding-bottom:6px}table{width:100%;border-collapse:collapse;background:#fff;margin:12px 0;font-size:14px}th,td{border:1px solid #cfe0db;padding:9px 11px;text-align:left;vertical-align:top}th{background:#e9f3f0;font-weight:650}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}pre{background:#12252b;color:#e7f3f0;padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.5}.note{background:#fff;border-left:4px solid #0d6e5e;padding:12px 16px;border-radius:6px;margin:14px 0}a{color:#0d6e5e}nav{margin-bottom:14px}</style><main>
+<nav><a href="index.html">← 统一文档门户</a> · <a href="v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a> · <a href="architecture.html">双端技术架构</a> · <a href="device-auth-spec.html">设备身份与指纹规范</a> · <a href="cli-takeover.html">CLI 零隔离接管规范</a> · <a href="rotation-spec.html">七天轮换状态表</a></nav>
+<h1>部署拓扑、Provider 预设与双端设置归属规范（v0.0.2）</h1>
+<div class="note"><strong>v0.0.2 现行单端口、双语控制台与 Antigravity 预设说明</strong>：
+<ul>
+  <li><strong>单一端口 <code>8769</code></strong>：全服务统一承载管理台、设备激活、透明代理模型网关（<code>/proxy/{id}/...</code>）与 E2EE 备份同步（<code>/sync/*</code>）；本机回环支持 HTTP，非本机地址强制 HTTPS（308 / 426）。</li>
+  <li><strong>服务端 Web 控制台全量双语化（D-06）</strong>：新增零依赖、严格 CSP 合规的 <code>web/i18n.js</code>，首次访问自动按 <code>navigator.languages</code> / <code>navigator.language</code> 识别默认语言（<code>zh*</code> 归中文，其余归 English），左侧栏提供 <code>中 / EN</code> 快捷切换，<code>settings.html</code> 提供三态选择器（<code>跟随浏览器 / 简体中文 / English</code>）并持久化于 <code>localStorage('tm_lang')</code>。</li>
+  <li><strong>服务端 <code>Provider 接入</code> Antigravity / Gemini 预设（ADR-01 / D-07）</strong>：公开支持 <code>OpenAI / Codex</code>、<code>Claude</code>、<code>Antigravity / Gemini</code>（默认 <code>generate_content</code>，兼容历史 <code>gemini</code> 账号，支持 <code>x-goog-api-key</code> / <code>Bearer</code> 与多协议中转切换）、<code>DeepSeek</code> 与 <code>自定义 API</code>（4 种标准协议）。</li>
+</ul></div>
+<p>源码基线：<code>TraceMason-Service</code>（<code>compose.yaml</code>、<code>server.py</code>、<code>web/clients.html</code>）与 <code>TraceMason-App</code>（<code>scripts/build-dmg.sh</code>、<code>Sources/Application/MainView.swift</code>、<code>Sources/Device/GatewayDevice.swift</code>）。</p>
+
+<h2>1. 单端口 8769 统一网络入口：四大路由域与可达范围</h2>
+<table>
+<thead><tr><th>路由域</th><th>统一端口与路径前缀</th><th>认证方式</th><th>本机联调地址</th><th>异机部署地址来源与约束</th></tr></thead>
+<tbody>
+<tr><td><strong>管理控制台与管理 API</strong></td><td><code>8769</code>（<code>/</code>、<code>/api/*</code>）</td><td>强制管理员登录（7 天 SQLite 持久会话 Cookie）+ 同源校验 + <code>X-TraceMason-Token</code> CSRF + 可选 CIDR 白名单</td><td><code>http://127.0.0.1:8769</code></td><td>非本机地址访问强制 HTTPS（308 / 426）并默认仅允许回环 CIDR；可在「设置 → 管理访问安全」按需放通可信局域网/反代网段。</td></tr>
+<tr><td><strong>本机回环桥接（Client Mini）</strong></td><td><code>127.0.0.1:18769</code>（<code>/bridge/account/{id}/...</code>）</td><td>仅回环监听 + 本机占位令牌 → 内存静默注入 7 天 <code>tmk_*</code> 经 TLS 1.3 转发至 Server <code>8769</code></td><td><code>http://127.0.0.1:18769/bridge/account/{id}/v1</code></td><td>仅绑定客户端本机 <code>127.0.0.1</code>，屏蔽自签证书与 7 天轮换写文件痛点；同平台多账号按 <code>accountId</code> 严格隔离。</td></tr>
+<tr><td><strong>设备控制与托管网关入口</strong></td><td><code>8769</code>（<code>/device/*</code>、<code>/proxy/{id}/*</code>）</td><td>一次性激活码 <code>tma_*</code> → 30 天设备会话 <code>tms_*</code>（控制面）+ 7 天网关 Key <code>tmk_*</code>（<code>/proxy/{id}/...</code>）</td><td><code>http://127.0.0.1:8769</code></td><td>Compose 通过 <code>TRACEMASON_BIND</code> 控制宿主机监听（默认 <code>0.0.0.0</code>）；本机回环支持 HTTP，非本机地址强制 HTTPS（支持自动自签 TLS 1.3 指纹固定或正规反代 443）。</td></tr>
+<tr><td><strong>会话与技能 E2EE 备份同步域</strong></td><td><code>8769</code>（<code>/sync/*</code>）</td><td>设备激活统一签发的独立 7 天 <code>tmsync_*</code> Scope 令牌（可单独吊销而不中断模型代理）</td><td><code>http://127.0.0.1:8769/sync/</code></td><td>已全面并入单端口 <code>8769</code>（旧 <code>8766/8768</code> 端口已废除）；异机连接强制 HTTPS + TLS 指纹校验，客户端默认启用 ChaCha20-Poly1305 E2EE 盲存。</td></tr>
+</tbody>
+</table>
+
+<h2>2. 持久化卷与容器安全边界（<code>compose.yaml</code>）</h2>
+<ul>
+<li><strong>数据分卷</strong>：<code>accounts:/data</code> 保存 <code>accounts.sqlite3</code>（账号、设备身份、Telemetry/指纹与检查历史）、<code>privacy.sqlite3</code>（外发审计、策略与 <code>AES-256-GCM</code> 加密明细）、<code>device-sync.sqlite3</code>（备份分块与版本清单）；<code>credentials:/keys</code> 独立保存 <code>master.key</code>（32 字节主密钥）。</li>
+<li><strong>主密钥缺失保护</strong>：<code>load_master_key(..., db.exists())</code> 在数据库已存在但 <code>master.key</code> 丢失时直接拒绝启动（<code>RuntimeError</code>），防止误覆密文导致账号密钥静默失效。</li>
+<li><strong>容器只读约束</strong>：<code>read_only: true</code> + <code>cap_drop: [ALL]</code> + <code>no-new-privileges:true</code> + <code>/tmp</code> 16 MiB tmpfs。重启服务（<code>docker compose restart</code> 或本机重启 <code>server.py</code> 指向同一 <code>--data-dir</code> 与 <code>--master-key-file</code>）后，账号、设备绑定、审计与备份必须完整保留。</li>
+</ul>
+
+<h2>3. 误填入口与连接失败的可观测恢复路径</h2>
+<table>
+<thead><tr><th>故障场景</th><th>可观测返回 / UI 表现</th><th>恢复步骤</th></tr></thead>
+<tbody>
+<tr><td>非本机地址使用明文 HTTP 连接 <code>8769</code></td><td>服务端自动拒绝或返回 <code>308 / 426</code> 要求升级 HTTPS；Mini 客户端在远程地址未启用 HTTPS 时本地即拦截。</td><td>改用 <code>https://&lt;host&gt;:8769</code>（或反代 443）并在 Mini 核对服务端 TLS 指纹后重试。</td></tr>
+<tr><td>服务未启动 / 地址不可达 / 证书不受信任</td><td>连接超时或 TLS 失败；Mini 保留上次已保存绑定状态（不清空本地凭据与配置），在当前页展示错误并保持重试入口可用。</td><td>确认 Server 进程与端口 <code>8769</code> 监听正常（或核对异机可达 IP/TLS 指纹），点「刷新授权」恢复。</td></tr>
+<tr><td>Sync Scope 被单独吊销或过期</td><td><code>/sync/*</code> 返回 <code>401</code>，但 CLI 经 <code>/proxy/*</code> 的模型转发不受影响（仍返回 <code>200</code>）。</td><td>管理员在「客户端管理」重新启用同步授权或用户点击刷新凭据，零中断恢复备份。</td></tr>
+</tbody>
+</table>
+
+<h2>4. 双端设置归属边界（语言、Debug 与只读服务信息）</h2>
+<table>
+<thead><tr><th>设置项</th><th>归属端</th><th>存储位置与生效范围</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><strong>界面语言（跟随系统/浏览器 · 中文 · 英文）</strong></td><td>双端各自独立支持（<code>v0.0.2</code> 对齐）</td><td>Client Mini：本机偏好 <code>@AppStorage("clientLanguage")</code><br>Server Web：<code>localStorage('tm_lang')</code>（默认 <code>auto</code> 识别 <code>navigator.languages</code>）</td><td>双端均支持自动跟随系统/浏览器语言、手动中英切换与重启/刷新持久记忆；两端本地偏好互不强制覆盖。</td></tr>
+<tr><td><strong>Debug 开关与脱敏日志</strong></td><td>Client Mini</td><td><code>UserDefaults("localDiagnostics")</code> + 仅内存/本机只读诊断通道（<code>LocalDiagnostics</code> + <code>tm-debug</code>）</td><td>关闭时停止详细事件记录并清空缓存；开启时只记录时间、工具、操作名、结果码与请求 ID，严禁写入 API Key / 设备会话 / 网关 Key / 敏感原文。</td></tr>
+<tr><td><strong>工具配置目录覆盖与托盘入口</strong></td><td>Client Mini</td><td><code>~/Library/Application Support/TraceMason Client/settings.json</code></td><td>按工具独立存储覆盖目录（优先于环境变量与默认目录）；点击窗口红叉隐藏至菜单栏托盘常驻运行后台桥接与同步。</td></tr>
+<tr><td><strong>服务端只读信息与入口展示</strong></td><td>Server 管理台</td><td>运行期由 <code>GET /api/server-info</code> 动态下发（版本、单端口 <code>8769</code> 入口含 HTTP/HTTPS 态、TLS 指纹、已退场旧端口说明）</td><td>只读展示并支持一键复制服务入口；不暴露主密钥路径或上游明文凭据。</td></tr>
+</tbody>
+</table>
+</main></html>

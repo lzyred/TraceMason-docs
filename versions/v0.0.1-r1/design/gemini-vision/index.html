@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason 0.0.1 · 双端交互原型</title>
+  <link rel="stylesheet" href="styles.css?v=001-daily" />
+</head>
+<body>
+  <header class="stage-bar">
+    <div class="stage-brand">
+      <span class="stage-mark">Tm</span>
+      <span>TraceMason 0.0.1</span>
+    </div>
+
+    <div class="stage-switch" role="tablist" aria-label="客户端与服务端切换">
+      <button type="button" class="stage-btn active" data-surface="client">Client Mini <i id="client-dot" class="dot-alert" style="display:none"></i></button>
+      <button type="button" class="stage-btn" data-surface="server">Server <i id="server-dot" class="dot-alert" style="display:none"></i></button>
+    </div>
+
+    <div class="row">
+      <button id="btn-review-bar" type="button" class="btn btn-sm" data-act="toggle-review">评审栏</button>
+      <button id="dark-toggle" type="button" class="btn btn-sm" data-act="toggle-dark">深色</button>
+      <button id="btn-reset" type="button" class="btn btn-sm" data-act="reset">重置</button>
+    </div>
+  </header>
+
+  <div id="review-bar" class="review-bar hidden"></div>
+
+  <div id="viewport" class="viewport">
+    <div id="pane-client" class="pane"></div>
+    <div id="pane-service" class="pane hidden"></div>
+  </div>
+
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <div id="toast-wrap" class="toast-wrap" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js?v=001-daily"></script>
+  <script src="mock-data.js?v=001-daily"></script>
+  <script src="state.js?v=001-daily"></script>
+  <script src="client-views.js?v=001-daily"></script>
+  <script src="service-views.js?v=001-daily"></script>
+  <script src="app.js?v=001-daily"></script>
+</body>
+</html>

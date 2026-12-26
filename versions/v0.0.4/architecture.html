@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceMason v0.0.4 · 双端系统架构与工程定稿</title>
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --surface: #ffffff;
+      --surface-2: #f0f5f3;
+      --border: #d2dfda;
+      --text: #14282e;
+      --text-2: #415c63;
+      --text-3: #647f86;
+      --brand: #0c6b58;
+      --brand-bg: #e6f4f0;
+      --amber: #a85d00;
+      --amber-bg: #fef4e4;
+      --red: #b42318;
+      --red-bg: #fef0ef;
+      --blue: #175cd3;
+      --blue-bg: #edf4ff;
+      --purple: #6d28d9;
+      --purple-bg: #f5f3ff;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.68 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 24px 24px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 20px;
+    }
+    .topbar nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; }
+    .topbar a { color: var(--brand); text-decoration: none; font-weight: 500; }
+    .topbar a:hover { text-decoration: underline; }
+    .ver-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 650;
+      background: var(--brand-bg); color: var(--brand); border: 1px solid #b6dfd3;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0d2229 0%, #133c42 60%, #0c6b58 140%);
+      color: #f2f8f6; border-radius: 14px; padding: 28px 30px; margin-bottom: 20px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 25px; line-height: 1.25; }
+    .hero p { margin: 0 0 14px; color: #cce0dc; max-width: 900px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; }
+    .hero-tag {
+      background: rgba(255,255,255,0.12); padding: 4px 10px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .toc a {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; text-decoration: none;
+    }
+    .toc a:hover { border-color: var(--brand); color: var(--brand); }
+    section.card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 22px 24px; margin-bottom: 18px;
+    }
+    section.card h2 {
+      margin: 0 0 6px; font-size: 19px; color: #0e2c33;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    section.card h2 small { font-size: 12px; font-weight: 600; color: var(--brand); background: var(--brand-bg); padding: 2px 9px; border-radius: 999px; }
+    section.card h3 { margin: 18px 0 8px; font-size: 15.5px; color: #163d45; }
+    .lead { margin: 0 0 14px; color: var(--text-2); }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 650; color: #15353c; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+    code { background: #edf4f2; color: #0f3f36; padding: 1px 5px; border-radius: 4px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin: 12px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+    .box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 14px 16px;
+    }
+    .box strong { display: block; margin-bottom: 4px; color: #0f3239; }
+    .callout {
+      border-left: 4px solid var(--brand); background: var(--brand-bg);
+      padding: 12px 15px; border-radius: 6px; margin: 12px 0; font-size: 14px;
+    }
+    .callout.warn { border-left-color: var(--amber); background: var(--amber-bg); color: #5c3400; }
+    .callout.danger { border-left-color: var(--red); background: var(--red-bg); color: #6e150e; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 650; }
+    .b-ok { background: var(--brand-bg); color: var(--brand); }
+    .b-warn { background: var(--amber-bg); color: var(--amber); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .b-blue { background: var(--blue-bg); color: var(--blue); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); }
+    .diagram-wrap {
+      background: #fbfdfc; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; overflow-x: auto; margin: 12px 0;
+    }
+    ul.compact { margin: 6px 0; padding-left: 20px; }
+    ul.compact li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <nav>
+        <a href="../../index.html">← 统一文档门户</a>
+        <a href="../../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md">v0.0.3–v0.3.0 演进规范</a>
+        <a href="../../v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
+        <a href="../../sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
+        <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="../../versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
+        <a href="../../versions/v0.0.2/architecture.html">对照 v0.0.2 封板</a>
+        <a href="../../versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
+        <a href="../../delivery.html">九项源码映射</a>
+      </nav>
+      <span class="ver-pill">v0.0.4 全栈架构定稿 · 2026-12-10</span>
+    </div>
+
+    <header class="hero">
+      <h1>TraceMason <code>v0.0.4</code> · 无头原生 <code>tracemason-mcp</code>（Stdio · 3 工具）、跨端实时召回与热接力</h1>
+      <p>
+        本版架构承接 <code>v0.0.3</code> 6 类一等资产封板底座，正式打通 <strong>Google Antigravity / Claude Code / OpenAI Codex 跨端实时召回与上下文热接力闭环</strong>：① <strong>纯无头原生编译型 <code>tracemason-mcp</code></strong>：仅编译 Foundation/SQLite3/CryptoKit 核心（零 SwiftUI/AppKit/Metal 依赖），支持 NDJSON 与 LSP <code>Content-Length</code> 零崩溃抗畸形帧解析与 <code>SIGPIPE</code> 安全退出；② <strong>本地 0600 加固 FTS5 知识库与工作区硬边界隔离</strong>：全量索引三端记忆（含 Claude Auto Memory 真实工作区反解）、产物（自动提取 <code>.metadata.json</code> 真实摘要并剔除噪音）、规则、技能、三端历史会话（原生接入 Codex <code>state_*.sqlite</code> + 按需 <code>rollout_path</code> 脱敏加载）、轻量 <code>TraceBundle</code> 清单与跨端接力包；5 列 BM25 加权排序 + SWR 异步刷新与 <code>timing_ms</code> 分段耗时打点（常规热索引毫秒级召回）+ 全资产敏感凭据脱敏 + 严格遵守 <code>excludedWorkspaces</code>/<code>rememberSkip</code>/软链越界拦截；③ <strong>非破坏式三端零审批一键装配</strong>：Antigravity 官方原生插件（<code>tracemason_memory</code>，零改 <code>config.json</code>）、Claude Code（<code>~/.claude.json</code> + <code>permissions.allow</code>）与 Codex（<code>~/.codex/config.toml</code> + <code>tools.*.approval_mode</code>），保留原 <code>0600</code> 权限与 dotfile 软链，拒绝非 UTF-8 覆写，提供规则引导片段、断链自愈与无污染 7 日真实调用统计。
+      </p>
+      <div class="hero-meta">
+        <span class="hero-tag">无头原生 tracemason-mcp（Stdio · 3 工具 ≤ 6 KiB Schema）</span>
+        <span class="hero-tag">工作区硬隔离（0 跨仓串味 · 敏感凭据脱敏入库 + 云端 E2EE）</span>
+        <span class="hero-tag">5 列 BM25 + SWR 分段耗时 + Codex 全量历史与按需原文</span>
+        <span class="hero-tag">0600 原子安全写入 + 三端零审批直连装配</span>
+        <span class="hero-tag">延续 v0.0.3 6 类资产 + v0.0.2 零隔离与透明网关</span>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="章节导航">
+      <a href="#sec-v004-upgrades">00. v0.0.4 跨端 MCP 实时召回与热接力</a>
+      <a href="#sec-v003-upgrades">0A. v0.0.3 多类资产底座与三端采集</a>
+      <a href="#sec-v002-upgrades">0B. v0.0.2 透明网关与零隔离底座</a>
+      <a href="#sec-diagnosis">1. 技术底座演进与目标栈</a>
+      <a href="#sec-single-port">2. 单端口拓扑与智能传输</a>
+      <a href="#sec-bridge-protocol">3. 本机桥接双链路与协议边界</a>
+      <a href="#sec-pairing-lifecycle">4. 统一配对、设备指纹与静默轮换</a>
+      <a href="#sec-e2ee-workspace">5. E2EE 自动备份、PreScan 与工作区</a>
+      <a href="#sec-session-arch">6. Session 流式缓存与三模式删除</a>
+      <a href="#sec-synchub-ux">7. Sync Hub（Skill Hub）与双端 UX</a>
+      <a href="#sec-security-deploy">8. 持久鉴权、数据安全与部署</a>
+      <a href="#sec-closure">9. 历史演进与缺陷清零总表</a>
+    </nav>
+
+    <!-- SECTION 00: v0.0.4 ARCHITECTURE DELTA -->
+    <section id="sec-v004-upgrades" class="card">
+      <h2>00. <code>v0.0.4</code> 无头原生 <code>tracemason-mcp</code>、跨端实时召回与热接力 <small>v0.0.4 新增核心章</small></h2>
+      <p class="lead">
+        内置于 <code>TraceMason Client Mini.app/Contents/MacOS/tracemason-mcp</code> 并通过原子软链 <code>~/.tracemason/bin/tracemason-mcp</code> 暴露给三端客户端；所有本地数据库、备份与配置文件严格落实 <code>0700</code>/<code>0600</code> 权限与跨进程统一 <code>~/.tracemason/machine_id</code>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 严格 3 工具面与工作区硬边界隔离（0 跨仓串味）</strong>
+          仅暴露 <code>tm_recall</code>、<code>tm_inspect</code>、<code>tm_handoff</code> 三个高内聚工具（拒绝工具膨胀）；全部 3 工具强制要求 <code>workspace</code> 参数并校对 <code>workspaceMatches</code>（拒绝泛化父目录 <code>~/Documents</code>、拦截跨仓 <code>CLAUDE.local.md</code> 与 <code>tm_inspect</code>/<code>tm_handoff</code> 越界读取/修改，支持 Monorepo 嵌套子包前缀匹配与 macOS 13 空格/中文/<code>#</code> <code>file://</code> URI）。
+        </div>
+        <div class="box">
+          <strong>2. 5 列 BM25 FTS5、SWR 分段耗时与全三端历史索引</strong>
+          <code>KnowledgeIndexStore</code> 依托轻量 <code>TraceBundle</code> 清单、SWR 后台异步刷新、<code>timing_ms</code>（<code>resolve_ws</code> / <code>ensure_fresh</code> / <code>fts_match</code> / <code>row_scan</code>）分段耗时打点与 <code>ORDER BY bm25(knowledge_fts, 0.0, 4.0, 2.0, 2.0, 1.0)</code> 实现常规热索引毫秒级召回并支持定位冷启动与锁等待长尾；原生接入 Codex <code>state_*.sqlite</code> 与按需 <code>rollout_path</code> 脱敏加载，覆盖三端历史会话、Claude Auto Memory 真实工作区与 Artifact 真实摘要。
+        </div>
+        <div class="box">
+          <strong>3. 敏感凭据脱敏入库（本地 0600 + 云端 E2EE）与原子安装器</strong>
+          <code>StructuredSecretScrubber</code> 修复 CRLF/行尾 <code># comment</code> 绕过并扩展自由文本凭据脱敏管线至所有本地索引资产（本地 <code>0600</code> 权限保存脱敏可检索文本，云端同步走 E2EE 密文），严格尊重 <code>excludedWorkspaces</code> / <code>rememberSkip</code> / <code>disabledRoots</code> 与技能软链越界拦截；<code>MCPClientInstaller</code> 以 <code>0600</code> 原子写入保留用户 dotfile 软链与子表，拒绝非 UTF-8 覆盖，并自动补齐三端零审批配置。
+        </div>
+        <div class="box">
+          <strong>4. 无头二进制瘦身与客户端双语热接力工作台</strong>
+          <code>tracemason-mcp</code> 通过 <code>-D TRACEMASON_HEADLESS</code> 剥离 SwiftUI/AppKit/Metal 依赖；客户端 <code>MCPHandoffPanel</code> 提供全异步非阻塞操作、按客户端独立加载态、删除二次确认、完整高级交接字段与目录选择、复制规则引导片段、失效二进制红黄灯自愈及排除自检噪声的 7 日真实调用统计。
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 0A: v0.0.3 ARCHITECTURE DELTA -->
+    <section id="sec-v003-upgrades" class="card">
+      <h2>0A. <code>v0.0.3</code> 多类资产协议底座、Antigravity 三运行面与双端资产中心 <small>v0.0.3 新增核心章</small></h2>
+      <p class="lead">
+        完整演进架构、2026 三家官方文档基线与 <code>v0.0.3</code>–<code>v0.3.0</code> 小版本路线见 <a href="../../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md"><code>roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md</code></a>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 6 类一等资产 × 3 级作用域（100% 向后兼容 v0.0.2）</strong>
+          服务端 <code>backup/routes.py</code> 与 <code>backup/store.py</code> 平滑扩展 <code>ASSET_KINDS</code>（<code>Session</code>、<code>Skill</code>、<code>TraceBundle</code>、<code>Memory</code>、<code>Rule</code>、<code>Artifact</code>、<code>McpProfile</code>）与 <code>scope</code>（<code>global</code> / <code>machine</code> / <code>workspace</code>）、<code>machine_id</code>、<code>source_surface</code>、<code>legacy_path</code> 元数据；老版客户端调用裸 <code>GET /sync/catalog</code> 仍只返回 <code>Session</code> / <code>Skill</code>，新客户端携带 <code>include_all_kinds=1</code> 获取全量目录。
+        </div>
+        <div class="box">
+          <strong>2. Antigravity 三运行面一等采集 + 路径漂移校准</strong>
+          <code>AssetCaptureEngine.swift</code> 同时探测 <code>antigravity/</code>、<code>antigravity-ide/</code>、<code>antigravity-cli/</code> 三运行面的 <code>transcript_full.jsonl</code> 与子 Agent 树（打包 <code>trace_manifest.json</code>）、<code>brain/*.md</code> Artifacts、<code>knowledge/</code> KI、<code>hooks.json</code>、<code>plugins/</code>，并对旧版 <code>.agent/</code> 及历史配置路径实行「读宽写严」只读兼容，附带本机多路径校准报告与升级路径回归测试夹具。
+        </div>
+        <div class="box">
+          <strong>3. 三家记忆/规则采集 + McpProfile 结构化脱敏（Fail-Closed）</strong>
+          同步覆盖 Claude Code（<code>MEMORY.md</code>/topic、<code>plans/</code>、<code>CLAUDE.local.md</code> 本机域、<code>.claude/rules/</code>、<code>settings.json</code>/<code>~/.claude.json</code>）与 Codex（<code>AGENTS.md</code> 32 KiB 链预算、<code>memories/</code> 与 <code>memories_1.sqlite</code> WAL 只读快照、<code>rules/</code>、<code>agents/</code>、<code>config.toml</code>）；上传前由 <code>StructuredSecretScrubber</code>（JSON/JSONC/TOML + 0 字节安全规整）剥离所有密钥值替换为 <code>&lt;REDACTED_BY_TRACEMASON&gt;</code>，并叠加残留密钥检测与目录级 PreScan 复检。
+        </div>
+        <div class="box">
+          <strong>4. 双端「记忆与多类资产中心」闭环</strong>
+          macOS 客户端新增一级「记忆与资产」工作区（<code>⌘4</code>），支持 5 类芯片筛选、作用域筛选、脱敏快照预览、行内放行暂缓项、按需上传/解密恢复与 640px 紧凑三档自适应布局；Web 控制台同步中心新增 5 维 KPI、「记忆与多类资产」Tab、版本历史弹窗、双模式删除及客户端页 <code>synced_multi_assets_count</code> 实时联动，全量中英双语零泄露。
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 0: v0.0.2 ARCHITECTURE DELTA -->
+    <section id="sec-v002-upgrades" class="card">
+      <h2>0. <code>v0.0.2</code> 核心架构演进总览（ADR-01 ~ ADR-03 &amp; D-01 ~ D-10） <small>v0.0.2 新增核心章</small></h2>
+      <p class="lead">
+        完整产品与交互设计、数据库 Schema 演进、REST/Bridge JSON 契约与 12 项自动化验收矩阵详见 <a href="../../v0.0.2-product-design-spec.html"><code>v0.0.2-product-design-spec.html</code></a> 及 <a href="../../acceptance/v0.0.2-execution-plan.md"><code>v0.0.2-execution-plan.md</code></a>。
+      </p>
+      <div class="grid-2">
+        <div class="box">
+          <strong>P0-1 · 零 Session 隔离本地接管（ADR-03 / D-09）</strong>
+          <ul class="compact">
+            <li><strong>Codex</strong>：<code>config-editor</code> 写入前读取 live <code>model_provider</code>，若已存在自定义 Provider（如 <code>"OpenAI"</code>）则<strong>原地保留顶层 <code>model_provider</code></strong> 仅更新对应表内地址与令牌；内置 <code>"openai"</code> 使用顶层 <code>openai_base_url</code>；彻底保护历史 2,170+ 会话在 <code>codex resume</code> 零隔离。</li>
+            <li><strong>Claude Code</strong>：原地补丁 <code>settings.json</code> 的 <code>env.ANTHROPIC_BASE_URL</code> 与原鉴权键，会话天然零隔离。</li>
+            <li><strong>Antigravity</strong>：桌面端无本地 Provider 配置文件，保持只读会话索引与 Skill 同步，绝不做 MITM 劫持。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P0-2 · 透明代理网关与敏感明细加密存证（ADR-02 / D-10）</strong>
+          <ul class="compact">
+            <li>默认策略由主动脱敏/阻断切换为 <strong><code>observe</code> 透明代理</strong>：零篡改、零阻断透传完整请求体，彻底解除 <code>64 KiB</code> 硬限制引发的日常编程 <code>HTTP 413</code>（<code>≤ 512 KiB</code> 全量扫描，<code>&gt; 512 KiB</code> 全量透传 + 分段采样识别）。</li>
+            <li>命中敏感内容经服务端主密钥 <code>AES-256-GCM</code> 加密落盘于 <code>finding_details_enc</code>（AAD 绑定 <code>record_id</code>），列表仅展脱敏预览与分类徽标，管理员在详情抽屉主动点击才按需解密查看（支持 TTL 自动清理、一键清空与留存总开关）；可选保留 <code>redact</code> / <code>block</code> 严格策略。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P1-1 · Skill 双端统一口径、同步全景与 PreScan 处置（D-01..D-04）</strong>
+          <ul class="compact">
+            <li>清单扩展 <code>compatible_tools</code>：<code>.agents/skills</code> 项目技能与 <code>~/.agents/skills</code> 通用技能天然兼容 <code>Antigravity / Codex / Claude</code>，服务端 Skill Hub 双维筛选与客户端上传视角完全一致。</li>
+            <li>客户端技能页新增同步全景汇总条与逐行同步状态徽标（并支持单文件命令同步）；<code>LocalPrivacyPreScan</code> 升级多处行号上下文，配合 <code>PreScanDecisionStore</code> 实现<strong>按内容 SHA-256 人工确认上传</strong>（变更自动重检）与<strong>记忆跳过</strong>。</li>
+            <li>修复 Antigravity 视图 <code>TMHeroCard</code> 越界裁剪、<code>≥ 720pt</code> 双列布局、工作区口径与「创建目录」按钮。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>P1-2 · Antigravity 预设、设备指纹、双语 Web 与发布自动化（D-05..D-08）</strong>
+          <ul class="compact">
+            <li><strong>D-07（ADR-01）</strong>：服务端 <code>Provider 接入</code> 新增 <code>Antigravity / Gemini</code> 兼容协议预设（<code>generate_content</code> + <code>x-goog-api-key</code>/<code>Bearer</code>，平滑兼容历史 <code>gemini</code> 账号）。</li>
+            <li><strong>D-08</strong>：心跳上报 OS/架构/版本/主机名/客户端时钟与单向 SHA-256 指纹 <code>tmfp_&lt;16hex&gt;</code>；服务端展示在线态（<code>≤180s</code>）、来源 IP、时钟偏差（<code>±120s</code>）与指纹突变告警。</li>
+            <li><strong>D-06 &amp; D-05</strong>：服务端 5 页全量接入严格 CSP <code>web/i18n.js</code>（自动识别浏览器语言 + <code>中 / EN</code> 持久化记忆）；Release Skill 自动落盘测试报告、验收签收、不可变文档快照与双语 Release Notes。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1 -->
+    <section id="sec-diagnosis" class="card">
+      <h2>1. 技术底座演进对比与 <code>v0.0.2</code> 实装架构栈 <small>零外部重型依赖 · 单容器开箱即用</small></h2>
+      <p class="lead">
+        自 <code>v0.0.1-r1</code> 起完成向 <code>v0.0.2</code> 生产底座的收敛：核心保留<strong>Rust 原子配置编辑器</strong>与<strong>可审计隐私引擎</strong>，采用轻量零外置数据库的单容器架构（内置 SQLite WAL，无需额外运维外部数据库或前端构建链），确保个人与团队 NAS / macOS 零运维开箱即用。
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:14%">技术域</th>
+            <th style="width:36%">早期基线（v0.0.1-r1 / r2）</th>
+            <th style="width:50%">v0.0.2 现行生产架构栈</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Server 后端</strong></td>
+            <td>3 端口拆分（8766/8768/8769）+ 8766 零密码回环管理 + 无统一 TLS 复用</td>
+            <td><strong>Python 3 + <code>aiohttp</code> 单端口 8769 异步服务</strong>（首字节 TLS <code>MSG_PEEK</code> 自动分流本机 HTTP 与远程强制 HTTPS 1.3），统一路径鉴权、同源/CSRF 防护与可选 CIDR 白名单</td>
+          </tr>
+          <tr>
+            <td><strong>数据与存储</strong></td>
+            <td>裸 JSON 混用、备份无端到端加密、无孤儿块清理</td>
+            <td><strong>3 个职责分离 SQLite WAL 数据库</strong>（<code>accounts.sqlite3</code>、<code>privacy.sqlite3</code>、<code>device-sync.sqlite3</code>）+ 启动幂等 Schema 迁移；<strong>内容寻址文件存储 CAS（<code>/data/cas/{aa}/{bb}/{sha256}.bin</code>）</strong> + 进程内并发锁与引用计数 GC</td>
+          </tr>
+          <tr>
+            <td><strong>Server 前端</strong></td>
+            <td>无登录态、无同步中心、纯中文界面、缺乏配对实时反馈</td>
+            <td><strong>零构建、严格 CSP 合规的原生 HTML/CSS/JS（5 页统一 <code>.app-shell</code>）</strong> + <code>web/i18n.js</code> 中英文自动检测与持久化记忆、SQLite 持久管理员会话、Skill Hub 卡片墙与加密敏感详情抽屉</td>
+          </tr>
+          <tr>
+            <td><strong>Client Mini</strong></td>
+            <td>侧栏写死本机名、全盘急切解析 JSONL、仅手工备份、无桥接</td>
+            <td><strong>Universal macOS 13.0+（<code>swiftc</code> <code>x86_64</code>+<code>arm64</code>）+ 独立 Rust <code>tracemason-config-editor</code> 进程</strong>：内置真流式 SSE <code>LocalBridgeServer</code>（<code>127.0.0.1:18769</code>）、<code>AppLifecycleDelegate</code> 菜单栏常驻、SQLite FTS5 索引、递归 <code>FSEventStream</code> 15s 自动备份队列与本机 AES-256-GCM 独立加密保险库（<code>vault.enc</code> + <code>0600 .vault.key</code>）</td>
+          </tr>
+          <tr>
+            <td><strong>安装与分发</strong></td>
+            <td>Docker 暴露 3 端口且 8766 零密码；升级易触发系统钥匙串弹窗</td>
+            <td><strong>Docker 仅 <code>EXPOSE 8769</code></strong> + 非 root UID 10001 + 只读根文件系统 + 首次启动强制管理员密码；macOS Universal DMG（内部使用采用 ad-hoc 签名并由应用独立加密 Vault 持久保留凭据，零钥匙串弹窗；公开分发可选 Apple Developer ID + Notarization）</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-single-port" class="card">
+      <h2>2. 单端口网络拓扑与信任边界 <small>彻底废除 8766 / 8768</small></h2>
+      <p class="lead">
+        废除 <code>v0.0.1-r1/r2</code> 将服务拆成 <code>8766</code>、<code>8768</code>、<code>8769</code> 的三端口设计。全服务统一监听<strong>单一端口 <code>8769</code>（生产可置于反代 <code>443</code> 之后）</strong>，并通过 <strong>首字节 TLS <code>MSG_PEEK</code> 协议自动分流（<code>0x16</code> 走 TLS 1.3，ASCII HTTP 走明文分流校验）</strong> 实现：<strong>仅当访问地址为本机 <code>localhost</code> / <code>127.0.0.1</code> / <code>[::1]</code> 且对端为真实本机回环（含 Docker Desktop 宿主机桥接 NAT）时，允许免自签证书警告的 <code>http://</code> 访问；任何非本机地址（局域网 IP / VPN / 域名）均强制 <code>https://</code> 加密</strong>（浏览器页面自动 <code>308</code> 跳转 HTTPS，API/设备/代理/同步接口硬拒绝 <code>426 Upgrade Required</code>，并校验对端真实 IP 防止伪造 <code>Host: localhost</code> 绕过）。
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1080 374" width="100%" role="img" aria-label="TraceMason v0.0.1-r3 单端口与本机桥接双端架构图">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0c6b58"/>
+            </marker>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#175cd3"/>
+            </marker>
+            <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#647f86"/>
+            </marker>
+          </defs>
+
+          <!-- macOS Client Zone -->
+          <rect x="12" y="14" width="300" height="344" rx="12" fill="#f0f7f5" stroke="#9ac7bc" stroke-width="1.5"/>
+          <text x="26" y="38" font-size="13.5" font-weight="700" fill="#0f3239">macOS 用户端（Client Mini + CLI）</text>
+
+          <rect x="26" y="52" width="272" height="72" rx="8" fill="#e6f4f0" stroke="#0c6b58" stroke-width="1.5"/>
+          <text x="38" y="72" font-size="12" font-weight="700" fill="#0c6b58">Mini 真流式桥接（127.0.0.1:18769）</text>
+          <text x="38" y="90" font-size="10.5" fill="#14282e">• /bridge/account/{id} 账号隔离 · 实时 SSE</text>
+          <text x="38" y="106" font-size="10.5" fill="#14282e">• 内存热切 7 天 Key · 断连即时取消上游</text>
+
+          <rect x="26" y="136" width="272" height="62" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="156" font-size="12" font-weight="650" fill="#14282e">Client Mini 核心引擎（菜单栏常驻）</text>
+          <text x="38" y="173" font-size="10.5" fill="#415c63">• E2EE + PreScan 人工放行/记忆跳过</text>
+          <text x="38" y="188" font-size="10.5" fill="#415c63">• FTS5 索引 · 15s 防抖 · 设备指纹上报</text>
+
+          <rect x="26" y="210" width="272" height="48" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="230" font-size="12" font-weight="650" fill="#14282e">Codex / Claude Code + Antigravity</text>
+          <text x="38" y="246" font-size="10.5" fill="#415c63">CLI 零隔离原地接管；Antigravity 无侵入同步</text>
+
+          <rect x="26" y="268" width="272" height="36" rx="8" fill="#fff" stroke="#b6d6ce"/>
+          <text x="38" y="290" font-size="11" font-weight="600" fill="#14282e">Rust config-editor（原子写 + 保注释回滚）</text>
+
+          <rect x="26" y="312" width="272" height="36" rx="8" fill="#fff8eb" stroke="#e2b97b"/>
+          <text x="38" y="334" font-size="11" font-weight="650" fill="#7a4200">管理员浏览器（登录 Session + CIDR 策略）</text>
+
+          <!-- Server Single-Port Zone -->
+          <rect x="394" y="14" width="424" height="344" rx="12" fill="#f4f7fa" stroke="#a6bec9" stroke-width="1.5"/>
+          <text x="410" y="38" font-size="13.5" font-weight="700" fill="#0f3239">TraceMason Server（单一端口 8769 · 已废除 8766/8768）</text>
+
+          <rect x="410" y="52" width="392" height="196" rx="9" fill="#ffffff" stroke="#0c6b58" stroke-width="1.6"/>
+          <rect x="410" y="52" width="392" height="30" rx="8" fill="#e6f4f0"/>
+          <text x="422" y="72" font-size="12" font-weight="700" fill="#0c6b58">唯一监听：https://0.0.0.0:8769（TLS 1.3 / 生产反代 443）</text>
+
+          <rect x="422" y="92" width="368" height="34" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="432" y="113" font-size="11" fill="#14282e"><tspan font-weight="700" fill="#0c6b58">/device/*</tspan> · 设备会话 tms_（激活/心跳/30天续期/静默轮换/探针）</text>
+
+          <rect x="422" y="132" width="368" height="34" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="432" y="153" font-size="11" fill="#14282e"><tspan font-weight="700" fill="#175cd3">/proxy/{id}/*</tspan> · 网关 tmk_（隐私处置 + 认证转换 + 协议路由）</text>
+
+          <rect x="422" y="172" width="368" height="34" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="432" y="193" font-size="11" fill="#14282e"><tspan font-weight="700" fill="#6d28d9">/sync/*</tspan> · 同步 tmsync_（7天静默轮换 · 仅收发 E2EE 盲密文）</text>
+
+          <rect x="422" y="212" width="368" height="30" rx="6" fill="#fff8eb" stroke="#e2b97b"/>
+          <text x="432" y="231" font-size="11" fill="#7a4200"><tspan font-weight="700">Web 页面 &amp; /api/*</tspan> · 强制管理员密码 + 7天持久 Cookie + CSRF + CIDR</text>
+
+          <rect x="410" y="260" width="392" height="84" rx="8" fill="#10242a" stroke="#10242a"/>
+          <text x="422" y="280" font-size="12" font-weight="650" fill="#89e2cc">统一 SQLite WAL 与零知识 CAS 存储层（幂等迁移）</text>
+          <text x="422" y="299" font-size="10.5" fill="#d9ece7">• 3 库分离：accounts.sqlite3 · privacy.sqlite3 · device-sync.sqlite3</text>
+          <text x="422" y="317" font-size="10.5" fill="#d9ece7">• CAS 对象库：/data/cas/{aa}/{bb}/{sha256}.bin（E2EE 盲密文 + 并发安全 GC）</text>
+          <text x="422" y="335" font-size="10.5" fill="#9bd3c6">• 密钥隔离：/keys/master.key 加密上游 Key、隐私明细密文及服务端 CAS 静态加密</text>
+
+          <!-- Upstream Zone -->
+          <rect x="912" y="88" width="156" height="148" rx="12" fill="#eef4ff" stroke="#9ab8eb" stroke-width="1.5"/>
+          <text x="928" y="114" font-size="13" font-weight="700" fill="#175cd3">上游模型 API</text>
+          <text x="928" y="138" font-size="11" fill="#14282e">• OpenAI Responses</text>
+          <text x="928" y="158" font-size="11" fill="#14282e">• Anthropic Messages</text>
+          <text x="928" y="178" font-size="11" fill="#14282e">• Antigravity / Gemini</text>
+          <text x="928" y="206" font-size="10.5" fill="#415c63">服务端替换真实 Key</text>
+          <text x="928" y="222" font-size="10.5" fill="#175cd3">透明代理 / 可选脱敏</text>
+
+          <!-- Arrows -->
+          <line x1="298" y1="88" x2="408" y2="108" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="353" y="83" font-size="10.5" fill="#0c6b58" font-weight="700" text-anchor="middle">TLS 1.3 · 8769</text>
+          <line x1="298" y1="166" x2="408" y2="188" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="298" y1="230" x2="408" y2="152" stroke="#175cd3" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-blue)"/>
+          <rect x="313" y="204" width="80" height="16" rx="4" fill="#fbfdfc"/>
+          <text x="353" y="216" font-size="9.5" fill="#175cd3" font-weight="600" text-anchor="middle">可选正规TLS直连</text>
+          <line x1="298" y1="330" x2="408" y2="230" stroke="#647f86" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-gray)"/>
+          <line x1="802" y1="149" x2="910" y2="149" stroke="#0c6b58" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="856" y="139" font-size="10.5" fill="#0c6b58" font-weight="600" text-anchor="middle">透明识别 + 认证转换</text>
+        </svg>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>路径域（统一挂载于 8769）</th><th>鉴权机制与令牌前缀</th><th>访问策略与严格隔离铁律</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Web 控制台页面（<code>/</code>、<code>/hub.html</code> 等）&amp; <code>/api/*</code></td>
+            <td>管理员密码登录 → 7 天 SQLite 持久 <code>HttpOnly + SameSite=Strict</code> Cookie + <code>X-TraceMason-Token</code> CSRF</td>
+            <td>首次启动自动生成随机引导密码写入卷内 <code>/data/admin-bootstrap.txt</code>（或经 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定）；支持配置来源 CIDR 白名单（默认仅本机回环 <code>127.0.0.1/32</code>，NAS/远端运维可按需放行内网、Tailscale 或自定义网段）</td>
+          </tr>
+          <tr>
+            <td><code>/device/*</code></td>
+            <td>一次性激活码 <code>tma_</code>（仅 <code>/activate</code>）与设备会话 <code>tms_</code></td>
+            <td>承载激活、身份/路由清单下发、在线心跳、30 天滑动续期、静默轮换、隐私探针（<code>/device/verifications</code>）；绝不可访问 <code>/api/*</code> 管理接口</td>
+          </tr>
+          <tr>
+            <td><code>/proxy/{account_id}/*</code> &amp; <code>/catalog/{account_id}</code></td>
+            <td>7 天临时网关 Key <code>tmk_</code></td>
+            <td>校验设备活跃状态 + 账号授权 + 隐私策略（Fail-Closed）；验证通过后自动剔除 <code>tmk_</code> 并注入上游真实密钥转发</td>
+          </tr>
+          <tr>
+            <td><code>/sync/*</code></td>
+            <td>7 天同步凭据 <code>tmsync_</code>（独立 Scope，可单独吊销）</td>
+            <td>与 <code>tmk_</code> 严格隔离、同周期静默轮换；仅传输客户端 E2EE 盲密文分块与版本清单，绝不可调用模型代理接口</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-bridge-protocol" class="card">
+      <h2>3. CLI 托管双链路模式与认证/协议转换边界 <small>消除自签证书坑与协议幻觉</small></h2>
+
+      <h3>3.1 两种托管链路对比（本机回环桥接为主 + 可选正规 TLS 直连）</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%">维度</th>
+            <th style="width:44%">模式 A：Mini 本机回环桥接（默认主推）</th>
+            <th style="width:38%">模式 B：正规 TLS 直连 Server（可选高级模式）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CLI 指向地址</strong></td>
+            <td>固定写入本机回环 <code>http://127.0.0.1:18769/bridge/account/{accountId}</code>（Codex 附 <code>/v1</code>；同平台多账号彻底隔离，Codex 原地保留 <code>model_provider</code> ID 零会话隔离）</td>
+            <td>写入远端受信任 HTTPS 地址 <code>https://&lt;trusted-domain&gt;:8769/proxy/{account_id}</code></td>
+          </tr>
+          <tr>
+            <td><strong>自签证书兼容</strong></td>
+            <td><strong>零证书报错</strong>：外部 CLI 走本机回环；Mini 负责与远端 Server 建 TLS 1.3 + 服务器证书 SHA-256 指纹锁定（Pinning）</td>
+            <td>要求远端 Server 配置受信任 CA 证书（如 Tailscale HTTPS / Let's Encrypt / 私有 CA）</td>
+          </tr>
+          <tr>
+            <td><strong>7 天 Key 轮换体验</strong></td>
+            <td><strong>100% 静默内存热切</strong>：Mini 后台自动换新 <code>tmk_</code> 并存入本机加密 Vault（<code>vault.enc</code>），<strong>无需等 CLI 空闲、无需重写磁盘文件</strong>，明文 <code>tmk_</code> 永不落 CLI 磁盘</td>
+            <td>保留已验证的 86400s 窗口 + 空闲原子改写 + CLI 验证确认机制（允许退出 Mini 后 CLI 独立运行）</td>
+          </tr>
+          <tr>
+            <td><strong>适用场景</strong></td>
+            <td>95% 日常开发场景（Mini 轻量常驻菜单栏，配对即一键托管全部 CLI）</td>
+            <td>无常驻桌面端 / 服务器脚本 / 必须退出 Mini 后继续跑 CLI 的场景</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3.2 服务端「认证自动转换」vs「协议转换」清晰分层</h3>
+      <div class="grid-2">
+        <div class="box">
+          <strong>1. 认证头自动转换（100% 原生无损 · 默认开启）</strong>
+          <ul class="compact">
+            <li>无论 CLI 发来的是 <code>Authorization: Bearer tmk_...</code>（Codex）、<code>x-api-key: tmk_...</code>（Claude Code）还是 <code>x-goog-api-key: tmk_...</code>（Gemini），Server 验权通过后<strong>立即剔除临时 Key</strong>。</li>
+            <li>从加密库解密目标上游账号真实密钥，按目标 Provider 规范自动组装上游认证头（含 <code>anthropic-version</code> 等必需头），真实密钥永不离开 Server 内存。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>2. 协议路由分层（禁止模糊承诺“万能无损转”）</strong>
+          <ul class="compact">
+            <li><span class="badge b-ok">同协议原生透传（默认 · 零损耗）</span>：Codex → OpenAI Responses、Claude Code → Anthropic Messages、Antigravity / Gemini 协议中转 → Gemini GenerateContent；流式 SSE、Tool Use、Thinking Blocks、Prompt Cache 100% 保真。</li>
+            <li><span class="badge b-warn">跨协议兼容适配器（显式标注）</span>：如让 Claude Code 挂载 OpenAI 兼容中转账号，由独立流式翻译层完成消息/工具格式转换，并在 UI 清晰提示「跨协议兼容 · 部分原厂扩展特性可能降级」。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-pairing-lifecycle" class="card">
+      <h2>4. 统一单次配对、全局「已配对」标识与静默轮换 <small>废除静态共享备份码</small></h2>
+      <p class="lead">
+        彻底下线旧版全局静态明文备份配对码（<code>BKP-PAIR-*</code>），双端全量收敛为<strong>一次设备激活 → 统一身份 + 双 Scope 独立凭据</strong>，并在双端全局常驻界面明确展示配对与心跳状态。
+      </p>
+
+      <div class="grid-2">
+        <div class="box">
+          <strong>Client Mini 全局常驻配对标识（所有页面可见）</strong>
+          <ul class="compact">
+            <li><strong>侧栏底部状态胶囊 + 顶栏右侧状态徽标</strong>（动态驱动，绝不写死本机名）：</li>
+            <li><span class="badge b-ok">● 已配对</span> 显示 <code>已配对 · Server 名称 (dev-0001)</code> + <code>桥接就绪</code> + <code>Gateway/Sync</code> Scope 徽标，点击直达连接详情。</li>
+            <li><span class="badge b-warn">○ 未配对</span> 显示 <code>未配对 · 点击连接 Server</code>；离线时显示 <code>已配对（离线 · 本地可用）</code>。</li>
+            <li><span class="badge b-red">✕ 凭据失效</span> 设备被撤销或会话过期时，全局顶栏与侧栏立刻转红提示并给出恢复入口。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Server 全局与列表配对反馈</strong>
+          <ul class="compact">
+            <li><strong>侧栏「客户端管理」角标 + 底部状态栏</strong>实时显示当前 <code>N 台已配对设备</code> 与单端口 <code>:8769 · 🔒 管理员已认证</code>。</li>
+            <li><strong>设备行信息</strong>明确展示 <code>✓ 已配对 · 活跃</code>、首次配对时间、<strong>最近在线心跳时间</strong>（每 60s 轻量上报或随请求刷新）、<code>Gateway Gen-N</code> 与 <code>Sync Gen-N</code> 状态。</li>
+            <li>Mini 完成激活瞬间，服务端列表实时刷新并弹出通知「设备 X 已完成配对」。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>凭据全生命周期表（消除同步永不过期的安全倒挂与人工考卷交互）</h3>
+      <table>
+        <thead>
+          <tr><th>凭据</th><th>作用域</th><th>有效期与自动轮换机制</th><th>独立吊销与用户交互</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>一次性激活码 <code>tma_</code></td>
+            <td>仅 <code>POST /device/activate</code></td>
+            <td>1 小时有效、单次消费即核销；服务端仅存 SHA-256 摘要，刷新页面绝不回显明文</td>
+            <td>重发或撤销设备即刻作废</td>
+          </tr>
+          <tr>
+            <td>设备会话 <code>tms_</code></td>
+            <td>仅 <code>/device/*</code></td>
+            <td>30 天有效；剩余 ≤ 7 天时后台<strong>自动调用 <code>POST /device/session/refresh</code> 滑动续期</strong>，活跃设备永久零打断</td>
+            <td>撤销设备立即拉黑全部派生凭据</td>
+          </tr>
+          <tr>
+            <td>网关 Key <code>tmk_</code></td>
+            <td>仅 <code>/proxy/*</code> &amp; <code>/catalog/*</code></td>
+            <td>7 天有效；<strong>桥接模式下</strong>剩余 ≤ 24h 自动后台静默换代并内存热切（零人工步骤）；直连模式保留 86400s 安全窗口与回读校验</td>
+            <td>UI 仅展示「凭据健康 · 自动静默轮换」+「立即强制轮换」按钮，高级步进态折叠于直连/诊断抽屉</td>
+          </tr>
+          <tr>
+            <td>同步凭据 <code>tmsync_</code></td>
+            <td>仅 <code>/sync/*</code></td>
+            <td><strong>同享 7 天有效期与后台静默轮换</strong>（彻底修复安全等级倒挂）；由 <code>tms_</code> 会话自动续签，绝不使用全局静态共享码</td>
+            <td>支持管理员在「客户端管理」或「同步治理」页<strong>单独吊销</strong>而不影响 CLI 模型转发</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-e2ee-workspace" class="card">
+      <h2>5. 客户端 E2EE 自动备份、统一 Skill 乐观锁与 Monorepo 工作区 <small>堵死后门泄密</small></h2>
+
+      <div class="callout">
+        <strong>核心闭环 · 解决“前门网关拦密、后门备份传原文”</strong>：本地 CLI 会话日志可能包含尚未脱敏的代码片段或被拦截的凭据。同步内容<strong>默认在 Client Mini 本机执行端到端加密（<code>ChaCha20-Poly1305</code> + <code>PBKDF2-HMAC-SHA256</code> 260,000 轮口令派生，兼容旧版 HKDF 解密）后再分块上传</strong>，Server 仅作为盲密文 CAS 仓库，连服务端管理员都无法解密查看会话正文；同时支持开启<strong>出机前本地隐私扫描提醒</strong>（大文件自动扫头尾各 2 MiB），发现疑似高危密钥时主动提醒用户展开行号上下文、按内容 SHA-256 确认放行或永久记忆跳过。
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <strong>5.1 Monorepo 安全的规范工作区标识（<code>workspace_id</code>）</strong>
+          <ul class="compact">
+            <li>提取 CLI 会话的真实 <code>cwd</code>，解析 <code>.git</code> 根（兼容 <code>git worktree</code>，追溯主仓库 <code>commondir</code>）及归一化 <code>remote.origin.url</code>。</li>
+            <li><strong>Monorepo 子路径粒度</strong>：<code>workspace_id = git:&lt;normalized_remote&gt;#&lt;repo_relative_subpath&gt;</code>（根目录可省子路径）。同仓库下的 <code>packages/pay-core</code> 与 <code>packages/atlas-api</code> 严格独立成两个工作区，绝不混为一谈。</li>
+            <li>无 Git 仓库目录回退为 <code>local:&lt;folder_name&gt;#&lt;16hex_sha256&gt;</code>，并支持在 Mini 中一键建立/修改 <code>workspace_id → 本机绝对路径</code> 映射。</li>
+            <li><strong>客户端 SQLite FTS5 全文索引</strong>：本地明文建索引（2,000+ 会话 &lt; 15ms 毫秒检索），密文上传服务端，兼得极致检索体验与零知识隐私保护。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>5.2 Skill &amp; Session 统一乐观锁与可配置自动备份</strong>
+          <ul class="compact">
+            <li><strong>统一 <code>base_rev + content_sha256</code> 契约</strong>：Skill 与 Session 共用完全一致的版本乐观锁。本地改动若 <code>base_rev == remote_latest_rev</code>，自动备份安全<strong>快进（Fast-Forward）</strong>至 <code>v(N+1)</code>；若另一台 Mac 已抢先提交，返回 <strong>HTTP 409</strong>（附 <code>current_revision</code>），自动保留双方分支并提醒人工比较，绝不静默覆盖！</li>
+            <li><strong>递归 <code>FSEventStream</code> + 15 秒防抖队列</strong>：可分别配置「自动备份会话」「自动备份技能」、触发策略（变更静默 15s / 每 5 分钟 / 仅手动）、工作区排除名单与单对象 128 MiB 上限。</li>
+            <li><strong>多 Mac 同步密钥分发</strong>：新 Mac 激活后，在「设置 → 设备与服务器」输入同一恢复口令（PBKDF2 260,000 轮派生并存入本机 AES-256-GCM 加密 Vault）即可无缝解密历史盲密文块。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: SESSION ARCHITECTURE -->
+    <section id="sec-session-arch" class="card">
+      <h2>6. Session 全生命周期架构：懒加载、多级缓存、倒序排列与三模式删除 <small>v0.0.1-r4 新增核心章</small></h2>
+      <p class="lead">
+        覆盖两大 Session 域：<strong>AI 编码会话（<code>v0.0.2</code> 聚焦 Codex / Claude Code / Antigravity 三工具统一扫描分类的本地与云端 E2EE 会话，并兼容读取历史归档）</strong> 的高性能浏览与精准删除，以及 <strong>服务端 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong> 的跨重启免登录治理。技能与命令中心同步接入统一库（<code>~/.tracemason/skills</code>）、三工具原生技能/单文件命令目录（含 Codex <code>.system</code>、Claude <code>commands/*.md</code>、Antigravity <code>~/.gemini/config/skills</code> 与 <code>builtin/skills</code>）、通用 <code>~/.agents/skills</code> 与项目级 <code>.agents/skills</code>，按 <code>compatible_tools</code> 与作用域统一展示。
+      </p>
+
+      <h3>6.1 AI 会话三级缓存与懒加载流水线（Lazy Loading + Multi-Tier Cache）</h3>
+      <table>
+        <thead>
+          <tr><th style="width:16%">层级</th><th style="width:32%">存储介质与索引结构</th><th style="width:30%">懒加载与失效策略</th><th style="width:22%">性能目标与体验收益</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>L1 内存 LRU 详情缓存</strong></td>
+            <td><code>SessionDetailCache</code>（容量 64 条，Key 为 <code>(session_id, mtime|revision)</code>）</td>
+            <td>仅在用户点击选中某条会话时按需解析本地 JSONL 或拉取解密远端分块；文件 <code>mtime</code> 变化、远端版本推进或执行删除时立即失效。</td>
+            <td>已打开会话切换 <strong>0ms 瞬时命中</strong>，零重复磁盘解析与零重复远端解密。</td>
+          </tr>
+          <tr>
+            <td><strong>L2 本地 SQLite 元数据 &amp; FTS5 缓存</strong></td>
+            <td><code>~/.tracemason/session-index.sqlite3</code>（<code>session_meta</code> 缓存 <code>title / project / workspace / session_id / mtime / file_size / cloud_excluded</code> + <code>mtime DESC</code> 索引 + <code>session_fts</code> 全文表）</td>
+            <td>冷启动 / 刷新优先 <strong>2ms 从 SQLite 元数据缓存首屏渲染列表</strong>；后台增量巡检仅重读 <code>(mtime, file_size)</code> 发生变化的文件，跳过未变文件。</td>
+            <td>千级会话冷启动秒开不卡顿；FTS5 关键词检索 &lt; 15ms；列表按每批 30 条滚动/点击增量懒加载，超长正文分段按需展开。</td>
+          </tr>
+          <tr>
+            <td><strong>L3 服务端 E2EE 目录分页接口</strong></td>
+            <td><code>GET /sync/catalog?kind=Session&amp;sort=desc|asc&amp;limit=30&amp;offset=0</code>（返回 <code>X-Total-Count</code> 与 <code>ETag</code>）</td>
+            <td>服务端只返回加密元数据目录（绝不含正文），支持分页游标懒加载与按需 <code>GET /sync/versions/{id}</code> 拉取分块清单。</td>
+            <td>云端历史会话海量增长时不阻塞首屏网络与内存占用。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>6.2 排序规范：默认近 7 天活跃优先 + 倒序排列</h3>
+      <div class="callout">
+        <strong>双端一致排序与高频流畅契约</strong>：Client Mini「会话」列表默认筛选 <strong>最近 7 天活跃会话（一键可切「今天」或「全部时间」）</strong>，双端默认按 <strong>最近活跃时间倒序排列（<code>updated_at DESC</code> / <code>mtime DESC</code>，最新会话置顶）</strong>，并支持顶部一键切换 <strong>倒序（最新在前 ↓） / 正序（最早在前 ↑）</strong>；客户端采用常驻 <code>SessionStore</code>（切 Tab 零重扫）、字节流预筛尾窗解析（数百 MB 会话 30ms 首屏出最新 80 轮）与 <code>LazyVStack</code> 按轮次虚拟化渲染。
+      </div>
+
+      <h3>6.3 Session 三模式删除契约（本地 / 服务端分别删除 &amp; 双端同步删除）</h3>
+      <table>
+        <thead>
+          <tr><th style="width:20%">删除模式</th><th style="width:26%">触发入口与适用条件</th><th style="width:32%">服务端 &amp; 客户端原子动作</th><th style="width:22%">防回传 / 恢复语义</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>① 仅删除本机会话</strong><br><span class="badge b-blue">Local Only</span></td>
+            <td>Client Mini 会话详情 →「删除」→「仅删除本机」（存在本地文件时可用）</td>
+            <td>安全移除本机 CLI 会话文件（移至废纸篓或安全删盘），同步清理 L1 LRU 缓存与 L2 <code>session_meta/session_fts</code> 索引；<strong>不调用服务端删除</strong>。</td>
+            <td>云端 E2EE 备份完好保留，列表仍可看到「仅服务器」条目并随时一键取回续聊。</td>
+          </tr>
+          <tr>
+            <td><strong>② 仅删除服务端会话</strong><br><span class="badge b-warn">Server Only</span></td>
+            <td>Client Mini →「仅删除服务端」，或 Server 控制台 →「同步治理 · 删除云端会话」</td>
+            <td>调用 <code>DELETE /sync/versions/{id}?tombstone=0</code>（管理面为 <code>DELETE /api/backup/sessions/{id}</code>）删除所有远端修订并立即回收孤儿 CAS 密文块；本机保留原文件。</td>
+            <td>客户端自动标记 <code>cloud_excluded=1</code>，<strong>阻止自动备份 15 秒后静默重新上传</strong>；用户日后手动点「加密备份」自动解除排除。</td>
+          </tr>
+          <tr>
+            <td><strong>③ 双端同步删除</strong><br><span class="badge b-red">Sync Delete (Both)</span></td>
+            <td>Client Mini →「双端同步删除（本机 + 服务端）」（本机与云端均存在时可用）</td>
+            <td>先调用 <code>DELETE /sync/versions/{id}?tombstone=1</code> 清空服务端全部修订、写入 <code>tombstones</code> 删除墓碑并回收 CAS 孤儿块，再删除本机文件与 L1/L2 索引缓存。</td>
+            <td>其他已配对设备拉取 <code>GET /sync/tombstones</code> 识别墓碑后自动跳过上传，杜绝“删完又被另一台 Mac 传回来”。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="grid-2">
+        <div class="box">
+          <strong>6.4 Web 控制台管理员持久会话（<code>admin_sessions</code>）</strong>
+          <ul class="compact">
+            <li>管理员登录态持久化写入 SQLite <code>admin_sessions</code>（仅存 Cookie 的 <code>SHA-256</code> 哈希与绑定 CSRF Token），彻底消除容器重启反复要求输密码问题。</li>
+            <li>下发 <code>Max-Age=604800</code>（7 天滑动续期）<code>HttpOnly; SameSite=Strict</code> Cookie（本地 HTTP 自动省略 <code>Secure</code>，HTTPS 强制 <code>Secure</code>）。</li>
+            <li>前端 <code>TMAdminAuth</code> 通过 <code>BroadcastChannel('tm_admin_auth')</code> 实现多标签页登录/退出实时同步；改密时自动吊销其他设备会话并保留当前会话。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>6.5 客户端管理记录删除（<code>DELETE /api/clients/{id}</code>）</strong>
+          <ul class="compact">
+            <li>区分「撤销设备（保留撤销审计痕迹）」与「删除记录（物理清理列表冗余历史设备）」。</li>
+            <li><code>DELETE /api/clients/{id}</code> 在单一 <code>BEGIN IMMEDIATE</code> 事务内级联删除 <code>grants</code>、<code>gateway_keys</code>、<code>sync_keys</code> 与 <code>clients</code>，确保即使对活跃设备执行删除也会瞬间作废全部凭据。</li>
+            <li>提供 <code>POST /api/clients/purge-revoked</code> 一键批量清空所有已撤销历史设备记录，保持客户端列表整洁。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7: SYNC HUB, SKILL HUB & MODERN UX (r5) -->
+    <section id="sec-synchub-ux" class="card">
+      <h2>7. Sync Hub（Skill Hub）、双端对齐与现代 UX 架构 <small>v0.0.1-r5 新增核心章</small></h2>
+      <p class="lead">
+        补齐服务端资产中心空白，消除客户端与服务端的 8 项能力/元数据割裂，并将双端交互体验从工程原型全面升级为主流现代设计。完整接口 JSON 样本、字段约束与 10 项验收断言详见专题规范 <a href="../../sync-hub-ux-spec.html"><code>sync-hub-ux-spec.html</code></a>。
+      </p>
+      <div class="grid-3">
+        <div class="box">
+          <strong>7.1 服务端同步中心（一级导航 <code>/hub.html</code>）</strong>
+          <ul class="compact">
+            <li>服务端导航由 4 页升级为 <strong>5 页</strong>：<code>Provider 接入 / 模型网关 / 同步中心 / 客户端管理 / 设置</code>。</li>
+            <li><strong>Skill Hub 卡片墙</strong>：展示技能名、来源客户端设备（<code>device</code>）、所属工具、来源分类（<code>category</code>）、摘要（<code>summary</code>）、文件数、版本 <code>vN</code>、<code>🔒 E2EE</code> 与修订历史抽屉。</li>
+            <li><strong>管理接口补全</strong>：<code>GET /api/backup/overview</code>、<code>GET /api/backup/skills</code>、<code>GET /api/backup/skills/{id}/history</code>、<code>DELETE /api/backup/skills/{id}?tombstone=0|1</code>；<code>GET /api/clients</code> 关联展示每台设备已同步 Session / Skill 计数。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>7.2 双端资产与元数据对齐（8 项清零）</strong>
+          <ul class="compact">
+            <li><code>PUT /sync/versions/{id}</code> 扩展可选字段 <code>title</code> / <code>category</code> / <code>summary</code>（兼容旧版），终结服务端满屏 <code>transcript.jsonl</code> / <code>rollout-*.jsonl</code>。</li>
+            <li>客户端技能补齐<strong>「一键收入统一库（~/.tracemason/skills）」</strong>与<strong>三模式删除</strong>（本地 / 服务端 / 双端墓碑）。</li>
+            <li>自动备份扩展覆盖托管技能并支持工作区排除勾选 UI；全客户端本机默认地址统一为 <code>http://127.0.0.1:8769</code>，版本文案自动对齐。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>7.3 双端现代 UX 重整（告别深埋与原型态）</strong>
+          <ul class="compact">
+            <li><strong>Web 控制台</strong>：Provider 搜索/筛选/排序上移至顶部常驻工具栏；行操作升级为失焦自动收起 Popover；<code>privacy.html</code> 统一 <code>.app-shell</code> 并默认首屏呈现流量与审计 KPI；全站危险删除加确认框与右下角悬浮 Toast；设置页卡片化。</li>
+            <li><strong>macOS Mini</strong>：顶栏去重升级为「同步与告警中心」Popover（呈现隐私暂缓与冲突红点）；「开发工具」统一浅色原生卡片 + CLI 就绪上浮 + 清理重复按钮 + 更多工具入口；「会话」横向 Chip 筛选 + 一键直达已绑定工作区；「技能」常驻 <code>SkillStore</code> + 流畅滚动流 + Markdown 预览 + 内联 4 工具快捷开关 + Sheet 比对面板。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8 -->
+    <section id="sec-security-deploy" class="card">
+      <h2>8. 持久管理鉴权、数据安全与单端口 Docker / macOS 部署 <small>开箱安全</small></h2>
+      <div class="grid-2">
+        <div class="box">
+          <strong>服务端首次启动与单端口部署</strong>
+          <ul class="compact">
+            <li><strong>拒绝零密码管理口</strong>：容器首次启动时生成高熵随机引导密码并安全写入数据卷内 <code>/data/admin-bootstrap.txt</code>（可通过 <code>docker compose exec api cat /data/admin-bootstrap.txt</code> 读取，或启动前由 <code>TRACEMASON_ADMIN_PASSWORD</code> 指定，绝不向标准日志明文输出），管理员打开 <code>http://127.0.0.1:8769</code>（远程须 <code>https://&lt;host&gt;:8769</code>）登录后管理账号与设备。</li>
+            <li><strong>单端口容器规范</strong>：Dockerfile 仅 <code>EXPOSE 8769</code>，非 root UID <code>10001</code>，只读根文件系统 + <code>cap_drop: ALL</code>，卷严格分离 <code>/data</code>（3 个 SQLite DB + CAS <code>.bin</code>）与 <code>/keys</code>（<code>master.key</code>）。</li>
+            <li><strong>可选 CIDR 白名单</strong>：管理页面与 <code>/api/*</code> 默认仅放行本机回环；NAS/内网部署可在安全设置中一键加入局域网、Tailscale 或自定义 CIDR，无需 SSH 隧道。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>客户端 Universal 构建、本地加密保险库与零摩擦安装</strong>
+          <ul class="compact">
+            <li><strong>零弹窗本地 AES-256-GCM 独立 Vault</strong>：内部使用采用 Universal（<code>x86_64</code> + <code>arm64</code>）ad-hoc 签名，全部设备会话（<code>tms_</code>）、网关/同步凭据（<code>tmk_</code>/<code>tmsync_</code>）与 E2EE 密钥均加密存于 <code>~/Library/Application Support/TraceMason Client/vault.enc</code>（配套 <code>0600 .vault.key</code>），升级覆盖安装 100% 无损继承且零 Keychain ACL 弹窗；对外公开分发可选配 Apple Developer ID 签名与 Notarization。</li>
+            <li><strong>首次安装三步完成入网</strong>：① 填入唯一 Server 地址（如 <code>https://nas.local:8769</code>）并核对证书指纹；② 粘贴管理员一次性激活码（<code>tma_*</code>）；③ 一键确认开启桥接接管与 E2EE 自动备份。</li>
+            <li><strong>原子配置保护</strong>：Rust <code>config-editor</code> 独立进程保持保注释写回、写前快照、失败回滚，保护用户原有 <code>hooks</code> / <code>permissions</code> / <code>auth.json</code>。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 9 -->
+    <section id="sec-closure" class="card">
+      <h2>9. 演进缺陷清零总表（v0.0.1-r1 → r5）与三阶段实施规划 <small>v0.0.1 收官路线</small></h2>
+      <table>
+        <thead>
+          <tr><th style="width:18%">编号与来源</th><th style="width:36%">原问题 / 演进需求</th><th style="width:46%">v0.0.1-r3 / r4 / r5 根治方案与状态</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="badge b-blue">r5-1</span> 服务端 Skill Hub 缺失</td><td>服务端仅有云端会话，无 Skill Hub 卡片墙、来源设备/工具/分类展示及管理接口</td><td>新增一级导航「同步中心（<code>hub.html</code>）」与 <code>/api/backup/overview</code>、<code>/api/backup/skills</code>、历史与墓碑删除/解除接口（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-2</span> 双端 8 项能力/元数据割裂</td><td>服务端只见原始文件名无标题；技能无一键入库/三模式删除；自动备份漏原生技能；设备无同步统计；默认协议与版本漂移</td><td>扩展清单可选 <code>title/category/summary/compatible_tools</code>；技能补一键入库与三模式删除；自动备份与工作区排除对齐；统一本机 HTTP 与版本读取（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-3</span> Web 控制台隐藏过深与原始交互</td><td>Provider 搜索筛选藏在页脚折叠盒；<code>&lt;details&gt;</code> 行菜单不自动收起；网关页骨架割裂；删除无确认与裸 <code>&lt;output&gt;</code></td><td>顶部常驻工具栏 + 标准 Popover + 网关统一 <code>.app-shell</code> 默认审计首屏 + 全站确认弹窗与悬浮 Toast + 设置卡片化 + 全量中英双语（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-blue">r5-4</span> 客户端顶栏冗余、视觉割裂与多级埋藏</td><td>自动备份/冲突藏 3 层设置；顶栏重复状态+常驻语言框；工具页深蓝块/30pt 异常字/重复按钮；技能老式翻页/纯文本/二级开关</td><td>顶栏同步告警 Popover + 工具页统一浅色卡片与更多工具入口 + 会话横向 Chip/一键直达工作区 + 技能全景条/Markdown/内联开关/Sheet 比对（<strong>已落地交付 · v0.0.1 / v0.0.2</strong>）</td></tr>
+          <tr><td><span class="badge b-purple">r4-6</span> 四工具扫描与 316MB 会话卡顿</td><td>未接入 Antigravity 与 Gemini/Claude 扩展命令；316MB 会话全量解析冻结主线程且首屏加载 2,149 条</td><td>四工具统一扫描分类 + 常驻 <code>SessionStore</code>（默认近 7 天活跃）+ 30ms 字节流尾窗预筛解析 + <code>LazyVStack</code> 虚拟化渲染（<strong>已落地 · Build 21</strong>）</td></tr>
+          <tr><td><span class="badge b-purple">r4-1</span> 客户端记录删除</td><td>撤销后的测试/旧设备长期滞留列表无法清理</td><td>新增 <code>DELETE /api/clients/{id}</code>（级联撤销并物理删除）与 <code>POST /api/clients/purge-revoked</code> 批量清理已撤销记录</td></tr>
+          <tr><td><span class="badge b-purple">r4-2</span> Session 懒加载/缓存/倒序</td><td>会话全盘急切解析 JSONL、无详情缓存、无分页与排序切换</td><td>建立 L1 内存 LRU（64 条）+ L2 SQLite 元数据/FTS5 缓存 + L3 服务端分页目录，默认倒序（<code>updated_at DESC</code>）并支持倒/正序切换</td></tr>
+          <tr><td><span class="badge b-purple">r4-3</span> Session 三模式删除</td><td>会话既无法从本机删除也无法从云端删除，删除后易被自动同步回传</td><td>支持仅删本机 / 仅删服务端（设 <code>cloud_excluded=1</code>）/ 双端同步删除（写 <code>tombstones</code> 墓碑并回收 CAS 孤儿块）</td></tr>
+          <tr><td><span class="badge b-purple">r4-4</span> 本地 HTTP / 非本机强制 HTTPS</td><td>本机 <code>127.0.0.1</code> 强制自签 HTTPS 导致浏览器反复证书告警</td><td>单端口 <code>8769</code> 首字节 <code>MSG_PEEK</code> 双协议复用：<code>localhost/127.0.0.1</code> 免证书告警支持 HTTP，非本机地址强制 HTTPS（308 / 426）</td></tr>
+          <tr><td><span class="badge b-purple">r4-5</span> 重启掉登录态</td><td>管理会话仅存进程内存且无 <code>Max-Age</code>，重启容器反复要密码</td><td>SQLite <code>admin_sessions</code> 持久化 + 7 天滑动续期 Cookie + <code>BroadcastChannel</code> 跨标签同步</td></tr>
+          <tr><td><span class="badge b-red">r3-1</span> 多端口冗余</td><td>拆成 8766 / 8768 / 8769 三端口，Docker 难用且靠端口假装安全</td><td>废除 8766 与 8768，全服务收敛至单一 <code>8769</code>（反代 443）+ 路径鉴权 + 可选 CIDR</td></tr>
+          <tr><td><span class="badge b-red">r3-2</span> 无全局配对标识</td><td>Mini 侧栏写死本机名，Server 无在线/已配对感知</td><td>双端全局常驻配对状态胶囊（4 态）+ Server 配对数角标 + 实时心跳时间</td></tr>
+          <tr><td><span class="badge b-red">r3-3</span> CLI 自签证书坑</td><td>外部 Node/Rust CLI 拒绝自签 HTTPS，换 Key 需反复停 CLI 改文件</td><td>主推 Mini 本机回环桥接（零证书坑 + 内存静默热切）+ 保留正规 TLS 直连模式</td></tr>
+          <tr><td><span class="badge b-red">r3-4</span> 备份后门泄密</td><td>前门网关拦密，后门自动备份却把原始会话明文传上服务端</td><td>默认客户端 <code>ChaCha20-Poly1305</code> E2EE 盲存 + 上传前本地隐私扫描提醒</td></tr>
+          <tr><td><span class="badge b-warn">r3-5</span> 协议转换边界模糊</td><td>混为一谈“鉴权替换”与“跨协议翻译”</td><td>明确区分「100% 原生认证转换 + 同协议透传」与「显式标注的跨协议适配器」</td></tr>
+          <tr><td><span class="badge b-warn">r3-6</span> 残留旧静态配对码</td><td>统一激活与旧静态共享码并存，安全与认知双混乱</td><td>彻底下线主流程静态共享备份码，全部统一为每设备独立可吊销凭据</td></tr>
+          <tr><td><span class="badge b-warn">r3-7</span> 轮换倒挂与考卷 UI</td><td>Sync 令牌无过期策略；网关 Key 轮换让用户手工点 5 步</td><td><code>tmk_</code> 与 <code>tmsync_</code> 同享 7 天静默自动轮换；UI 仅呈健康态与强制轮换</td></tr>
+          <tr><td><span class="badge b-warn">r3-8</span> Skill 基线 &amp; Monorepo</td><td>Skill 缺 <code>base_rev</code>；Monorepo 子项目揉成一团；管理口无密码</td><td>Skill/Session 统一乐观锁；工作区加 <code>subpath</code> 粒度；首次启动强制管理员认证</td></tr>
+          <tr><td><span class="badge b-ok">r2 遗留 9 项</span> P0/P1</td><td>8766 跨机断层、探针越界、无自动备份、FTS5 缺失、撤销设备污染计数、网关 KPI 混算等</td><td>全部在 <code>v0.0.1-r2/r3</code> 架构与交互原型中完成设计闭环并由 26 项契约回归锁定</td></tr>
+        </tbody>
+      </table>
+
+      <div class="grid-3">
+        <div class="box">
+          <strong>Phase 1 · 同步中心（Skill Hub）与双端对齐</strong>
+          服务端落地 <code>hub.html</code>（Skill Hub 卡片墙 + 云端会话 + CAS 概览）、<code>/api/backup/{overview,skills}</code>、清单 <code>title/category/summary</code> 与设备同步统计；客户端补齐技能一键入统一库、三模式删除、全范围自动备份与协议/版本统一。
+        </div>
+        <div class="box">
+          <strong>Phase 2 · 服务端 Web 控制台现代 UX 重整</strong>
+          Provider 顶部常驻搜索筛选工具栏、失焦收起 Popover 菜单、<code>privacy.html</code> 统一 <code>.app-shell</code> 并默认首屏呈现流量与拦截审计、全站删除二次确认与悬浮 Toast、设置页卡片化并下沉技术术语。
+        </div>
+        <div class="box">
+          <strong>Phase 3 · 客户端 macOS 现代视觉与高频打通</strong>
+          顶栏去重升级为同步与告警中心 Popover；开发工具统一浅色卡片、CLI 就绪上浮、清理重复按钮与更多工具入口；会话横向 Chip 筛选与一键直达绑定工作区；技能常驻 <code>SkillStore</code>、Markdown 预览、内联 4 工具开关与 Sheet 差异比对。
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+    if (window.self !== window.top) {
+      var tb = document.querySelector('.topbar');
+      if (tb) tb.style.display = 'none';
+    }
+  </script>
+</body>
+</html>
