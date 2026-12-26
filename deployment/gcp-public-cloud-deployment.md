@@ -82,9 +82,9 @@ chmod 0755 /etc/tracemason/certs /var/www/acme
 npm --prefix ./TraceMason-Service/web-src ci
 npm --prefix ./TraceMason-Service/web-src run build
 
-# 2. 打包运行期所需代码与静态构建产物（不打包 web-src/node_modules）
-tar -C ./TraceMason-Service \
-  --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
+# 2. 打包运行期所需代码与静态构建产物（macOS 务必加 COPYFILE_DISABLE=1 防止生成 ._* 资源分叉文件导致 Alembic 解析失败）
+COPYFILE_DISABLE=1 tar -C ./TraceMason-Service \
+  --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' --exclude='._*' \
   -czf /tmp/tracemason-service-deploy.tgz \
   VERSION README.md pyproject.toml uv.lock alembic.ini \
   src migrations contracts web

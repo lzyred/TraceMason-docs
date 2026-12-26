@@ -28,8 +28,8 @@
         },
         "TraceMasonOne": {
           "branch": "main",
-          "tag": "v0.0.6",
-          "commit": "7469534"
+          "tag": "v0.0.7",
+          "commit": "a8cc7c6"
         },
         "TraceMason-docs": {
           "branch": "release/v0.0.11",
@@ -43,9 +43,9 @@
         }
       },
       "artifacts": {
-        "marketplaceExtension": "TraceMason.tracemason-one@0.0.6",
-        "vsix": "tracemason-one-0.0.6-universal.vsix",
-        "vsixSha256": "cab982da203e5d23ad89d56856c75f4b8d379a43e6354e97bee4cc0a92e71ae4",
+        "marketplaceExtension": "TraceMason.tracemason-one@0.0.7",
+        "vsix": "tracemason-one-0.0.7-universal.vsix",
+        "vsixSha256": "21d6be70afcb659893523b3c178fbbdbbac6e8ba6ce2cdbb853af686df2ee587",
         "dockerImage": "tracemason:v0.0.11",
         "productionCloudUrl": "https://t.l2do.com",
         "legacyAppArchiveTag": "v0.0.7-legacy-final"

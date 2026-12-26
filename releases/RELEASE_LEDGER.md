@@ -3,7 +3,7 @@
 > **更新时间**：2026-12-26  
 > **活跃三仓（自 `v0.0.8` 起）**：`TraceMason-Service`、`TraceMasonOne`（主力 VS Code 官方商店客户端）、`TraceMason-docs`  
 > **退役归档仓**：`TraceMason-App`（原独立 macOS SwiftUI 客户端，已归档于 `v0.0.7-legacy-final`，不再发布新 DMG）  
-> **当前最新封板**：**`v0.0.11`**（服务端/文档 `v0.0.11` · 主力客户端 `TraceMasonOne v0.0.6`） · **历史封板基线**：`v0.0.10`、`v0.0.9`、`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
+> **当前最新封板**：**`v0.0.11`**（服务端/文档 `v0.0.11` · 主力客户端 `TraceMasonOne v0.0.7`） · **历史封板基线**：`v0.0.10`、`v0.0.9`、`v0.0.8`、`v0.0.7-fix-1`（`build 63`）、`v0.0.7`（`build 62`）、`v0.0.6-fix-1`（`build 61`）、`v0.0.6`（`build 60`）、`v0.0.5-fix-2`（`build 59`）、`v0.0.5-fix-1`（`build 58`）、`v0.0.5`（`build 57`）、`v0.0.4-fix-1`（`build 53`）、`v0.0.4`（`build 52`）、`v0.0.3`（`build 47`）、`v0.0.2`（`build 42`）、`v0.0.1`（`build 30`）
 
 ---
 
@@ -11,7 +11,7 @@
 
 | 发布 Tag | 冻结/维护分支 | 冻结时间 | `TraceMason-Service` | 客户端（`TraceMasonOne` / 旧 `TraceMason-App`） | `TraceMason-docs` | 核心产物 | 状态 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| **`v0.0.11`** | `release/v0.0.11` (`TraceMasonOne: main`) | `2026-12-26` | `05417d0` | **`TraceMasonOne v0.0.6`** (`7469534`，Universal VSIX 290 KB / 14 精简产物) | `release/v0.0.11`（见 `v0.0.11` Tag） | React 19 + OpenAPI 3.1 SDK + SSE 控制塔 SPA（`ADR-009`）+ 同步空间一等公民与 M:N 绑定/迁移/交换（`ADR-010` · Alembic `0003`）+ `TraceMasonOne v0.0.6` 严格 TS 5.8 / React 19 / 方案 A 零双侧栏 + 自包含 3 组×6 项左栏工作台 + `VSC-PERF-01` Worker/SQLite 持久化纳秒缓存 / MCP 2025-03-26 重塑（`ADR-011` · `sha256: cab982da...` · 64MB 冷启 `2.0ms` / Event Loop 最大卡顿 `11.0ms` / 128MB 真机握手 `33ms`）+ 零 Mock 跨仓对抗一致性审计 **31/31 GREEN**（Gate 14 + pre-commit-guard）+ GCP `https://t.l2do.com`（`339` 资产零丢失）+ 14/14 三仓封板 + 21/21 跨栈 + 38/38 运行时探针 | 已冻结（不可变） |
+| **`v0.0.11`** | `main` | `2026-12-26` | `05417d0` | **`TraceMasonOne v0.0.7`** (`a8cc7c6`，Universal VSIX 293 KB / 16 精简产物) | `main`（见 `v0.0.11` Tag） | React 19 + OpenAPI 3.1 SDK + SSE 控制塔 SPA（`ADR-009`）+ 同步空间一等公民与 M:N 绑定/迁移/交换（`ADR-010` · Alembic `0003`）+ `TraceMasonOne v0.0.7` 严格 TS 5.8 / React 19 / 右上角 `editor/title` 并排图标 + 左侧零双侧栏直达启动器 + 自包含 3 组×6 项左栏工作台 + `VSC-PERF-01` Worker/SQLite 持久化纳秒缓存 / MCP 2025-03-26 重塑（`ADR-011` · `sha256: 21d6be70...`）+ 零 Mock 跨仓对抗一致性审计 **31/31 GREEN**（Gate 14 + pre-commit-guard）+ GCP `https://t.l2do.com` + 14/14 三仓封板 + 21/21 跨栈 + 38/38 运行时探针 | 已冻结（不可变） |
 | **`v0.0.10`** | `release/v0.0.10` (`TraceMasonOne: main`) | `2026-12-21` | `f6131a0` | **`TraceMasonOne v0.0.5`** (`f51f514`，Universal VSIX 244 KB) | `release/v0.0.10`（见 `v0.0.10` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.5` (`sha256: 844cb655...`) + GCP `https://t.l2do.com` (`v0.0.10`) + OpenAPI 3.1.0 (`0.0.10`) + 13/13 三仓封板门禁 + 31/31 全栈探针 | 已冻结（不可变） |
 | **`v0.0.9`** | `release/v0.0.9` (`TraceMasonOne: main`) | `2026-12-20` | `517ae22` | **`TraceMasonOne v0.0.4`** (`a70b1f3`，零改直连兼容) | `release/v0.0.9`（见 `v0.0.9` Tag） | Docker `tracemason:v0.0.9-rc`（实构冷启 PASS）+ GCP `https://t.l2do.com` (`v0.0.9`) + OpenAPI 3.1.0 契约 + 13/13 企业架构审计 | 已冻结（不可变） |
 | **`v0.0.8`** | `release/v0.0.8` (`TraceMasonOne: main`) | `2026-12-19` | `34007c6` | **`TraceMasonOne v0.0.4`** (`a70b1f3`) · 旧 `TraceMason-App` 归档 `v0.0.7-legacy-final` (`ca049a5`) | `release/v0.0.8`（见 `v0.0.8` Tag） | VS Code Marketplace `TraceMason.tracemason-one@0.0.4` (Universal VSIX 228 KB) + GCP `https://t.l2do.com` (`v0.0.8`) | 已冻结（不可变） |
@@ -41,9 +41,9 @@
   3. **模型渠道两步向导与探测闭环**：5 模板选型卡（自定义全宽对称）+ 真实厂商推荐模型（`gpt-5.4` / `claude-sonnet-4-5` / `deepseek-chat` / `gemini-2.5-pro`）+ 密钥显隐与防自动填充 + 一键「保存并测试连通性」+ 探测抽屉上游模型搜索设默认与 401 就地换钥 + 全站 `noValidate` 双语行内校验。
   4. **主力客户端 `TraceMasonOne v0.0.6` 原生 TypeScript 旗舰重塑与方案 A 零双侧栏架构（`ADR-011` + `VSC-PERF-01` + Wave 4 多空间协议）**：彻底清零旧松散 JS 与冗余 Activity Bar 双侧栏，全仓重构为严格 TypeScript 5.8 + Biome + Vitest + esbuild/Vite 6 五层架构（`77/77` 模块 `≤ 600` 行、`0` `: any`、`13/13` `audit_vscode_extension --strict` PASS）；以底部单状态栏入口（点击直接打开工作台 + 悬停内联快捷链接）+ `showQuickPick` + `vscode.diff` 作为极简原生入口；自包含 React 19 + 100% `--vscode-*` 语义主题 Workbench 内置与 Web 控制塔 1:1 呼应的 3 组×6 项固定左栏导航（`开发工具/技能库`、`会话与接力/记忆审核`、`加密同步/设置`，零 `.top-tabs`、底部状态栏无裁切、移除冗余「返回代码」按钮、首屏 `!ready` 静谧骨架反假空态 + 显错重试、后台 Worker 线程 `catalogWarmup` 与 SQLite 持久化纳秒缓存 `sessionCatalogCache.v1` 彻底消除 600MB+ 大会话阻塞与 `UNRESPONSIVE`、规则提取去噪 + 1 键「全部忽略」）；SQLite 无损升级 Schema v4（`tool_calls` 归一化 `error_signature` + `memory_proposals`）与零依赖 MCP `2025-03-26` 5 工具引擎（附 `mcpStdio.js` 零停机垫片）。
 - **主力客户端（VS Code Marketplace Universal VSIX）**：
-  - 商店标识：`TraceMason.tracemason-one@0.0.6`
-  - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.6-universal.vsix`（`290K`，14 个纯净构建文件，0 原生二进制）
-  - SHA-256：`cab982da203e5d23ad89d56856c75f4b8d379a43e6354e97bee4cc0a92e71ae4`
+  - 商店标识：`TraceMason.tracemason-one@0.0.7`
+  - 本地包：`TraceMasonOne/packaging/dist/tracemason-one-0.0.7-universal.vsix`（`293K`，16 个纯净构建文件，0 原生二进制）
+  - SHA-256：`21d6be70afcb659893523b3c178fbbdbbac6e8ba6ce2cdbb853af686df2ee587`
 - **生产云端服务（GCP `https://t.l2do.com`）**：
   - 升级前在线热备：`/root/tracemason-backups/tracemason-pre-v011-w14.sqlite3`（`5.0M`, `0600`）
   - Alembic 平滑升级至 `0003_space_id_width_v011`（`providers=3`, `clients=1`, `sync_spaces=2`, `sync_versions=339` 零丢失，新进程 PID `620275` 0 报错）
