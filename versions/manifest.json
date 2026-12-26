@@ -2,13 +2,13 @@
   "product": "TraceMason",
   "release": "v0.0.11",
   "current": "v0.0.11",
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-26",
   "versions": [
     {
       "id": "v0.0.11",
       "label": "v0.0.11（当前版本 · 2026 底座三部曲完全收口：现代 Web 控制塔 SPA、同步空间一等公民与 M:N 治理 + TraceMasonOne v0.0.6 原生 TypeScript 重塑 · ADR-009/010/011）",
       "status": "current",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "gitBase": "v0.0.11",
       "prototypeUrl": "design/gemini-vision/index.html",
       "architectureUrl": "architecture.html",
@@ -18,18 +18,18 @@
         "同步空间一等公民化与 M:N 治理（ADR-010 · Alembic 0003）：128 位私有空间自动物化、空间↔设备多对多绑定、清空空间与单资产迁移、原子迁移/交换（冲突表 + E2EE 指纹校验 + 二次确认）与空间级 CAS 统计",
         "模型渠道两步向导与连通性探测：5 模板全宽自定义、真实厂商推荐模型、密钥显隐与防自动填充、保存并探测、上游模型搜索直填默认与 401 就地换钥",
         "主力客户端 TraceMasonOne v0.0.6 原生 TypeScript 重塑与方案 A 零双侧栏（ADR-011 · 13/13 严格 PASS 含 VSC-PERF-01）：彻底清零旧松散 JS 与冗余 Activity Bar 侧栏，全面切换严格 TS 5.8 + Biome + Vitest + esbuild/Vite 6（286 KB / 14 文件 Universal VSIX）、状态栏一键直达 + 悬停快捷操作 + QuickPick + Diff、自包含 React 19 --vscode-* Workbench（3 组×6 项固定左栏导航零顶部重复标签 + 首屏加载骨架反假空态 + Worker 线程与 SQLite 持久化纳秒缓存 64MB 冷启 2.1ms / Event Loop 最大卡顿 11.3ms / 128MB 真机握手 36ms + 规则去噪与一键全部忽略）、SQLite v4 error_signature 与 MCP 2025-03-26 5 工具",
-        "全量三仓验收与 GCP 实机上线：audit_cross_stack_and_hygiene 21/21 PASS（新增 V010-VSCODE-NATIVE-01）、probe_vscode_runtime_and_perf 7/7 PASS 并接入 Gate 06、audit_release_freeze 13/13 PASS、run_runtime_audit 38/38 CLEAN、真实 VS Code 1.151.1 Electron E2E 7/7 PASS、10,000 会话 FTS5 recall P99=9.07ms、Web+客户端全部 2× Retina 实图复检通过，GCP t.l2do.com 无损运行 Alembic 0003（339 资产 100% 保留）"
+        "全量三仓验收与零 Mock 对抗一致性守卫：新建 tracemason-adversarial-parity-audit 3 层 31 项零 Mock 实测门禁并全部转绿（31/31 PASS，覆盖协议/CLI 磁盘配置真相、真实 FastAPI 服务端↔客户端线缆契约与 Webview 6 页状态机/安全写锁，已接入 Gate 14 与 pre-commit-guard）、audit_cross_stack_and_hygiene 21/21 PASS、probe_vscode_runtime_and_perf 7/7 PASS、audit_release_freeze 14/14 PASS、run_runtime_audit 38/38 CLEAN、真实 VS Code 1.151.1 Electron E2E 7/7 PASS、10,000 会话 FTS5 recall P99=12.2ms、GCP t.l2do.com 无损运行 Alembic 0003（339 资产 100% 保留）"
       ],
       "repos": {
         "TraceMason-Service": {
           "branch": "release/v0.0.11",
           "tag": "v0.0.11",
-          "commit": "d3adce0"
+          "commit": "05417d0"
         },
         "TraceMasonOne": {
           "branch": "main",
           "tag": "v0.0.6",
-          "commit": "67eb4ff"
+          "commit": "7469534"
         },
         "TraceMason-docs": {
           "branch": "release/v0.0.11",
@@ -45,7 +45,7 @@
       "artifacts": {
         "marketplaceExtension": "TraceMason.tracemason-one@0.0.6",
         "vsix": "tracemason-one-0.0.6-universal.vsix",
-        "vsixSha256": "bfe98b7b1d68cc8c6ddbe2ec0089714d42c95feff7e304b49a3dc316dcda1a1f",
+        "vsixSha256": "cab982da203e5d23ad89d56856c75f4b8d379a43e6354e97bee4cc0a92e71ae4",
         "dockerImage": "tracemason:v0.0.11",
         "productionCloudUrl": "https://t.l2do.com",
         "legacyAppArchiveTag": "v0.0.7-legacy-final"
@@ -56,7 +56,7 @@
         "First-Class Sync Spaces & M:N Governance (ADR-010 · Alembic 0003): 128-char materialized private spaces, atomic device primary + mounted RO/RW bindings, space clear & single-asset transfer, preview+confirm migrate/swap with E2EE mismatch guardrails, and space-scoped CAS stats.",
         "Two-Step Provider Wizard & Probe UX: 5 presets (symmetrical full-width Custom), real vendor models, SecretInput toggle, Save & Probe, searchable upstream model discovery with Set-as-Default, and inline 401 key recovery.",
         "Flagship Native TypeScript TraceMasonOne v0.0.6 Rebuild & Option A Zero-Double-Sidebar (ADR-011 · 13/13 strict PASS incl. VSC-PERF-01): Eliminates all legacy loose JS and redundant Activity Bar double-sidebars; ships strict TS 5.8 + Biome + Vitest + esbuild/Vite 6 (286 KB / 14-file Universal VSIX), Status Bar 1-click Workbench entry + hover quick actions + QuickPick + DiffEditor, self-contained React 19 --vscode-* Workbench with 3-group × 6-item calm left nav rail (zero top-tabs, unclipped footer), anti-fake-empty loading skeleton + retry, off-thread Worker + persistent SQLite session catalog cache (2.1ms cold restart, 11.3ms max event-loop lag, 36ms Electron handshake under 128MB JSONL), refined rule detector + 1-click Dismiss All, SQLite v4 error_signature, and MCP 2025-03-26.",
-        "Full Triad Sign-Off & Lossless GCP Rollout: 21/21 cross-stack hygiene (incl. V010-VSCODE-NATIVE-01), 7/7 VS Code runtime & perf probe wired into freeze Gate 06, 38/38 full-stack runtime audit CLEAN, 13/13 triad freeze gates PASS, real VS Code 1.151.1 Electron E2E 7/7 PASS, 10k-session recall P99=9.07ms, all Retina PNGs verified, and GCP t.l2do.com upgraded cleanly to Alembic 0003 with 339/339 sync assets preserved."
+        "Full Triad Sign-Off & Zero-Mock Cross-Repo Adversarial Parity: Introduces permanent 3-tier tracemason-adversarial-parity-audit driven from 0/31 RED to 31/31 GREEN (real CLI config reality, live zero-mock FastAPI Service <-> TraceMasonOne wire contracts, and Webview 6-page state-machine/write-lock invariants, wired into freeze Gate 14 and pre-commit-guard), alongside 21/21 cross-stack hygiene, 7/7 VS Code runtime perf probes, 38/38 full-stack runtime audit CLEAN, 14/14 triad freeze gates PASS, real VS Code 1.151.1 Electron E2E 7/7 PASS, and lossless GCP Alembic 0003 rollout."
       ],
       "upgradeNotes": [
         "从 v0.0.10 升级至 v0.0.11 自动执行 Alembic 迁移 0002_space_bindings_v011 与 0003_space_id_width_v011，自动物化既有客户端的专属私有空间并保留 100% 既有账号、2FA、设备与同步资产（建议升级前按规范先做 SQLite 在线热备）。",
