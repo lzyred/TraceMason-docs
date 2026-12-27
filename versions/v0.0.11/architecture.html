@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason v0.0.11 · 个人 AI 控制塔现代 SPA、M:N 空间治理与 TraceMasonOne v0.0.6 定稿</title>
+  <title>TraceMason v0.0.11 · 个人 AI 控制塔现代 SPA、M:N 空间治理与 TraceMasonOne v0.0.8 定稿</title>
   <style>
     :root {
       --bg: #f6f8f7;
@@ -111,15 +111,15 @@
     <div class="topbar">
       <nav>
         <a href="../../index.html">← 统一文档门户</a>
-        <a href="../../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md">v0.0.3–v0.3.0 演进规范</a>
-        <a href="../../v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
-        <a href="../../sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
+        <a href="../../roadmap/v0.1.0-v0.3.0-architecture-roadmap.md">v0.0.3–v0.3.0 演进规范</a>
+        <a href="../../archive/pre-v0.0.8/v0.0.2-product-design-spec.html">v0.0.2 产品与设计总规范</a>
+        <a href="../../archive/pre-v0.0.8/sync-hub-ux-spec.html">Skill Hub 与 UX 规划</a>
         <a href="../../design/soul-and-craft-charter.md">灵魂与工程宪章</a>
         <a href="../../design/adr-005-direct-gateway-codex-migration-skills.md">ADR-005 永久不变量</a>
         <a href="../../design/adr-006-sync-space-visibility-acl.md">ADR-006 同步空间隔离</a>
         <a href="../../design/adr-007-portable-server-backup-and-mcp-takeover.md">ADR-007 便携迁云与插件接管</a>
         <a href="../../deployment/gcp-public-cloud-deployment.md">GCP 公有云部署</a>
-        <a href="design/gemini-vision/index.html">产品原型</a>
+        <a href="../../archive/pre-v0.0.8/design/gemini-vision/index.html">产品原型</a>
         <a href="../../versions/v0.0.7/architecture.html">对照 v0.0.7 封板</a>
         <a href="../../versions/v0.0.6/architecture.html">对照 v0.0.6 封板</a>
         <a href="../../versions/v0.0.10/architecture.html">对照 v0.0.10 封板</a>
@@ -130,20 +130,20 @@
         <a href="../../versions/v0.0.3/architecture.html">对照 v0.0.3 封板</a>
         <a href="../../versions/v0.0.2/architecture.html">对照 v0.0.2 封板</a>
         <a href="../../versions/v0.0.1-r5/architecture.html">对照 v0.0.1 封板</a>
-        <a href="../../delivery.html">九项源码映射</a>
+        <a href="../../archive/pre-v0.0.8/delivery.html">九项源码映射</a>
       </nav>
-      <span class="ver-pill">v0.0.11 + TraceMasonOne v0.0.6 定稿 · 2026-12-25</span>
+      <span class="ver-pill">v0.0.11 + TraceMasonOne v0.0.8 定稿 · 2026-12-25</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason <code>v0.0.11</code> · 现代 Web 控制塔 SPA（<code>ADR-009</code>）、M:N 空间治理（<code>ADR-010</code>）与 <code>TraceMasonOne v0.0.6</code> 多空间协议</h1>
+      <h1>TraceMason <code>v0.0.11</code> · 现代 Web 控制塔 SPA（<code>ADR-009</code>）、M:N 空间治理（<code>ADR-010</code>）与 <code>TraceMasonOne v0.0.8</code> 多空间协议</h1>
       <p>
-        本版完成 2026 前端与多空间治理全面升级：① <strong>现代控制塔 SPA（<code>ADR-009</code>）</strong>：基于 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React OpenAPI 3.1 SDK + 单一持久 SSE 实时事件流重塑 6 大控制台路由与 <code>⌘K</code> 全局命令面板（0 旧 <code>/api/*</code> 调用、0 <code>!important</code>、严苛 CSP）；② <strong>同步空间一等公民与 M:N 原子迁移交换（<code>ADR-010</code> · Alembic <code>0003</code>）</strong>：128 位私有专属空间自动物化、空间↔设备多对多绑定、清空空间与单资产迁移、强制预检与二次确认的迁移/交换、以及按空间统计 CAS 密文占用；③ <strong>模型渠道两步向导与探测闭环</strong>：5 模板全宽自定义、真实厂商模型、密钥显隐、保存并探测与 401 就地换钥；④ <strong>主力客户端 <code>TraceMasonOne v0.0.6</code> 多空间协议闭环</strong>：单条 ACL 403 与整机认证解耦、<code>?space_id=</code> &amp; <code>dedupe=0</code> 全链路透传、挂载只读独立标签以及迁移重绑后明文校验静默采纳（根除 409 风暴）。
+        本版完成 2026 前端与多空间治理全面升级：① <strong>现代控制塔 SPA（<code>ADR-009</code>）</strong>：基于 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React OpenAPI 3.1 SDK + 单一持久 SSE 实时事件流重塑 6 大控制台路由与 <code>⌘K</code> 全局命令面板（0 旧 <code>/api/*</code> 调用、0 <code>!important</code>、严苛 CSP）；② <strong>同步空间一等公民与 M:N 原子迁移交换（<code>ADR-010</code> · Alembic <code>0003</code>）</strong>：128 位私有专属空间自动物化、空间↔设备多对多绑定、清空空间与单资产迁移、强制预检与二次确认的迁移/交换、以及按空间统计 CAS 密文占用；③ <strong>模型渠道两步向导与探测闭环</strong>：5 模板全宽自定义、真实厂商模型、密钥显隐、保存并探测与 401 就地换钥；④ <strong>主力客户端 <code>TraceMasonOne v0.0.8</code> 多空间协议闭环</strong>：单条 ACL 403 与整机认证解耦、<code>?space_id=</code> &amp; <code>dedupe=0</code> 全链路透传、挂载只读独立标签以及迁移重绑后明文校验静默采纳（根除 409 风暴）。
       </p>
       <div class="hero-meta">
         <span class="hero-tag">Service v0.0.11 · React 19 SPA + OpenAPI 3.1 (78 /api/v1/*) + SSE</span>
         <span class="hero-tag">ADR-010 · M:N 空间绑定 + 原子迁移/交换/清空 + Alembic 0003</span>
-        <span class="hero-tag">TraceMasonOne v0.0.6 · 多空间同步协议 + 迁移零冲突采纳</span>
+        <span class="hero-tag">TraceMasonOne v0.0.8 · 多空间同步协议 + 迁移零冲突采纳</span>
         <span class="hero-tag">Web 32/32 UI + 21/21 人体工学 + 19/19 双语 0 告警 · 13/13 三仓封板全绿</span>
         <span class="hero-tag">GCP t.l2do.com 零丢失实机升级 · 339 同步资产 100% 保留</span>
       </div>
@@ -329,7 +329,7 @@
     <section id="sec-v003-upgrades" class="card">
       <h2>0A. <code>v0.0.3</code> 多类资产协议底座、Antigravity 三运行面与双端资产中心 <small>v0.0.3 新增核心章</small></h2>
       <p class="lead">
-        完整演进架构、2026 三家官方文档基线与 <code>v0.0.3</code>–<code>v0.3.0</code> 小版本路线见 <a href="../../roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md"><code>roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md</code></a>。
+        完整演进架构、2026 三家官方文档基线与 <code>v0.0.3</code>–<code>v0.3.0</code> 小版本路线见 <a href="../../roadmap/v0.1.0-v0.3.0-architecture-roadmap.md"><code>roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md</code></a>。
       </p>
       <div class="grid-2">
         <div class="box">
@@ -355,7 +355,7 @@
     <section id="sec-v002-upgrades" class="card">
       <h2>0. <code>v0.0.2</code> 核心架构演进总览（ADR-01 ~ ADR-03 &amp; D-01 ~ D-10） <small>v0.0.2 新增核心章</small></h2>
       <p class="lead">
-        完整产品与交互设计、数据库 Schema 演进、REST/Bridge JSON 契约与 12 项自动化验收矩阵详见 <a href="../../v0.0.2-product-design-spec.html"><code>v0.0.2-product-design-spec.html</code></a> 及 <a href="../../acceptance/v0.0.2-execution-plan.md"><code>v0.0.2-execution-plan.md</code></a>。
+        完整产品与交互设计、数据库 Schema 演进、REST/Bridge JSON 契约与 12 项自动化验收矩阵详见 <a href="../../archive/pre-v0.0.8/v0.0.2-product-design-spec.html"><code>v0.0.2-product-design-spec.html</code></a> 及 <a href="../../acceptance/v0.0.2-execution-plan.md"><code>v0.0.2-execution-plan.md</code></a>。
       </p>
       <div class="grid-2">
         <div class="box">
@@ -425,7 +425,7 @@
           <tr>
             <td><strong>Client Mini</strong></td>
             <td>侧栏写死本机名、全盘急切解析 JSONL、仅手工备份、无桥接</td>
-            <td><strong>Universal macOS 13.0+（<code>swiftc</code> <code>x86_64</code>+<code>arm64</code>）+ 独立 Rust <code>tracemason-config-editor</code> 进程</strong>：内置真流式 SSE <code>LocalBridgeServer</code>（<code>127.0.0.1:18769</code>）、<code>AppLifecycleDelegate</code> 菜单栏常驻、SQLite FTS5 索引、递归 <code>FSEventStream</code> 15s 自动备份队列与本机 AES-256-GCM 独立加密保险库（<code>vault.enc</code> + <code>0600 .vault.key</code>）</td>
+            <td><strong>Universal macOS 13.0+（<code>swiftc</code> <code>x86_64</code>+<code>arm64</code>）+ 独立 Rust <code>tracemason-config-editor</code> 进程</strong>：内置真流式 SSE <code>LocalBridgeServer</code>（<code>127.0.0.1直连服务端 (Direct HTTPS)</code>）、<code>AppLifecycleDelegate</code> 菜单栏常驻、SQLite FTS5 索引、递归 <code>FSEventStream</code> 15s 自动备份队列与本机 AES-256-GCM 独立加密保险库（<code>vault.enc</code> + <code>0600 .vault.key</code>）</td>
           </tr>
           <tr>
             <td><strong>安装与分发</strong></td>
@@ -462,7 +462,7 @@
           <text x="26" y="38" font-size="13.5" font-weight="700" fill="#0f3239">macOS 用户端（Client Mini + CLI）</text>
 
           <rect x="26" y="52" width="272" height="72" rx="8" fill="#e6f4f0" stroke="#0c6b58" stroke-width="1.5"/>
-          <text x="38" y="72" font-size="12" font-weight="700" fill="#0c6b58">Mini 真流式桥接（127.0.0.1:18769）</text>
+          <text x="38" y="72" font-size="12" font-weight="700" fill="#0c6b58">Mini 真流式桥接（127.0.0.1直连服务端 (Direct HTTPS)）</text>
           <text x="38" y="90" font-size="10.5" fill="#14282e">• /bridge/account/{id} 账号隔离 · 实时 SSE</text>
           <text x="38" y="106" font-size="10.5" fill="#14282e">• 内存热切 7 天 Key · 断连即时取消上游</text>
 
@@ -574,7 +574,7 @@
         <tbody>
           <tr>
             <td><strong>CLI 指向地址</strong></td>
-            <td>固定写入本机回环 <code>http://127.0.0.1:18769/bridge/account/{accountId}</code>（Codex 附 <code>/v1</code>；同平台多账号彻底隔离，Codex 原地保留 <code>model_provider</code> ID 零会话隔离）</td>
+            <td>固定写入本机回环 <code>http://127.0.0.1直连服务端 (Direct HTTPS)/bridge/account/{accountId}</code>（Codex 附 <code>/v1</code>；同平台多账号彻底隔离，Codex 原地保留 <code>model_provider</code> ID 零会话隔离）</td>
             <td>写入远端受信任 HTTPS 地址 <code>https://&lt;trusted-domain&gt;:8769/proxy/{account_id}</code></td>
           </tr>
           <tr>
@@ -794,7 +794,7 @@
     <section id="sec-synchub-ux" class="card">
       <h2>7. Sync Hub（Skill Hub）、双端对齐与现代 UX 架构 <small>v0.0.1-r5 新增核心章</small></h2>
       <p class="lead">
-        补齐服务端资产中心空白，消除客户端与服务端的 8 项能力/元数据割裂，并将双端交互体验从工程原型全面升级为主流现代设计。完整接口 JSON 样本、字段约束与 10 项验收断言详见专题规范 <a href="../../sync-hub-ux-spec.html"><code>sync-hub-ux-spec.html</code></a>。
+        补齐服务端资产中心空白，消除客户端与服务端的 8 项能力/元数据割裂，并将双端交互体验从工程原型全面升级为主流现代设计。完整接口 JSON 样本、字段约束与 10 项验收断言详见专题规范 <a href="../../archive/pre-v0.0.8/sync-hub-ux-spec.html"><code>sync-hub-ux-spec.html</code></a>。
       </p>
       <div class="grid-3">
         <div class="box">

@@ -358,7 +358,7 @@
 
     <div class="portal-right">
       <select id="ver-select" class="ver-select" aria-label="切换文档与原型版本"></select>
-      <a id="open-external" class="btn" href="design/gemini-vision/index.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+      <a id="open-external" class="btn" href="archive/pre-v0.0.8/design/gemini-vision/index.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
     </div>
   </header>
 
@@ -421,7 +421,7 @@
               <tr>
                 <td><strong>CLI 托管与零隔离</strong></td>
                 <td>直连 Server 端口，无自签证书处理，切换强制写 <code>custom</code> 隔离历史会话</td>
-                <td><strong>主推 Mini 本机回环桥接（127.0.0.1:18769）</strong>，零自签证书报错、内存静默热切 7 天凭据</td>
+                <td><strong>主推 Mini 本机回环桥接（127.0.0.1直连服务端 (Direct HTTPS)）</strong>，零自签证书报错、内存静默热切 7 天凭据</td>
                 <td><strong>真流式 SSE + <code>/bridge/account/{id}</code> 多账号隔离 + Codex 原地保留 <code>model_provider</code> ID（零 Session 隔离）</strong>；Claude Code 自动保留认证形态；Antigravity 本地无侵入治理</td>
               </tr>
               <tr>
@@ -472,18 +472,18 @@
         versions: [
           {
             id: 'v0.0.11',
-            label: 'v0.0.11（当前版本 · Web 控制塔现代 SPA、同步空间一等公民与 M:N 迁移交换、模型渠道两步向导与 TraceMasonOne v0.0.6 多空间协议 · ADR-009/010）',
+            label: 'v0.0.11（当前版本 · Web 控制塔现代 SPA、同步空间一等公民与 M:N 迁移交换、模型渠道两步向导与 TraceMasonOne v0.0.8 多空间协议 · ADR-009/010）',
             status: 'current',
             date: '2026-12-25',
             gitBase: 'v0.0.11',
-            prototypeUrl: 'design/gemini-vision/index.html',
+            prototypeUrl: 'archive/pre-v0.0.8/design/gemini-vision/index.html',
             architectureUrl: 'architecture.html',
-            summary: '完成个人 AI 控制塔 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React 强类型 OpenAPI 3.1 SDK + 单一 SSE 实时事件流现代 SPA 重构（ADR-009），并交付同步空间一等公民化、空间↔客户端 M:N 多对多绑定、原子迁移/交换/清空空间（ADR-010）、模型渠道两步向导与探测闭环，以及 TraceMasonOne v0.0.6 多空间同步协议与迁移零冲突采纳（Wave 1–4 全部 26 项闭环）。',
+            summary: '完成个人 AI 控制塔 React 19 + TypeScript + Vite 6 + Tailwind v4 + TanStack Router/Query + 零 React 强类型 OpenAPI 3.1 SDK + 单一 SSE 实时事件流现代 SPA 重构（ADR-009），并交付同步空间一等公民化、空间↔客户端 M:N 多对多绑定、原子迁移/交换/清空空间（ADR-010）、模型渠道两步向导与探测闭环，以及 TraceMasonOne v0.0.8 多空间同步协议与迁移零冲突采纳（Wave 1–4 全部 26 项闭环）。',
             highlights: [
               '现代 Web 控制塔 SPA（ADR-009）：6 大路由 0ms 切换、⌘K 命令面板、单一持久 SSE 实时事件流、零旧 /api/* 调用、OpenAPI 3.1 SDK 零漂移（78 /api/v1/* 路径）与多阶段无 Node 生产容器',
               '同步空间一等公民化与 M:N 治理（ADR-010 · Alembic 0003）：128 位私有空间自动物化、空间↔设备 M:N 绑定、清空空间与单资产迁移、原子迁移/交换（冲突明细表 + E2EE 校验 + 强制确认）与空间级 CAS 统计',
               '模型渠道两步向导与探测闭环：5 模板全宽自定义、真实厂商推荐模型、密码显隐、保存并测试、上游模型搜索直填默认与 401 就地换钥',
-              'TraceMasonOne v0.0.6 多空间协议闭环：单条 ACL 403 不锁整机同步、?space_id= & dedupe=0 全链路透传、挂载只读独立标识与空间迁移后明文摘要静默采纳（彻底根除 409 风暴）'
+              'TraceMasonOne v0.0.8 多空间协议闭环：单条 ACL 403 不锁整机同步、?space_id= & dedupe=0 全链路透传、挂载只读独立标识与空间迁移后明文摘要静默采纳（彻底根除 409 风暴）'
             ]
           },
           {
@@ -734,12 +734,12 @@
           { title: 'v0.0.7 产品设计规范：多客户端同步数据可见性隔离与空间治理', url: 'design/v0.0.7-sync-visibility-design.md', category: '规划' },
           { title: 'v0.0.7 锁定验收标准与安全攻击矩阵签收表', url: 'acceptance/v0.0.7-acceptance-criteria.md', category: '验收' },
           { title: 'ADR-005 永久架构不变量（直连网关 / Codex 托管迁移 / 技能矩阵）', url: 'design/adr-005-direct-gateway-codex-migration-skills.md', category: '规范' },
-          { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.0.3-v0.3.0-personal-agent-evolution-spec.md', category: '规划' },
+          { title: 'v0.0.3–v0.3.0 个人智能体认知总线演进架构与路线图', url: 'roadmap/v0.1.0-v0.3.0-architecture-roadmap.md', category: '规划' },
           { title: 'ADR-010 永久架构决策（同步空间一等公民、M:N 多设备绑定与原子迁移交换）', url: 'design/adr-010-sync-space-mn-bindings-and-migration.md', category: '规范' },
           { title: 'ADR-009 永久架构决策（Web Console 现代 SPA 控制塔 + OpenAPI SDK + SSE）', url: 'design/adr-009-web-console-modern-spa-openapi-sdk-sse.md', category: '规范' },
           { title: 'v0.0.11 产品与交互设计规范：个人 AI 控制塔与黑匣子 SPA', url: 'design/v0.0.11-web-console-modern-spa-design.md', category: '规划' },
           { title: 'v0.0.11 验收标准与对抗安全矩阵签收账本', url: 'acceptance/v0.0.11-acceptance-criteria.md', category: '验收' },
-          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.11 + TraceMasonOne v0.0.6）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
+          { title: '全仓已发布 Tag 版本总台账与产物校验（v0.0.1 ~ v0.0.11 + TraceMasonOne v0.0.8）', url: 'releases/RELEASE_LEDGER.md', category: '交付' },
           { title: 'v0.0.11 中英双语发布说明（Release Notes）', url: 'releases/v0.0.11-release-notes.md', category: '交付' },
           { title: 'v0.0.11 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.11-test-report.md', category: '验收' },
           { title: 'v0.0.11 正式封板签收报告（Release Sign-Off）', url: 'acceptance/v0.0.11-release-signoff.md', category: '验收' },
@@ -767,18 +767,18 @@
           { title: 'v0.0.3 中英双语发布说明（Release Notes）', url: 'releases/v0.0.3-release-notes.md', category: '交付' },
           { title: 'v0.0.3 自动化测试与全栈探针报告（Test Report）', url: 'acceptance/v0.0.3-test-report.md', category: '验收' },
           { title: 'v0.0.3 正式封板签收与双轨评审报告（Release Sign-Off）', url: 'acceptance/v0.0.3-release-signoff.md', category: '验收' },
-          { title: 'v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）', url: 'v0.0.2-product-design-spec.html', category: '规划' },
+          { title: 'v0.0.2 产品、架构与交互设计总规范（ADR-01..03 & D-01..D-10）', url: 'archive/pre-v0.0.8/v0.0.2-product-design-spec.html', category: '规划' },
           { title: 'v0.0.2 全量实施与交付执行计划（Phase 1 ~ Phase 4）', url: 'acceptance/v0.0.2-execution-plan.md', category: '规划' },
           { title: 'v0.0.2 缺陷排查与需求缺口台账（10 项全量分析）', url: 'acceptance/v0.0.2-defect-ledger.md', category: '治理' },
-          { title: 'v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划', url: 'sync-hub-ux-spec.html', category: '规划' },
-          { title: '工作交接总览', url: 'handoff.html', category: '治理' },
-          { title: '九项功能源码映射与验收清单', url: 'delivery.html', category: '交付' },
-          { title: '部署拓扑、Provider 预设与双端设置规范（v0.0.2）', url: 'deploy-settings-spec.html', category: '规范' },
-          { title: '设备身份、授权与设备指纹 Telemetry 规范（v0.0.2）', url: 'device-auth-spec.html', category: '规范' },
-          { title: 'CLI 零隔离接管与 Antigravity 边界规范（v0.0.2）', url: 'cli-takeover.html', category: '规范' },
-          { title: '模型网关透明代理与隐私审计规范（v0.0.2）', url: 'privacy-audit-spec.html', category: '规范' },
-          { title: '七天临时 Key 轮换状态表', url: 'rotation-spec.html', category: '规范' },
-          { title: '会话与技能同步、兼容筛选及 PreScan 闭环契约（v0.0.2）', url: 'session-skill-sync-spec.html', category: '规范' },
+          { title: 'v0.0.1-r5 Sync Hub（Skill Hub）、双端对齐与现代 UX 规划', url: 'archive/pre-v0.0.8/sync-hub-ux-spec.html', category: '规划' },
+          { title: '工作交接总览', url: 'archive/pre-v0.0.8/handoff.html', category: '治理' },
+          { title: '九项功能源码映射与验收清单', url: 'archive/pre-v0.0.8/delivery.html', category: '交付' },
+          { title: '部署拓扑、Provider 预设与双端设置规范（v0.0.2）', url: 'archive/pre-v0.0.8/deploy-settings-spec.html', category: '规范' },
+          { title: '设备身份、授权与设备指纹 Telemetry 规范（v0.0.2）', url: 'archive/pre-v0.0.8/device-auth-spec.html', category: '规范' },
+          { title: 'CLI 零隔离接管与 Antigravity 边界规范（v0.0.2）', url: 'archive/pre-v0.0.8/cli-takeover.html', category: '规范' },
+          { title: '模型网关透明代理与隐私审计规范（v0.0.2）', url: 'archive/pre-v0.0.8/privacy-audit-spec.html', category: '规范' },
+          { title: '七天临时 Key 轮换状态表', url: 'archive/pre-v0.0.8/rotation-spec.html', category: '规范' },
+          { title: '会话与技能同步、兼容筛选及 PreScan 闭环契约（v0.0.2）', url: 'archive/pre-v0.0.8/session-skill-sync-spec.html', category: '规范' },
           { title: '最终开发验收复核总表', url: 'acceptance/batch4_sync_and_final_review.md', category: '验收' },
           { title: 'v0.0.1 正式封板验收与 14 项自动化门禁签收报告', url: 'acceptance/v0.0.1-release-signoff.md', category: '验收' },
           { title: 'v0.0.2 中英双语发布说明（Release Notes）', url: 'releases/v0.0.2-release-notes.md', category: '交付' },

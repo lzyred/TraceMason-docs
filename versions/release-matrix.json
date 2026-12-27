@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "product": "TraceMason",
+  "baselineMilestone": "v0.0.x-final",
+  "updatedAt": "2026-12-26",
+  "trunkBranch": "main",
+  "components": {
+    "service": {
+      "repo": "TraceMason-Service",
+      "version": "0.0.11",
+      "tag": "v0.0.11",
+      "branch": "main",
+      "productionUrl": "https://t.l2do.com",
+      "openapiVersion": "3.1.0",
+      "openapiPaths": 80,
+      "controlPlaneApi": "/api/v1",
+      "commit": "fd14061"
+    },
+    "client": {
+      "repo": "TraceMasonOne",
+      "marketplaceId": "TraceMason.tracemason-one",
+      "version": "0.0.8",
+      "tag": "v0.0.8",
+      "branch": "main",
+      "vsixName": "tracemason-one-0.0.8-universal.vsix",
+      "vsixSha256": "6e581611c73203565fc5008e506c4d651a03a09a2ba3e0cfcb26423a77dc9983",
+      "mcpProtocol": "2025-03-26",
+      "builtinSeedSkills": [
+        "principal-output-gate"
+      ],
+      "commit": "1dcc3b7"
+    },
+    "docs": {
+      "repo": "TraceMason-docs",
+      "version": "0.0.11",
+      "tag": "v0.0.11",
+      "branch": "main"
+    },
+    "legacyApp": {
+      "repo": "TraceMason-App",
+      "status": "archived",
+      "archiveTag": "v0.0.7-legacy-final"
+    }
+  }
+}

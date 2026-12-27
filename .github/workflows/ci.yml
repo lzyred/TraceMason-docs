@@ -1,0 +1,26 @@
+name: CI · Docs Single-Source-of-Truth, Matrix & Link Integrity
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify-docs-truth:
+    name: Verify Release Matrix, Manifest, Ledger & HTML Links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Run standalone single-source-of-truth & snapshot hash check
+        run: npm test
