@@ -1,90 +1,81 @@
-# ADR-007：服务端可移植加密迁移包（`TMBAK1`）与 `TraceMasonOne` 原生 MCP 平滑接管
+# ADR-007：服务端可移植加密迁移包（`TMBAK1`）、原生 MCP 接管与内置种子技能机制
 
-- **Status / 状态**：Approved
-- **关联产品设计**：`TraceMason-docs/design/v0.0.8-server-migration-and-vscode-cutover-design.md`
-
----
-
-## 1. 现状与问题实证 (Context)
-
-1. `TraceMason-Service/accounts/service.py`（L217–L235）与 `TraceMason-Service/backup/asset_service.py`（L520–L571）均使用当前实例独享的 `/keys/master.key` 分别对上游账号凭据（`credential` / `extra_headers_blob`）及磁盘 CAS 分块（`nonce + AESGCM(master_key).encrypt(nonce, data, sha256)`）进行服务端封装加密。直接复制 `/data` 到拥有独立 `master.key` 的 GCP 实例会导致 `InvalidTag` 解密失败。
-2. `TraceMason-Service/http_api/admin_auth.py` 与 `TraceMason-Service/accounts/clients.py` 将环境强耦合的管理员密码哈希、Google Auth `totp_secret`、`cidr_mode`、`admin_sessions` 及旧设备会话/网关密钥与业务账号同存于 `accounts.sqlite3`，导致无法整库覆盖迁移。
-3. GCP 反代 `/etc/nginx/sites-available/t.l2do.com.conf` 配置 `client_max_body_size 32m`，而本地 `/data/cas` 实测达 `1,311.2 MB`（4,008 个活跃分块），单请求上传必然触发 `413 Request Entity Too Large`。
-4. 本地 `~/.codex/config.toml` 与 `~/.gemini/config/plugins/tracemason/mcp_config.json` 指向 `~/.tracemason/bin/tracemason-mcp`（软链至 `TraceMason Client Mini.app/Contents/MacOS/tracemason-mcp`），而 `TraceMasonOne/extension/src/core/configOps.js` 尚未提供旧 MCP 配置接管与失效服务端账号提醒。
+- **状态 (Status)**：`Accepted & Active`（`TraceMason-Service v0.0.11` + `TraceMasonOne v0.0.8` 现役强制执行）
+- **关联宪章**：[soul-and-craft-charter.md](soul-and-craft-charter.md)
+- **自动化门禁**：`audit_cross_stack_and_hygiene.py`（`ADR-007-SEED-ACTIVE`）、`TraceMason-Service/tests/integration/test_backup_v1_roundtrip.py`、`audit_transcript_adapter_parity.mjs`
 
 ---
 
-## 2. 数据模型与格式定义 (Schema & `TMBAK1` Format)
+## 1. 现状与背景实证 (Context)
 
-- **零破坏现有表结构**：不修改现有 SQLite 表结构，无破坏性 schema 变更。
-- **`TMBAK1` 单文件流式加密归档格式**：
-  - 头部（JSON + `\n` 前置或定长帧）：`magic = b'TMBAK1\x00\x01'` + `16B salt` + `4B kdf_iters (600000)` + `4B chunk_size (1 MiB)`；
-  - 派生 32B AEAD 密钥：`PBKDF2-HMAC-SHA256(passphrase, salt, 600000)`；
-  - 载荷：顺序流式 `AES-256-GCM` 加密帧（每帧 `12B nonce + 4B len + ciphertext + 16B tag`，AAD 绑定 `b'TMBAK1:' + frame_index + is_final`，防止帧重排、删帧或截断攻击），内层为标准 `tar.gz` 流，包含：
-    - `manifest.json`（格式版本、`scope`、导出时间、对象计数、非环境 `runtime_settings`、明文参考清单、各子文件 SHA-256）；
-    - `accounts.json`（已用源 `master.key` 解封的上游账号配置、API Key、自定义请求头与启停状态；**不含**旧 `probe`、`audit`、`checks`）；
-    - `privacy_policies.json`（`privacy.sqlite3` 的 `policies` 表）；
-    - `sync_spaces.json`（`accounts.sqlite3` 的 `sync_spaces` 表）；
-    - （仅 `scope=full`）`sync_catalog.json`（`versions`、`tombstones`、`chunk_refs`）与 `cas/<h[:2]>/<h[2:4]>/<h>.bin`（用源 `master.key` 解封后的原始上传载荷；客户端 `TME1` 密文块仍为端到端密文）。
+在本地单机与公有云实例（`https://t.l2do.com`）及多台开发机之间迁移演进时，需要解决 3 个跨环境工程问题：
+1. **跨 `master.key` 实例无法直接拷库**：服务端上游渠道密钥与磁盘 CAS 块均由当前实例独占的 `master.key`（AES-256-GCM）封装，且数据库内混存目标环境专属的管理员密码、Google Authenticator 2FA 密钥、CIDR 白名单与已配对设备会话，直接复制 SQLite/磁盘目录既无法解密又会冲掉目标端安全边界。
+2. **反向代理请求体体积限制**：公网 Nginx 默认限制单次请求体（如 `32 MiB`），包含数百兆 CAS 密文的全量迁移包必须支持有界分片流式上传与提交前预检。
+3. **跨客户端 MCP 配置接管与通用质量护栏跨机播种**：历史 CLI 配置中残留的旧外部 MCP 路径需无损原子切换至 `TraceMasonOne` 内置零依赖 `mcpStdio.cjs`；同时核心通用输出门禁技能（`principal-output-gate`）需随插件开箱内置并遵循「仅首次播种 + 云端优先防覆盖」规则参与多机 `TME1` 同步。
 
 ---
 
-## 3. 跨栈接口与协议契约 (API Contract)
+## 2. 数据模型与幂等迁移 (Data Model & Schema Migration)
 
-- **服务端管理 API（全部要求有效 Admin Cookie + CSRF + MFA）**：
-  - `POST /api/admin/backup/export`
-    - Body：`{"passphrase": "<>=12 chars>", "scope": "config" | "full"}`
-    - Response：`200 application/octet-stream`（流式输出 `.tmbak`，`Content-Disposition: attachment; filename="tracemason-backup-<scope>-<ts>.tmbak"`，`Cache-Control: no-store`）。
-  - `POST /api/admin/backup/import/init` → `200 {"upload_id", "part_size_bytes": 8388608, "free_bytes"}`
-  - `PUT /api/admin/backup/import/{upload_id}/part/{index}`（raw binary ≤ 8 MiB）→ `200 {"upload_id", "index", "size"}`
-  - `POST /api/admin/backup/import/{upload_id}/inspect`（`{"passphrase": "..."}`）→ `200 {"ok": true, "scope", "counts", "conflicts": [...], "excluded_env_items": [...], "estimated_bytes", "free_bytes", "disk_ok"}`；口令错或篡改返回 `400 backup_decrypt_failed`。
-  - `POST /api/admin/backup/import/{upload_id}/commit`（`{"passphrase": "...", "conflict_mode": "skip_existing" | "overwrite_accounts"}`）→ `200 {"ok": true, "imported": {...}, "skipped": {...}}`，完成后自动删除暂存文件。
-  - `DELETE /api/admin/backup/import/{upload_id}` → 清理暂存文件。
-- **服务端同构 CLI**：`python3 -m ops.server_backup {export|inspect|import} --data-dir ... --master-key-file ...`
-- **`TraceMasonOne` Webview 消息协议**：
-  - `heartbeat` 检测到 `revision` 变化时自动调用 `fetchDeviceState` 并更新本地受管线路；
-  - `inspectAllToolsLive` 新增 `staleServerAccountId` 检测字段；
-  - 新增 `takeoverNativeMcp` 消息，将 Codex 旧 `[mcp_servers.tracemason]` 与 Antigravity 旧 `~/.gemini/config/plugins/tracemason/mcp_config.json` 原子切向 `TraceMasonOne` 内置 `mcpStdio.js`。
+1. **`TMBAK1` 流式帧认证加密归档格式（`TraceMason-Service/src/tracemason_service/domains/backup/tmbak_codec.py`）**：
+   - 文件头：`b"TMBAK1\x00\x01"` + `16B salt` + `PBKDF2-HMAC-SHA256 (600,000 iterations)` + 分帧尺寸。
+   - 加密帧：每帧独立 `12B nonce + AES-256-GCM`，AAD 绑定帧序号与 `is_final` 终止位（防截断、防重排、防篡改），内层流式打包 `manifest.json`、`providers`（源端解封后重加密）、`privacy_policies`、`sync_spaces` 及可选 `scope="full"` 的 `sync_versions`/`sync_tombstones`/`sync_chunk_refs`/CAS 块（客户端 `TME1` 端到端密文全程保持零知识密文态）。
+2. **内置种子技能水合状态（`TraceMasonOne/extension/src/services/seedSkillService.ts`）**：
+   - 插件静态内置 `extension/resources/seed-skills/principal-output-gate/`（与工作区 `.agents/skills/principal-output-gate/` 保持 SHA-256 1:1 一致）。
+   - 在 `catalog.sqlite3` 的 `kv_meta`（`seedSkills.hydrated.v1`）记录一次性播种标记；若目标统一技能库目录已存在（例如已从云端拉取了用户演进版或本地已修改），或者已播种后被用户主动删除，均绝不强行覆盖或回写。
+
+---
+
+## 3. 接口与跨栈协议契约 (API & Protocol Contract)
+
+1. **服务端 `/api/v1/backups/*` 分片迁移契约（`domains/backup/router.py` & `web-src/src/features/settings/PortableBackupCard.tsx`）**：
+   - `POST /api/v1/backups/export`：校验管理员会话 + CSRF，流式输出 `.tmbak` 加密流（`Cache-Control: no-store`，`O(1)` 内存占用）。
+   - `POST /api/v1/backups/imports` → `PUT /api/v1/backups/imports/{upload_id}/parts/{index}`（`<= 8 MiB`/片，暂存于 `0700` `.backup-stage`）→ `POST /api/v1/backups/imports/{upload_id}/inspect`（Dry-Run 校验口令、磁盘余量、冲突列表与显式排除的环境安全项 `EXCLUDED_ENV_ITEMS`）→ `POST /api/v1/backups/imports/{upload_id}/commit`（支持 `Idempotency-Key`，用目标端 `master.key` 流式重封装落库）→ `DELETE /api/v1/backups/imports/{upload_id}`。
+2. **原生 MCP 接管与向后兼容垫片（`TraceMasonOne/extension/src/core/mcpTakeover.ts`）**：
+   - `takeoverNativeMcp` 原子扫描并迁移 Codex（`~/.codex/config.toml`）、Claude Code（`~/.claude.json`）、Antigravity（`~/.gemini/config/plugins/tracemason/mcp_config.json`）与 Gemini CLI 的 MCP 入口至 `globalStorageUri/mcp/mcpStdio.cjs`（同时落盘 3 行 `mcpStdio.js` 兼容垫片与恢复快照），杜绝双重复注册。
 
 ---
 
 ## 4. 安全与威胁模型 (Security & Threat Model)
 
-| 威胁向量 | 防护措施 |
+| 威胁向量 | 现役代码防御机制 | 预期结果 |
+| :--- | :--- | :--- |
+| **导入包覆盖目标端密码 / 2FA / CIDR / 设备令牌** | `domains/backup/service.py` 硬编码 `EXCLUDED_ENV_ITEMS`，导出与导入均严禁触碰 `auth_users`、`auth_credentials`、`auth_sessions`、`auth_security_policies`、`clients` 与网关/同步密钥表 | 目标实例安全边界 `100%` 原样保留 |
+| **篡改/截断 `.tmbak` 或路径穿越** | 帧级 AAD `AES-256-GCM` 验签 + `tar` 成员白名单与 64-hex 块哈希校验，禁止 `..`、绝对路径与软硬链接 | 任一字节异常即 `400 backup_decrypt_failed` 原子中止 |
+| **大归档导出/导入撑爆内存（OOM）** | `tmbak_codec.py` 与 `import_sync.py` 全程流式分块读写，禁止整包读入 `BytesIO` 或内存字典（`ARCH-STREAM-MEM-01`） | 百兆/GB 级归档恒定低内存通过 |
+| **插件升级覆盖用户已定制或云端同步的内置技能** | `seedSkillService.ts:ensureSeedSkillsHydrated` 严格检查目录存在性与 `kv_meta` 水合回执（`Seed-Once + Cloud-First`） | 本地定制与云端新版本 `100%` 零覆盖丢失 |
+
+---
+
+## 5. 模块拆分与代码卫生 (Module Decomposition <= 600 LOC)
+
+- `TraceMason-Service/src/tracemason_service/domains/backup/{router,schemas,service,tmbak_codec,import_sync}.py`：分片上传生命周期、`TMBAK1` 流式帧加解密与跨 `master.key` 重封装导入（每文件 `<= 600` LOC）。
+- `TraceMason-Service/web-src/src/features/settings/PortableBackupCard.tsx`：Web 控制塔导出与分片预检导入交互（`<= 600` LOC）。
+- `TraceMasonOne/extension/src/core/mcpTakeover.ts`：四工具 MCP 原子接管、去重与快照恢复（`<= 600` LOC）。
+- `TraceMasonOne/extension/src/services/seedSkillService.ts`：内置种子技能 `Seed-Once + Cloud-First` 水合服务（`<= 600` LOC）。
+
+---
+
+## 6. 升级兼容与回滚矩阵 (Compatibility & Rollback)
+
+| 场景 | 兼容与回滚保证 |
 | :--- | :--- |
-| **误覆盖目标端安全边界**（密码、2FA、CIDR、TLS、`public_base_url`） | 导出白名单硬编码排除全部环境表与文件；导入代码仅操作 `accounts`、`sync_spaces`、`policies`、`versions`/`tombstones`/`chunk_refs`/`cas` 与白名单非环境 `runtime_settings`，严禁 `UPDATE admin_settings` |
-| **迁移包被篡改/截断/帧重排** | `TMBAK1` 每帧使用 `AES-256-GCM` 并以帧序号与 `is_final` 标志作为 AAD；任一字节篡改、删尾或重排均触发 `InvalidTag` 并原子回滚 |
-| **弱口令离线爆破** | 强制口令长度 ≥ 12 字符 + `PBKDF2-HMAC-SHA256 (600,000)` + 16B 随机 Salt |
-| **归档路径穿越 / Zip Bomb** | 严格校验 `tar` 成员名（禁止 `..`、绝对路径、符号链接/硬链接、非白名单路径），分块哈希强校验 `HASH_RE`（64 位小写 hex） |
-| **大包导入打满磁盘或 OOM** | 导出与导入全程流式分块读写；导入前校验目标盘剩余空间（至少保留 256 MB 缓冲）；暂存目录放在 `data_dir/.backup-stage`（`0700`）并自动 30 分钟超时清理 |
-| **明文密钥泄露到日志/临时文件** | 绝不将口令、API Key、自定义请求头写入日志、异常信息或磁盘明文临时文件 |
+| **单机 Docker / 本地 `.data` 迁往公有云 GCP** | 源端纯只读导出 `.tmbak`；云端分片上传并通过 `inspect` 预览确认后原子导入，保留含 `private:<client_id>` 在内的全部空间拓扑 |
+| **MCP 接管一键回滚** | 接管前保存原始配置快照，支持在设置页或断开清理向导中无损恢复原配置文件 |
 
 ---
 
-## 5. 模块拆分与代码卫生 (Module Decomposition)
+## 7. 永久架构不变量 (Permanent Invariants)
 
-- `TraceMason-Service/ops/server_backup.py`（新增，预算 ≤ 550 LOC）：纯业务与 `TMBAK1` 加解密/流式打包/导入核心 + `__main__` CLI 入口，零 HTTP 依赖。
-- `TraceMason-Service/http_api/backup_admin.py`（新增，预算 ≤ 220 LOC）：薄 HTTP 路由层，负责鉴权、分片暂存生命周期与流式响应。
-- `TraceMason-Service/server.py`：仅注册路由（+10 行）。
-- `TraceMason-Service/web/settings.html` / `web/settings.js` / `web/i18n.js`：增量添加迁移卡片与双语词条，不引入任何 `!important` 或内联样式。
-- `TraceMasonOne/extension/src/core/configOps.js`、`controller.js`、`messageRouter.js`、`media/workbench-tools.js`、`media/workbench-memory.js`、`media/workbench-i18n.js`：增量收敛，保持每个模块 ≤ 800 LOC。
+1. **`INV-BACKUP-01`（环境安全边界硬隔离）**：`TMBAK1` 导出与导入在任何模式下均严禁包含或修改管理员认证、TOTP 2FA、CIDR 策略、设备配对及会话令牌。
+2. **`INV-BACKUP-02`（跨主密钥流式重封装与 Fail-Closed）**：跨实例导入必须流式解封并用目标端 `master.key` 重加密渠道密钥与 CAS 块；口令错误或帧篡改必须零脏写失败关闭。
+3. **`INV-BACKUP-03`（分片上传 + 预检确认 + 内置技能云端优先）**：Web 导入必须走 `<= 8 MiB` 分片上传与 `inspect` 预检确认；客户端内置种子技能必须遵循 `Seed-Once + Cloud-First` 绝不覆盖既有同名技能。
 
 ---
 
-## 6. 兼容性与回滚策略 (Rollback)
+## 8. 严禁反模式清单 (Anti-Pattern Reject List)
 
-- **向后兼容**：老客户端（`TraceMason Client Mini` 与 `TraceMasonOne`）连接升级后的服务端完全兼容。
-- **迁移回滚**：迁移过程对源端本地 Docker 为**纯只读导出**；本地保留 `.tmbak` 与 Docker Volume 7 天观察期，如云端发生任何异常只需重启本地容器并切回本地线路即可分钟级无损回滚。
-- **MCP 接管回滚**：`takeoverNativeMcp` 写入前落盘恢复快照，可原样恢复原有 `~/.codex/config.toml` 与 Antigravity 插件配置。
-
----
-
-## 7. 永久不变量与反模式红线 (Permanent Invariants & Anti-Patterns)
-
-- **`INV-BACKUP-01`（环境硬隔离不变量）**：服务端备份导出与导入在任何冲突模式下都**严禁**包含或修改 `admin_settings`、`admin_sessions`、`clients`、`gateway_keys`、`sync_keys`、`public_base_url` 与 `/data/tls`。
-- **`INV-BACKUP-02`（跨 `master.key` 零知识重封装不变量）**：跨实例导入必须用目标端 `master.key` 重加密 `accounts.credential`、`accounts.extra_headers_blob` 及全部 CAS 分块；任何错误口令或被篡改分帧必须 fail-closed（`400 backup_decrypt_failed`）且零脏写。
-- **`INV-BACKUP-03`（分片抗反代限流不变量）**：Web 端导入必须走分片上传（≤ 8 MiB/片）+ Dry-Run 预览确认，严禁单请求上传全量包体绕过确认直接覆盖。
-- **反模式禁止清单 (Anti-Pattern Reject List)**：
-  - 禁止在导入前将解密后的 `accounts.json` 或明文 API Key 落盘至 `/tmp`；
-  - 禁止在 `tar` 解包时调用未过滤路径的 `extractall()`；
-  - 禁止在 `TraceMasonOne` 接管 MCP 时同时保留旧 `[mcp_servers.tracemason]` 与新 `[mcp_servers.tracemason_memory]` 导致双重复注册。
+- 严禁在备份导入导出中将全量归档或全量 CAS 块一次性加载进内存（`BytesIO` / `dict[sha, bytes]`）或将明文密钥落盘 `/tmp`。
+- 严禁在 `tar` 解包中使用未校验成员路径的 `extractall()`。
+- 严禁在接管 MCP 时同时残留旧 `[mcp_servers.tracemason]` 与新 `[mcp_servers.tracemason_memory]` 双条目。
+- 严禁插件每次启动时无条件覆盖 `library/skills/principal-output-gate/` 冲掉用户本地修改或云端同步版本。

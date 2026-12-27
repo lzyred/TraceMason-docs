@@ -1,9 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "product": "TraceMason",
   "baselineMilestone": "v0.0.x-final",
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-27",
   "trunkBranch": "main",
+  "governance": {
+    "universalSkills": [
+      "principal-output-gate",
+      "enterprise-backend-architecture"
+    ],
+    "projectSkills": [
+      "tracemason-precode-spec",
+      "tracemason-vscode-architecture",
+      "tracemason-ui-craft",
+      "tracemason-verify-and-release"
+    ]
+  },
   "components": {
     "service": {
       "repo": "TraceMason-Service",
@@ -13,28 +25,44 @@
       "productionUrl": "https://t.l2do.com",
       "openapiVersion": "3.1.0",
       "openapiPaths": 80,
+      "openapiV1Paths": 78,
       "controlPlaneApi": "/api/v1",
-      "commit": "04e30eb"
+      "spaRoutes": 6,
+      "alembicHead": "0003_space_id_width_v011"
     },
     "client": {
       "repo": "TraceMasonOne",
       "marketplaceId": "TraceMason.tracemason-one",
       "version": "0.0.8",
       "tag": "v0.0.8",
+      "tagCommit": "1dcc3b7",
       "branch": "main",
+      "handwrittenModules": 78,
       "vsixName": "tracemason-one-0.0.8-universal.vsix",
-      "vsixSha256": "6e581611c73203565fc5008e506c4d651a03a09a2ba3e0cfcb26423a77dc9983",
+      "vsixPayloadFiles": 19,
+      "marketplaceVsixSha256": "6e581611c73203565fc5008e506c4d651a03a09a2ba3e0cfcb26423a77dc9983",
+      "scannerVersion": 6,
+      "sqliteSchemaVersion": 4,
       "mcpProtocol": "2025-03-26",
+      "mcpToolCount": 5,
       "builtinSeedSkills": [
         "principal-output-gate"
-      ],
-      "commit": "1dcc3b7"
+      ]
     },
     "docs": {
       "repo": "TraceMason-docs",
       "version": "0.0.11",
       "tag": "v0.0.11",
-      "branch": "main"
+      "branch": "main",
+      "activeAdrs": [
+        "ADR-005",
+        "ADR-006",
+        "ADR-007",
+        "ADR-008",
+        "ADR-009",
+        "ADR-010",
+        "ADR-011"
+      ]
     },
     "legacyApp": {
       "repo": "TraceMason-App",

@@ -9,7 +9,7 @@
 
 ```mermaid
 flowchart LR
-    Client["TraceMasonOne / TraceMason-App<br/>HTTPS 强制 + HMAC-SHA256 防重放签名 + TME1 E2EE"] -->|TLS 1.3 :443| CF["DNS / Cloudflare Proxy<br/>(建议 SSL/TLS: Full Strict)"]
+    Client["TraceMasonOne (VS Code) & Managed CLIs<br/>HTTPS 强制 + HMAC-SHA256 防重放签名 + TME1 E2EE"] -->|TLS 1.3 :443| CF["DNS / Cloudflare Proxy<br/>(建议 SSL/TLS: Full Strict)"]
     CF -->|TLS 1.3 :443| UFW["GCP VPC + UFW 防火墙<br/>仅放行 22 / 80 / 443"]
     UFW --> Nginx["Nginx 反向代理<br/>EC-384 Let's Encrypt 证书<br/>直连 IP 444 / TLS 握手丢弃<br/>CF Real-IP + 边缘限流"]
     Nginx -->|HTTP 127.0.0.1:8769<br/>X-Real-IP / X-Forwarded-Proto| App["TraceMason-Service<br/>systemd 非特权沙箱用户 tracemason<br/>Host 白名单 + 双层限流 + HMAC 验签 + 强制 TME1"]
