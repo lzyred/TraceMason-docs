@@ -14,7 +14,7 @@
       "openapiVersion": "3.1.0",
       "openapiPaths": 80,
       "controlPlaneApi": "/api/v1",
-      "commit": "fd14061"
+      "commit": "04e30eb"
     },
     "client": {
       "repo": "TraceMasonOne",
