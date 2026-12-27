@@ -30,9 +30,11 @@
   - [ADR-009 个人 AI 控制塔现代 React 19 SPA（OpenAPI SDK + 被动 SSE）](design/adr-009-web-console-modern-spa-openapi-sdk-sse.md)
   - [ADR-010 同步空间一等公民化、M:N 绑定与原子迁移交换](design/adr-010-sync-space-mn-bindings-and-migration.md)
   - [ADR-011 `TraceMasonOne` 严格 TS 5.8 五层架构、三端流式采集与 MCP 2025-03-26](design/adr-011-tracemason-one-ts-native-sdk-mcp.md)
+- **下一里程碑 Pre-Code 预锁契约（`v0.0.12` 底座收官 × `TraceMasonOne v0.0.9`）**：
+  - [`v0.0.12` 底座收官产品设计规范](design/v0.0.12-foundation-closure-design.md) · [ADR-012 协议桥接、4 协议 OTel 用量持久化与 Subagent 图谱](design/adr-012-protocol-bridge-otel-usage-subagent-graph.md) · [`v0.0.12` 预锁验收契约（`PRE-CODE LOCKED`）](acceptance/v0.0.12-acceptance-criteria.md)
 - **现役基线验收、发布与运维**：
   - [现役三仓统一基线验收契约](acceptance/v0.0.11-acceptance-criteria.md) · [双语发布说明](releases/v0.0.11-release-notes.md) · [版本总台账](releases/RELEASE_LEDGER.md)
-  - [`v0.1.0` – `v0.3.0` 架构演进路线图](roadmap/v0.1.0-v0.3.0-architecture-roadmap.md) · [GCP 公有云零信任部署与运维指南](deployment/gcp-public-cloud-deployment.md)
+  - [`v0.0.12` – `v0.3.0` 五平面完整架构演进蓝图](roadmap/v0.1.0-v0.3.0-architecture-roadmap.md) · [GCP 公有云零信任部署与运维指南](deployment/gcp-public-cloud-deployment.md)
 - **可视化静态门户与历史归档**：
   - [统一文档门户 `index.html`](index.html) · [现役架构全景 `architecture.html`](architecture.html) · [只读历史归档 `archive/`](archive/)
 

@@ -55,7 +55,17 @@ const rootHtmls = fs.readdirSync(docsRoot).filter((n) => n.endsWith(".html")).so
 assert.deepEqual(rootHtmls, ["architecture.html", "index.html"], `Unexpected root HTMLs: ${rootHtmls}`);
 
 const activeAcceptance = fs.readdirSync(path.join(docsRoot, "acceptance")).sort();
-assert.deepEqual(activeAcceptance, ["v0.0.11-acceptance-criteria.md"], `Historical clutter in acceptance/: ${activeAcceptance}`);
+assert.ok(
+  activeAcceptance.includes(`v${srv.version}-acceptance-criteria.md`),
+  `acceptance/ must contain current baseline v${srv.version}-acceptance-criteria.md`,
+);
+for (const fn of activeAcceptance) {
+  assert.match(
+    fn,
+    /^v(?:0\.0\.1[1-9]|0\.[1-9]\.\d+|[1-9]\.\d+\.\d+)-acceptance-criteria\.md$/,
+    `Historical clutter or invalid filename in acceptance/: ${fn}`,
+  );
+}
 
 const activeReleases = fs.readdirSync(path.join(docsRoot, "releases")).sort();
 assert.deepEqual(activeReleases, ["RELEASE_LEDGER.md", "v0.0.11-release-notes.md"], `Historical clutter in releases/: ${activeReleases}`);
@@ -63,7 +73,7 @@ assert.deepEqual(activeReleases, ["RELEASE_LEDGER.md", "v0.0.11-release-notes.md
 const activeVersions = fs.readdirSync(path.join(docsRoot, "versions")).sort();
 assert.deepEqual(activeVersions, ["manifest.json", "release-matrix.json"], `Historical snapshot folders left in active versions/: ${activeVersions}`);
 
-const expectedDesign = [
+const requiredCanonicalDesign = [
   "adr-005-direct-gateway-codex-migration-skills.md",
   "adr-006-sync-space-visibility-acl.md",
   "adr-007-portable-server-backup-and-mcp-takeover.md",
@@ -74,7 +84,17 @@ const expectedDesign = [
   "soul-and-craft-charter.md",
 ];
 const activeDesign = fs.readdirSync(path.join(docsRoot, "design")).sort();
-assert.deepEqual(activeDesign, expectedDesign, `Unexpected transition drafts in active design/: ${activeDesign}`);
+for (const reqFn of requiredCanonicalDesign) {
+  assert.ok(activeDesign.includes(reqFn), `Missing required canonical design doc: ${reqFn}`);
+}
+for (const fn of activeDesign) {
+  if (requiredCanonicalDesign.includes(fn)) continue;
+  assert.match(
+    fn,
+    /^(?:adr-(?:01[2-9]|0[2-9]\d|[1-9]\d{2})-[a-z0-9-]+\.md|v(?:0\.0\.1[2-9]|0\.[1-9]\.\d+|[1-9]\.\d+\.\d+)-[a-z0-9-]+-design\.md)$/,
+    `Unexpected historical transition draft in active design/: ${fn}`,
+  );
+}
 
 // 3. Semantic metric parity across README, Ledger, Release Notes, Acceptance & Portals
 for (const [label, doc] of [
@@ -93,9 +113,11 @@ assert.ok(relNotes.includes(cli.marketplaceVsixSha256), "Release notes must cite
 const mdLinkRe = /\[[^\]]+\]\(([^)]+)\)/g;
 const htmlLinkRe = /(?:href|src)="([^"]+)"/g;
 
+let activeDocCount = 0;
 for (const file of walkActive(docsRoot)) {
   const rel = path.relative(docsRoot, file);
-  if (!/\.(?:md|html|json)$/.test(file) || rel === "package-lock.json") continue;
+  if (!/\.(?:md|html|json)$/.test(file) || rel === "package-lock.json" || rel === "package.json") continue;
+  activeDocCount += 1;
   const text = fs.readFileSync(file, "utf8");
 
   if (rel !== "AGENTS.md" && rel !== "CLAUDE.md") {
@@ -129,5 +151,5 @@ for (const file of walkActive(docsRoot)) {
 }
 
 console.log(
-  `[docs-truth] PASS — 18 active canonical docs verified (Service v${srv.version} [${srv.openapiPaths} paths] + TraceMasonOne v${cli.version} [${cli.handwrittenModules} modules], 0 broken links, 0 residue).`,
+  `[docs-truth] PASS — ${activeDocCount} active canonical & pre-code docs verified (Service v${srv.version} [${srv.openapiPaths} paths] + TraceMasonOne v${cli.version} [${cli.handwrittenModules} modules], 0 broken links, 0 residue).`,
 );
