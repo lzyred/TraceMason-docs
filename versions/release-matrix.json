@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "product": "TraceMason",
-  "baselineMilestone": "v0.0.x-final",
+  "baselineMilestone": "v0.0.x-foundation-closure",
   "updatedAt": "2026-12-27",
   "trunkBranch": "main",
   "governance": {
@@ -19,8 +19,8 @@
   "components": {
     "service": {
       "repo": "TraceMason-Service",
-      "version": "0.0.11",
-      "tag": "v0.0.11",
+      "version": "0.0.12",
+      "tag": "v0.0.12",
       "branch": "main",
       "productionUrl": "https://t.l2do.com",
       "openapiVersion": "3.1.0",
@@ -28,21 +28,21 @@
       "openapiV1Paths": 78,
       "controlPlaneApi": "/api/v1",
       "spaRoutes": 6,
-      "alembicHead": "0003_space_id_width_v011"
+      "alembicHead": "0004_gateway_usage_v012"
     },
     "client": {
       "repo": "TraceMasonOne",
       "marketplaceId": "TraceMason.tracemason-one",
-      "version": "0.0.8",
-      "tag": "v0.0.8",
-      "tagCommit": "1dcc3b7",
+      "version": "0.0.9",
+      "tag": "v0.0.9",
+      "tagCommit": "d3f237d",
       "branch": "main",
-      "handwrittenModules": 78,
-      "vsixName": "tracemason-one-0.0.8-universal.vsix",
+      "handwrittenModules": 81,
+      "vsixName": "tracemason-one-0.0.9-universal.vsix",
       "vsixPayloadFiles": 19,
-      "marketplaceVsixSha256": "6e581611c73203565fc5008e506c4d651a03a09a2ba3e0cfcb26423a77dc9983",
-      "scannerVersion": 6,
-      "sqliteSchemaVersion": 4,
+      "marketplaceVsixSha256": "a019791f4d290919f1a65b6ac357d07deadc1ca4ff86481e96034016e0479eab",
+      "scannerVersion": 7,
+      "sqliteSchemaVersion": 5,
       "mcpProtocol": "2025-03-26",
       "mcpToolCount": 5,
       "builtinSeedSkills": [
@@ -51,8 +51,8 @@
     },
     "docs": {
       "repo": "TraceMason-docs",
-      "version": "0.0.11",
-      "tag": "v0.0.11",
+      "version": "0.0.12",
+      "tag": "v0.0.12",
       "branch": "main",
       "activeAdrs": [
         "ADR-005",
@@ -61,7 +61,8 @@
         "ADR-008",
         "ADR-009",
         "ADR-010",
-        "ADR-011"
+        "ADR-011",
+        "ADR-012"
       ]
     },
     "legacyApp": {

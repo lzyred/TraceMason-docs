@@ -1,6 +1,6 @@
 # ADR-012：网关 `Responses ⇄ Chat Completions` 流式协议桥接、4 协议零拷贝 OTel 用量持久化、Subagent 因果图谱与作用域规则契约
 
-- **状态 (Status)**：`Proposed`（目标交付基线：`TraceMason-Service v0.0.12` × `TraceMasonOne v0.0.9`）
+- **状态 (Status)**：`Accepted & Active`（`TraceMason-Service v0.0.12` × `TraceMasonOne v0.0.9`）
 - **关联产品设计与前置 ADR**：[v0.0.12-foundation-closure-design.md](v0.0.12-foundation-closure-design.md) · [ADR-005](adr-005-direct-gateway-codex-migration-skills.md) · [ADR-008](adr-008-enterprise-api-v1-dual-storage-architecture.md) · [ADR-009](adr-009-web-console-modern-spa-openapi-sdk-sse.md) · [ADR-011](adr-011-tracemason-one-ts-native-sdk-mcp.md)
 - **验收契约**：[v0.0.12-acceptance-criteria.md](../acceptance/v0.0.12-acceptance-criteria.md)
 
@@ -27,7 +27,7 @@
 
 ### 2.1 服务端 Alembic `0004`（`privacy_records` 网关用量扩展）
 
-新增迁移脚本 `TraceMason-Service/migrations/versions/0004_gateway_usage_v012.py` (`[NEW]`, `down_revision = '0003_space_id_width_v011'`)，通过 `op.batch_alter_table('privacy_records')` 同步兼容 SQLite 与 PostgreSQL 17，在 `TraceMason-Service/src/tracemason_service/adapters/db/models.py` 的 `PrivacyRecordRow` 上幂等新增 9 列：
+新增迁移脚本 `TraceMason-Service/migrations/versions/0004_gateway_usage_v012.py`（`down_revision = '0003_space_id_width_v011'`），通过 `op.batch_alter_table('privacy_records')` 同步兼容 SQLite 与 PostgreSQL 17，在 `TraceMason-Service/src/tracemason_service/adapters/db/models.py` 的 `PrivacyRecordRow` 上幂等新增 9 列：
 
 | 列名 | 类型与约束 | 默认值 | 语义说明 |
 | :--- | :--- | :---: | :--- |
@@ -54,7 +54,7 @@
 
 ### 3.1 `Responses ⇄ Chat Completions` 流式协议桥接状态机
 
-当 `proxy_router.py` 接收到目标相对路径为 `/v1/responses` 或 `/responses` 的 `POST` 请求，且目标渠道 `account['protocol'] == 'chat_completions'` 时，交由纯函数转换器 `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_chat_bridge.py` (`[NEW]`) 处理：
+当 `proxy_router.py` 接收到目标相对路径为 `/v1/responses` 或 `/responses` 的 `POST` 请求，且目标渠道 `account['protocol'] == 'chat_completions'` 时，交由纯函数请求转换器 `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_chat_bridge.py` 与响应状态机 `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_stream_translator.py` 协同处理：
 
 1. **有状态历史显式防呆**：若请求 JSON 包含非空 `previous_response_id`，因无状态 `chat_completions` 上游不保存会话树，立即返回 RFC 9457 `400 unsupported_stateful_response_id`（提示客户端发送完整消息上下文），严禁静默丢弃前序上下文。
 2. **请求体映射（Responses → Chat Completions）**：
@@ -72,28 +72,28 @@
 ### 3.2 DeepSeek 双预设与 Claude Code 5 层模型变量原子同步
 
 1. **服务端双预设**：在 `profiles.py`、`ProviderStepPicker.tsx` 与 `TraceMason-Service/web-src/src/features/providers/providerValidation.ts` 中新增 `deepseek_anthropic` 渠道类型（`base_url: "https://api.deepseek.com/anthropic"`, `protocol: "messages"`, `auth_type: "x_api_key"`, 默认模型 `"deepseek-chat"`），保留原有 `deepseek`（`protocol: "chat_completions"`）服务于 Codex（经桥接）及通用 Chat 客户端。
-2. **Claude Code 5 层模型环境变量同步**：抽离 `TraceMasonOne/extension/src/core/claudeEnvSync.ts` (`[NEW]`) 由 `routeService.ts` 调用：
+2. **Claude Code 5 层模型环境变量同步**：抽离 `TraceMasonOne/extension/src/core/claudeEnvSync.ts` 由 `routeService.ts` 调用：
    - 切换至托管或自定义模型 `M` 时，同步写入 `settings.model = M` 及 `settings.env` 下的 `ANTHROPIC_MODEL = M`、`ANTHROPIC_SMALL_FAST_MODEL = M`、`ANTHROPIC_DEFAULT_HAIKU_MODEL = M`、`ANTHROPIC_DEFAULT_SONNET_MODEL = M`、`ANTHROPIC_DEFAULT_OPUS_MODEL = M`；
    - 切回 `subscription` 官方订阅模式时，原子移除上述全部托管键名，恢复纯净官方登录态。
 
 ### 3.3 4 协议零拷贝 `sse_usage_tap.py` 与 `/api/v1/privacy/records` 契约扩充
 
-新增 `TraceMason-Service/src/tracemason_service/adapters/upstream/sse_usage_tap.py` (`[NEW]`)：
+新增 `TraceMason-Service/src/tracemason_service/adapters/upstream/sse_usage_tap.py`：
 - 在 `proxy_router.py` 的 `_body_iter()` 中对每个原始 `bytes` 分片做行级滑动观察（行缓冲上限 `64 KiB`，绝不拼接整包响应），同时支持非流式 JSON 响应解析，统一归一化 4 类协议字段：
   1. **OpenAI Responses**：`response.completed` 事件内 `response.usage.{input_tokens, output_tokens, input_tokens_details.cached_tokens, output_tokens_details.reasoning_tokens}`。
   2. **OpenAI / DeepSeek Chat Completions**：终态 chunk `usage.{prompt_tokens, completion_tokens}`；缓存读优先取 `prompt_cache_hit_tokens`（DeepSeek 原生字段），回退 `prompt_tokens_details.cached_tokens`；推理取 `completion_tokens_details.reasoning_tokens`。
   3. **Anthropic Messages**：合并 `message_start.message.usage.{input_tokens, cache_read_input_tokens, cache_creation_input_tokens}` 与 `message_delta.usage.output_tokens`（总输入归一化为非缓存输入 + 缓存读命中，确保 `cache_read_tokens <= input_tokens` 比例恒在 `[0, 100%]`）。
   4. **Gemini GenerateContent**：`usageMetadata.{promptTokenCount, candidatesTokenCount, cachedContentTokenCount, thoughtsTokenCount}`。
-- 流结束 `finally` 块调用 `TraceMason-Service/src/tracemason_service/domains/privacy/usage_metrics.py` (`[NEW]`) 一次性更新 `PrivacyRecordRow` 的终态与 9 项指标，并发射带真实 Token 的 OTel GenAI Span；`/api/v1/privacy/records` 与详情响应向后兼容新增上述只读字段（路径总数保持 `80` 条不变，同步刷新 `contracts/openapi.v1.json` 与 `web-src/src/api/schema.gen.ts`）。
+- 流结束 `finally` 块调用 `TraceMason-Service/src/tracemason_service/domains/privacy/usage_metrics.py` 一次性更新 `PrivacyRecordRow` 的终态与 9 项指标，并发射带真实 Token 的 OTel GenAI Span；`/api/v1/privacy/records` 与详情响应向后兼容新增上述只读字段（路径总数保持 `80` 条不变，同步刷新 `contracts/openapi.v1.json` 与 `web-src/src/sdk/schema.gen.ts`）。
 
 ### 3.4 Subagent 父子图谱、原生 Memory 索引与作用域规则契约
 
-1. **三端 Subagent 因果提取**（`TraceMasonOne/extension/src/core/subagentGraph.ts` `[NEW]`）：
+1. **三端 Subagent 因果提取**（`TraceMasonOne/extension/src/core/subagentGraph.ts`）：
    - **Claude Code**：识别 `~/.claude/projects/<proj>/<parentSessionId>/subagents/agent-<subId>.jsonl`，赋值 `parent_thread_id = <parentSessionId>`、`thread_id = <parentSessionId>:sub:<subId>`、`agent_role = "subagent"`。
    - **Codex**：解析 `session_meta` 中 `payload.parent_id` 或 `payload.source.subagent`，保留子会话入库并绑定 `parent_thread_id`（若仅标记 `subagent` 无显式父 ID 则标 `agent_role = "subagent"` 并置于折叠子代理标记下）。
    - **Antigravity**：移除 `nesting_depth > 0` 的跳过逻辑，从 `conversation_summaries.db` 或轨迹元数据提取父关联与 `agent_role = "subagent"`。
-   - **列表与检索语义**：`TraceMasonOne/extension/src/core/catalogEventRepo.ts` 的 `listThreads()` 默认过滤 `parent_thread_id = '' AND agent_role != 'subagent'` 并附带 `subagentCount` 聚合计数；`searchRecall()`、`inspectEvent()` 与 `tool_calls` 错误指纹查询跨主/子会话全量检索。
-2. **单工具原生 Memory 只读入库**（`TraceMasonOne/extension/src/core/nativeMemoryScanner.ts` `[NEW]`）：增量扫描 `~/.claude/projects/*/memory/*.md` 与 `~/.codex/memories*` 文本资产（经 `prescan.ts` 脱敏），以 `role = "memory"`、`agent_role = "native_memory"` 写入 `events` / `events_fts`，使单工具历史记忆立即可被 `tm_recall` 全文召回。
+   - **列表与检索语义**：`TraceMasonOne/extension/src/core/catalogEventRepo.ts` 的 `listThreadsPaged()` 默认过滤 `parent_thread_id = '' AND agent_role = ''` 并附带 `subagentCount` 聚合计数；`searchRecall()`、`inspectEvent()` 与 `tool_calls` 错误指纹查询跨主/子会话全量检索。
+2. **单工具原生 Memory 只读入库**（`TraceMasonOne/extension/src/core/nativeMemoryScanner.ts`）：增量扫描 `~/.claude/projects/*/memory/*.md` 与 `~/.codex/memories*` 文本资产（经 `prescan.ts` 脱敏），以 `role = "memory"`、`agent_role = "native_memory"` 写入 `events` / `events_fts`，使单工具历史记忆立即可被 `tm_recall` 全文召回。
 3. **作用域规则写入契约**（`proposalService.ts`）：`appendOrReplaceRuleBlock` 新增必填 `pathScope` 参数（校验为合法相对 Glob、拒绝空值/`..`/绝对路径与多行注入）及祈使句长度下限校验，生成的受管规则块统一携带静态 `paths:` 头部（`0` 时间戳），同时移除 `codexAdapter.ts` 中基于粗糙对话抱怨正则自动拼接无作用域规则草稿的路径。
 
 ---
@@ -114,15 +114,16 @@
 
 现役临近 `600` LOC 红线的模块（服务端 `domains/privacy/repository.py` 现 `586` LOC；客户端 `core/agyGeminiAdapter.ts` 现 `596` LOC、`services/toolInspectService.ts` 现 `577` LOC、`core/codexAdapter.ts` 现 `549` LOC、`services/routeService.ts` 现 `542` LOC）严禁直接堆叠新逻辑，按职责高内聚拆分为以下模块（全部严格 `<= 580` LOC）：
 
-| 仓库与模块路径 | 状态 | 职责边界 | 目标 LOC 上限 |
+| 仓库与模块路径 | 状态 | 职责边界 | 实测 LOC |
 | :--- | :---: | :--- | :---: |
-| `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_chat_bridge.py` (`[NEW]`) | 新增 | OpenAI `Responses ⇄ Chat Completions` 请求映射、有状态 `previous_response_id` 拦截与流式/非流式响应转换状态机 | `<= 380` LOC |
-| `TraceMason-Service/src/tracemason_service/adapters/upstream/sse_usage_tap.py` (`[NEW]`) | 新增 | 4 协议有界行缓冲零拷贝 Token / Cache / Reasoning 提取器 | `<= 220` LOC |
-| `TraceMason-Service/src/tracemason_service/domains/privacy/usage_metrics.py` (`[NEW]`) | 新增 | `PrivacyRecordRow` 网关终态用量持久化与聚合查询辅助（保持 `domains/privacy/repository.py` `<= 585` LOC） | `<= 180` LOC |
-| `TraceMason-Service/migrations/versions/0004_gateway_usage_v012.py` (`[NEW]`) | 新增 | `privacy_records` 9 列双方言幂等升降级迁移 | `<= 110` LOC |
-| `TraceMasonOne/extension/src/core/subagentGraph.ts` (`[NEW]`) | 新增 | 三端（Claude / Codex / Antigravity）Subagent 父子标识解析与 `subagentCount` 归并辅助（保持 `agyGeminiAdapter.ts` `<= 585` LOC） | `<= 210` LOC |
-| `TraceMasonOne/extension/src/core/nativeMemoryScanner.ts` (`[NEW]`) | 新增 | Claude / Codex 单工具原生 Memory 安全符号链接校验、脱敏与增量入库（保持 `codexAdapter.ts` `<= 550` LOC） | `<= 200` LOC |
-| `TraceMasonOne/extension/src/core/claudeEnvSync.ts` (`[NEW]`) | 新增 | Claude Code 5 层模型环境变量原子写入与官方订阅干净回退（保持 `routeService.ts` `<= 550` LOC） | `<= 120` LOC |
+| `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_chat_bridge.py` | 现役 | OpenAI `Responses ⇄ Chat Completions` 请求映射、工具模式包装与有状态 `previous_response_id` `400` 防呆 | `263` LOC |
+| `TraceMason-Service/src/tracemason_service/adapters/upstream/responses_stream_translator.py` | 现役 | `Chat Completions → OpenAI Responses` 流式 SSE / 非流式 JSON 转换状态机（含 `reasoning_content` 与分片 `tool_calls`） | `445` LOC |
+| `TraceMason-Service/src/tracemason_service/adapters/upstream/sse_usage_tap.py` | 现役 | 4 协议有界行缓冲（`<= 64 KiB`）零拷贝 Token / Cache / Reasoning 提取器 | `275` LOC |
+| `TraceMason-Service/src/tracemason_service/domains/privacy/usage_metrics.py` | 现役 | `PrivacyRecordRow` 网关终态用量持久化与 OTel GenAI Span 回写（保持 `domains/privacy/repository.py` `594` LOC `<= 600`） | `103` LOC |
+| `TraceMason-Service/migrations/versions/0004_gateway_usage_v012.py` | 现役 | `privacy_records` 9 列双方言幂等升降级迁移 | `67` LOC |
+| `TraceMasonOne/extension/src/core/subagentGraph.ts` | 现役 | 三端（Claude / Codex / Antigravity）Subagent 父子标识解析与 `subagentCount` 归并辅助（`agyGeminiAdapter.ts` `566` LOC `<= 600`） | `209` LOC |
+| `TraceMasonOne/extension/src/core/nativeMemoryScanner.ts` | 现役 | Claude / Codex 单工具原生 Memory 安全符号链接校验、脱敏与增量入库（`codexAdapter.ts` `523` LOC `<= 600`） | `209` LOC |
+| `TraceMasonOne/extension/src/core/claudeEnvSync.ts` | 现役 | Claude Code 5 层模型环境变量原子写入与官方订阅干净回退（`routeService.ts` `550` LOC `<= 600`） | `75` LOC |
 
 ---
 

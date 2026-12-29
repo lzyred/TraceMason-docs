@@ -33,11 +33,12 @@ const matrix = JSON.parse(fs.readFileSync(path.join(docsRoot, "versions/release-
 const manifest = JSON.parse(fs.readFileSync(path.join(docsRoot, "versions/manifest.json"), "utf8"));
 const readme = fs.readFileSync(path.join(docsRoot, "README.md"), "utf8");
 const ledger = fs.readFileSync(path.join(docsRoot, "releases/RELEASE_LEDGER.md"), "utf8");
-const relNotes = fs.readFileSync(path.join(docsRoot, "releases/v0.0.11-release-notes.md"), "utf8");
-const acceptDoc = fs.readFileSync(path.join(docsRoot, "acceptance/v0.0.11-acceptance-criteria.md"), "utf8");
-
 const srv = matrix.components.service;
 const cli = matrix.components.client;
+const curRelNotesName = `v${srv.version}-release-notes.md`;
+const curAcceptName = `v${srv.version}-acceptance-criteria.md`;
+const relNotes = fs.readFileSync(path.join(docsRoot, "releases", curRelNotesName), "utf8");
+const acceptDoc = fs.readFileSync(path.join(docsRoot, "acceptance", curAcceptName), "utf8");
 
 // 1. Matrix <-> Manifest semantic alignment
 assert.equal(manifest.current, `v${srv.version}`, "manifest.current must match service version");
@@ -68,7 +69,7 @@ for (const fn of activeAcceptance) {
 }
 
 const activeReleases = fs.readdirSync(path.join(docsRoot, "releases")).sort();
-assert.deepEqual(activeReleases, ["RELEASE_LEDGER.md", "v0.0.11-release-notes.md"], `Historical clutter in releases/: ${activeReleases}`);
+assert.deepEqual(activeReleases, ["RELEASE_LEDGER.md", curRelNotesName], `Historical clutter in releases/: ${activeReleases}`);
 
 const activeVersions = fs.readdirSync(path.join(docsRoot, "versions")).sort();
 assert.deepEqual(activeVersions, ["manifest.json", "release-matrix.json"], `Historical snapshot folders left in active versions/: ${activeVersions}`);
@@ -81,7 +82,9 @@ const requiredCanonicalDesign = [
   "adr-009-web-console-modern-spa-openapi-sdk-sse.md",
   "adr-010-sync-space-mn-bindings-and-migration.md",
   "adr-011-tracemason-one-ts-native-sdk-mcp.md",
+  "adr-012-protocol-bridge-otel-usage-subagent-graph.md",
   "soul-and-craft-charter.md",
+  "v0.0.12-foundation-closure-design.md",
 ];
 const activeDesign = fs.readdirSync(path.join(docsRoot, "design")).sort();
 for (const reqFn of requiredCanonicalDesign) {
@@ -100,8 +103,8 @@ for (const fn of activeDesign) {
 for (const [label, doc] of [
   ["README.md", readme],
   ["RELEASE_LEDGER.md", ledger],
-  ["v0.0.11-release-notes.md", relNotes],
-  ["v0.0.11-acceptance-criteria.md", acceptDoc],
+  [curRelNotesName, relNotes],
+  [curAcceptName, acceptDoc],
 ]) {
   assert.ok(doc.includes(`${srv.openapiPaths}`), `${label} must cite exact OpenAPI path count (${srv.openapiPaths})`);
   assert.ok(doc.includes(`${cli.handwrittenModules}`), `${label} must cite exact client module count (${cli.handwrittenModules})`);

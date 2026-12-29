@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason 现役架构全景 · Service v0.0.11 × TraceMasonOne v0.0.8 (ADR-005..011)</title>
+  <title>TraceMason 现役架构全景 · Service v0.0.12 × TraceMasonOne v0.0.9 (ADR-005..012)</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -64,29 +64,29 @@
         <a href="index.html">← 统一文档门户</a>
         <a href="design/soul-and-craft-charter.md">灵魂与工程宪章</a>
         <a href="roadmap/v0.1.0-v0.3.0-architecture-roadmap.md">v0.1.0–v0.3.0 路线图</a>
-        <a href="acceptance/v0.0.11-acceptance-criteria.md">现役验收契约</a>
+        <a href="acceptance/v0.0.12-acceptance-criteria.md">现役验收契约</a>
         <a href="deployment/gcp-public-cloud-deployment.md">GCP 生产运维</a>
         <a href="releases/RELEASE_LEDGER.md">发布总台账</a>
       </nav>
-      <span class="ver-pill">Service v0.0.11 × TraceMasonOne v0.0.8 · main</span>
+      <span class="ver-pill">Service v0.0.12 × TraceMasonOne v0.0.9 · main</span>
     </div>
 
     <header class="hero">
-      <h1>TraceMason 现役全栈架构全景（ADR-005 – ADR-011）</h1>
+      <h1>TraceMason 现役全栈架构全景（ADR-005 – ADR-012）</h1>
       <p>
         围绕「1 个高标准开发者 + 3 个异构编码智能体（Claude Code / OpenAI Codex / Google Antigravity）× 多台开发机」构建的跨客户端控制面与零知识端到端加密记忆总线。全栈无任何本地中继常驻端口、无原生平台编译二进制包袱、无超大巨石模块。
       </p>
       <div class="tags">
         <span class="tag">OpenAPI 3.1.0 · 80 标准路径 (78 /api/v1/* + /healthz + /readyz)</span>
-        <span class="tag">六边形双存储 · SQLite/LocalFS/Memory ⇄ PostgreSQL 17/S3/Redis 7</span>
-        <span class="tag">TraceMasonOne v0.0.8 · 78 模块 &lt;= 600 LOC · 19 载荷文件 Universal VSIX</span>
-        <span class="tag">SCANNER_VERSION = 6 三端同构采集 · SQLite Schema v4 · MCP 2025-03-26 (5 工具)</span>
+        <span class="tag">Responses ⇄ Chat 流式桥接 · 4 协议 64KiB 零拷贝 SSE 用量落库 (Alembic 0004)</span>
+        <span class="tag">TraceMasonOne v0.0.9 · 81 模块 &lt;= 600 LOC · 19 载荷文件 Universal VSIX</span>
+        <span class="tag">SCANNER_VERSION = 7 Subagent 图谱 + 原生 Memory · SQLite Schema v5 · MCP 2025-03-26 (5 工具)</span>
         <span class="tag">内置 principal-output-gate 通用门禁技能 (Seed-Once + Cloud-First)</span>
       </div>
     </header>
 
     <section class="card">
-      <h2>一、主力客户端架构：TraceMasonOne v0.0.8（ADR-011 / ADR-005 / ADR-007）</h2>
+      <h2>一、主力客户端架构：TraceMasonOne v0.0.9（ADR-011 / ADR-012 / ADR-005 / ADR-007）</h2>
       <div class="grid-2">
         <div class="box">
           <strong>4 类零双侧栏原生 VS Code 入口</strong>
@@ -98,11 +98,11 @@
           </ul>
         </div>
         <div class="box">
-          <strong>严格 TS 5.8 五层内核与三端同构流式采集</strong>
+          <strong>严格 TS 5.8 五层内核、Subagent 图谱与作用域规则契约</strong>
           <ul>
-            <li><code>protocol/</code> · <code>core/</code> · <code>services/</code> · <code>host/</code> · <code>workers/</code> 共 <code>78</code> 个手写模块全部 <code>&lt;= 600</code> LOC</li>
-            <li>后台 <code>scanWorker.ts</code> + 纳秒级 SQLite <code>sessionCatalogCache.ts</code>（64MB JSONL 冷启 <code>2.3ms</code>，零主线程阻塞）</li>
-            <li><code>SCANNER_VERSION = 6</code>：精准对齐 Codex、Claude（双遍延迟 <code>cwd</code>）与 Antigravity（<code>PLANNER_RESPONSE.tool_calls</code> 配对 + 流式半行游标回退 + 因果修法归因）</li>
+            <li><code>protocol/</code> · <code>core/</code> · <code>services/</code> · <code>host/</code> · <code>workers/</code> 共 <code>81</code> 个手写模块全部 <code>&lt;= 600</code> LOC</li>
+            <li>后台 <code>scanWorker.ts</code> + 纳秒级 SQLite <code>sessionCatalogCache.ts</code>（60.9MB JSONL 冷启 <code>2.2ms</code>，零主线程阻塞）</li>
+            <li><code>SCANNER_VERSION = 7</code>（<code>Schema v5</code>）：三端 Subagent 父子因果图谱 + Claude/Codex 原生 Memory 只读索引（主列表零刷屏，<code>tm_recall</code> 100% 穿透）+ Claude 5 层模型变量同步 + 强制 <code>Paths:</code> 作用域规则</li>
             <li>内置 <code>mcpStdio.cjs</code>（MCP <code>2025-03-26</code>，5 工具）与 <code>principal-output-gate</code> 种子技能</li>
           </ul>
         </div>
@@ -110,21 +110,21 @@
     </section>
 
     <section class="card">
-      <h2>二、云端控制塔与隐私网关架构：TraceMason-Service v0.0.11（ADR-008 / ADR-009 / ADR-010）</h2>
+      <h2>二、云端控制塔与隐私网关架构：TraceMason-Service v0.0.12（ADR-008 / ADR-009 / ADR-010 / ADR-012）</h2>
       <div class="grid-2">
         <div class="box">
-          <strong>Python 3.13 六边形模块化后端与双存储端口</strong>
+          <strong>Python 3.13 六边形底座、协议桥接与 4 协议 OTel 用量</strong>
           <ul>
             <li>契约先行 <code>contracts/openapi.v1.json</code>（<code>80</code> 路径）、RFC 9457 错误响应、UUIDv7、Cursor 分页与 <code>Idempotency-Key</code></li>
-            <li>唯一 Alembic 异步迁移源（<code>0003_space_id_width_v011</code>），双库零方言泄漏，二进制密文块 <code>100%</code> 走 <code>BlobStore</code></li>
-            <li>四平面凭据隔离、可信反代校验、公网强制 Google Authenticator TOTP 2FA、HMAC-SHA256 签名控制面与 <code>TMBAK1</code> 流式加密迁云</li>
+            <li><code>Responses ⇄ Chat Completions</code> 流式状态机（支持 DeepSeek <code>reasoning_content</code> 与分片 <code>tool_calls</code>，拦截有状态 <code>previous_response_id</code> 返回 <code>400</code>）</li>
+            <li>唯一 Alembic 异步迁移源（<code>0004_gateway_usage_v012</code>），<code>64 KiB</code> 有界行缓冲 <code>SseUsageTap</code> 零拷贝提取 4 协议 Token / Cache / TTFT（<code>0</code> 明文留存）</li>
           </ul>
         </div>
         <div class="box">
           <strong>React 19 现代控制塔 SPA 与 M:N 空间治理</strong>
           <ul>
             <li>6 大路由（<code>/</code> 总览、<code>/providers</code>、<code>/gateway</code>、<code>/vault</code>、<code>/devices</code>、<code>/settings</code>）+ <code>⌘K</code> 全局命令面板</li>
-            <li>零 React 耦合强类型 OpenAPI SDK + 单一被动 SSE 实时总线（不延长空闲超时，<code>0</code> 旧 <code>/api/*</code> 调用）</li>
+            <li>两步式模型渠道向导（含 DeepSeek OpenAI/Codex 与 Claude <code>/anthropic</code> 双预设）+ 网关审计页等宽 Token / 缓存命中率展示</li>
             <li>一等公民 <code>128</code> 位私有空间自动物化（零隐身分区）、设备 <code>1 Primary + N Mounted</code> 绑定与带冲突表/E2EE 指纹核验的原子迁移交换</li>
           </ul>
         </div>
@@ -176,7 +176,7 @@
           <tr>
             <td><strong>专属层</strong></td>
             <td><code>tracemason-verify-and-release</code></td>
-            <td>代码↔契约↔文档↔技能语义真源审计、4 层零 Mock 对抗一致性（36/36）、运行时性能（17/17）与精简封板门禁（13/13）</td>
+            <td>代码↔契约↔文档↔技能语义真源审计、4 层零 Mock 对抗一致性（39/39）、运行时性能（7/7）与精简封板门禁（13/13）</td>
             <td><code>audit_workspace_truth.py --strict-git</code> + <code>audit_release_freeze.sh --strict-git</code></td>
           </tr>
         </tbody>

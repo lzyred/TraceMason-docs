@@ -1,6 +1,6 @@
 # TraceMason 产品灵魂与工程宪章（现役双端永久基准）
 
-> **现役基线**：`TraceMason-Service v0.0.11`（`https://t.l2do.com`） + `TraceMasonOne v0.0.8`（VS Code Marketplace `TraceMason.tracemason-one`）  
+> **现役基线**：`TraceMason-Service v0.0.12`（`https://t.l2do.com`） + `TraceMasonOne v0.0.9`（VS Code Marketplace `TraceMason.tracemason-one`）  
 > **核心信仰**：**「外如 Apple 原生应用般静谧、通透、直觉、润物无声；内如全球顶级云服务（AWS / 阿里云）般秩序井然、默认安全、自治自愈、坚如磐石。」**
 
 ---
@@ -34,10 +34,11 @@ TraceMason 聚焦服务 **「1 个高标准开发者 + 3 个异构编码智能�
 
 ---
 
-## 三、现役永久架构红线索引（`ADR-005` – `ADR-011`）
+## 三、现役永久架构红线索引（`ADR-005` – `ADR-012`）
 
 - **[ADR-005](adr-005-direct-gateway-codex-migration-skills.md)**：三端 CLI 默认直连服务端（`INV-DIRECT-01`，零本地中继进程）、Codex 槽位名持久化锁定与 `extra_headers` 加密托管（`INV-CODEX-SLOT-01`）、项目技能与全局软链作用域分离（`INV-SKILL-SCOPE-01`）、原生技能日志化原子收编（`INV-SKILL-ADOPT-01`）。
 - **[ADR-006](adr-006-sync-space-visibility-acl.md) & [ADR-010](adr-010-sync-space-mn-bindings-and-migration.md)**：新建设备默认物化专属 `private:<client_id>` 私有空间（零隐身分区）、M:N 主可写+多挂载空间绑定、空间级复合主键、防存在性探测 CAS 引用表与带冲突预检/密钥指纹校验的原子迁移交换。
 - **[ADR-007](adr-007-portable-server-backup-and-mcp-takeover.md)**：`TMBAK1` 流式重封装加密迁云（环境安全配置硬隔离）、分片抗反代上传、原生 MCP 平滑接管与内置 `principal-output-gate` 种子技能（`Seed-Once + Cloud-First`）。
 - **[ADR-008](adr-008-enterprise-api-v1-dual-storage-architecture.md) & [ADR-009](adr-009-web-console-modern-spa-openapi-sdk-sse.md)**：契约先行 OpenAPI 3.1（`80` 路径）、RFC 9457、UUIDv7、全异步双存储六边形端口、原生 OpenTelemetry `gen_ai.*` 脱敏观测与零耦合 OpenAPI SDK + 单连接被动 SSE 控制塔 SPA。
-- **[ADR-011](adr-011-tracemason-one-ts-native-sdk-mcp.md)**：`TraceMasonOne` 严格 TypeScript 5.8 五层架构（`78` 模块 `<= 600` LOC）、4 类零双侧栏原生入口、双向 `requestId` 增量域事件 RPC、三端同构流式采集（`SCANNER_VERSION = 6`）与零依赖 MCP `2025-03-26` 五工具引擎。
+- **[ADR-011](adr-011-tracemason-one-ts-native-sdk-mcp.md)**：`TraceMasonOne` 严格 TypeScript 5.8 五层架构（`81` 模块 `<= 600` LOC）、4 类零双侧栏原生入口、双向 `requestId` 增量域事件 RPC、三端同构流式采集与零依赖 MCP `2025-03-26` 五工具引擎。
+- **[ADR-012](adr-012-protocol-bridge-otel-usage-subagent-graph.md)**：网关 `Responses ⇄ Chat Completions` 流式协议桥接与无状态 `400` 防呆（`INV-PROTO-BRIDGE-01`）、Claude 5 层模型变量原子同步与回退（`INV-CLAUDE-TIER-ENV-01`）、4 协议 `64 KiB` 零拷贝 SSE 用量落库（`INV-GENAI-USAGE-01` · Alembic `0004`）、SQLite `Schema v5` / `SCANNER_VERSION = 7` 三端 Subagent 因果图谱与单工具原生 Memory 穿透召回（`INV-SUBAGENT-GRAPH-01`），以及强制相对路径 Glob 作用域且零时间戳的规则契约（`INV-SCOPED-RULE-01`）。

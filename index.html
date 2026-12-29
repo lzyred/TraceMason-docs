@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason · 单一架构与版本事实源门户 (Service v0.0.11 × TraceMasonOne v0.0.8)</title>
+  <title>TraceMason · 单一架构与版本事实源门户 (Service v0.0.12 × TraceMasonOne v0.0.9)</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -63,11 +63,11 @@
     <header>
       <div class="top-row">
         <strong>TraceMason · Single Source of Truth Portal</strong>
-        <span class="pill">Service v0.0.11 · TraceMasonOne v0.0.8 · Trunk: main</span>
+        <span class="pill">Service v0.0.12 · TraceMasonOne v0.0.9 · Trunk: main</span>
       </div>
       <h1>现役三仓统一架构、契约与演进门户</h1>
       <p class="lead">
-        外如 Apple 原生应用般静谧、通透、直觉；内如顶级云服务般秩序井然、默认安全、自治自愈。本门户与线上生产控制塔（<code>https://t.l2do.com</code>）及 VS Code 官方商店插件（<code>TraceMason.tracemason-one@0.0.8</code>）保持 1:1 语义一致，历史过渡文档已物理隔离至 <code>archive/</code>。
+        外如 Apple 原生应用般静谧、通透、直觉；内如顶级云服务般秩序井然、默认安全、自治自愈。本门户与现役控制塔服务端（<code>TraceMason-Service v0.0.12</code> · <code>https://t.l2do.com</code>）及 VS Code 通用插件（<code>TraceMason.tracemason-one@0.0.9</code>）保持 1:1 语义一致，历史过渡文档已物理隔离至 <code>archive/</code>。
       </p>
     </header>
 
@@ -83,7 +83,7 @@
       </section>
 
       <section class="card">
-        <h2>2. 永久架构决议（ADR-005 – ADR-011）</h2>
+        <h2>2. 永久架构决议（ADR-005 – ADR-012）</h2>
         <ul>
           <li><a href="design/adr-005-direct-gateway-codex-migration-skills.md">ADR-005 直连服务端、Codex 槽位锁定与跨端技能语义</a></li>
           <li><a href="design/adr-006-sync-space-visibility-acl.md">ADR-006 同步空间隔离、全链路 ACL 与防探测 CAS</a></li>
@@ -92,6 +92,7 @@
           <li><a href="design/adr-009-web-console-modern-spa-openapi-sdk-sse.md">ADR-009 现代 React 19 控制塔 SPA（OpenAPI SDK + SSE）</a></li>
           <li><a href="design/adr-010-sync-space-mn-bindings-and-migration.md">ADR-010 同步空间一等公民、M:N 绑定与原子迁移交换</a></li>
           <li><a href="design/adr-011-tracemason-one-ts-native-sdk-mcp.md">ADR-011 TraceMasonOne 严格 TS 5.8 五层架构与三端采集</a></li>
+          <li><a href="design/adr-012-protocol-bridge-otel-usage-subagent-graph.md">ADR-012 Responses ⇄ Chat 桥接、4 协议 OTel 用量与 Subagent 图谱</a></li>
         </ul>
       </section>
 
@@ -100,8 +101,9 @@
         <ul>
           <li><a href="versions/release-matrix.json">机器版本与代码指标真源（versions/release-matrix.json）</a></li>
           <li><a href="versions/manifest.json">版本摘要清单（versions/manifest.json）</a></li>
-          <li><a href="acceptance/v0.0.11-acceptance-criteria.md">现役三仓统一基线验收契约（SIGNED OFF）</a></li>
-          <li><a href="releases/v0.0.11-release-notes.md">v0.0.11 × TraceMasonOne v0.0.8 中英双语发布说明</a></li>
+          <li><a href="design/v0.0.12-foundation-closure-design.md">v0.0.12 底座收官产品设计规范</a></li>
+          <li><a href="acceptance/v0.0.12-acceptance-criteria.md">现役底座收官统一验收契约（SIGNED OFF）</a></li>
+          <li><a href="releases/v0.0.12-release-notes.md">v0.0.12 × TraceMasonOne v0.0.9 中英双语发布说明</a></li>
           <li><a href="releases/RELEASE_LEDGER.md">版本发布总台账（含只读历史归档索引）</a></li>
         </ul>
       </section>
@@ -121,20 +123,20 @@
         <tbody>
           <tr>
             <td><code>TraceMason-Service</code></td>
-            <td><code>main</code> · <code>v0.0.11</code></td>
-            <td>Python 3.13 + FastAPI 六边形双存储 · <code>80</code> 条 OpenAPI 3.1.0 路径（<code>78</code> 条 <code>/api/v1/*</code> + <code>/healthz</code> + <code>/readyz</code>）· React 19 <code>6</code> 路由控制塔 SPA · Alembic <code>0003</code></td>
+            <td><code>main</code> · <code>v0.0.12</code></td>
+            <td>Python 3.13 + FastAPI 六边形双存储 · <code>80</code> 条 OpenAPI 3.1.0 路径（<code>78</code> 条 <code>/api/v1/*</code> + <code>/healthz</code> + <code>/readyz</code>）· <code>Responses ⇄ Chat</code> 流式桥接 + 4 协议 SSE 用量落库（Alembic <code>0004</code>）· React 19 <code>6</code> 路由控制塔 SPA</td>
             <td><code>https://t.l2do.com</code>（TLS 1.3 + 强制 TOTP 2FA + 严苛零内联 CSP）</td>
           </tr>
           <tr>
             <td><code>TraceMasonOne</code></td>
-            <td><code>main</code> · <code>v0.0.8</code></td>
-            <td>严格 TypeScript 5.8 五层架构 · <code>78</code> 个手写模块全部 <code>&lt;= 600</code> LOC · <code>19</code> 个扩展载荷文件（<code>0</code> 原生二进制）· SQLite <code>Schema v4</code> · <code>SCANNER_VERSION = 6</code> · MCP <code>2025-03-26</code>（<code>5</code> 工具）· 内置 <code>principal-output-gate</code></td>
-            <td>VS Code Marketplace <code>TraceMason.tracemason-one@0.0.8</code>（OIDC <code>validated</code>）</td>
+            <td><code>main</code> · <code>v0.0.9</code></td>
+            <td>严格 TypeScript 5.8 五层架构 · <code>81</code> 个手写模块全部 <code>&lt;= 600</code> LOC · <code>19</code> 个扩展载荷文件（<code>0</code> 原生二进制）· SQLite <code>Schema v5</code> · <code>SCANNER_VERSION = 7</code>（Subagent 图谱 + 原生 Memory）· MCP <code>2025-03-26</code>（<code>5</code> 工具）· 内置 <code>principal-output-gate</code></td>
+            <td>Universal VSIX <code>TraceMason.tracemason-one@0.0.9</code>（<code>308 KiB</code>）</td>
           </tr>
           <tr>
             <td><code>TraceMason-docs</code></td>
-            <td><code>main</code> · <code>v0.0.11</code></td>
-            <td>机器真源矩阵 <code>release-matrix.json</code> · 灵魂宪章 + <code>ADR-005..011</code> · 双层 <code>6</code> 项正交 AI 技能门禁（2 通用 + 4 专属）</td>
+            <td><code>main</code> · <code>v0.0.12</code></td>
+            <td>机器真源矩阵 <code>release-matrix.json</code> · 灵魂宪章 + <code>ADR-005..012</code> · 双层 <code>6</code> 项正交 AI 技能门禁（2 通用 + 4 专属）</td>
             <td>GitHub Actions <code>verify-docs-truth.mjs</code> + 跨仓语义事实源审计</td>
           </tr>
         </tbody>
