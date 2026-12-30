@@ -71,9 +71,9 @@
 
 ### 3.2 DeepSeek 双预设与 Claude Code 5 层模型变量原子同步
 
-1. **服务端双预设**：在 `profiles.py`、`ProviderStepPicker.tsx` 与 `TraceMason-Service/web-src/src/features/providers/providerValidation.ts` 中新增 `deepseek_anthropic` 渠道类型（`base_url: "https://api.deepseek.com/anthropic"`, `protocol: "messages"`, `auth_type: "x_api_key"`, 默认模型 `"deepseek-chat"`），保留原有 `deepseek`（`protocol: "chat_completions"`）服务于 Codex（经桥接）及通用 Chat 客户端。
-2. **Claude Code 5 层模型环境变量同步**：抽离 `TraceMasonOne/extension/src/core/claudeEnvSync.ts` 由 `routeService.ts` 调用：
-   - 切换至托管或自定义模型 `M` 时，同步写入 `settings.model = M` 及 `settings.env` 下的 `ANTHROPIC_MODEL = M`、`ANTHROPIC_SMALL_FAST_MODEL = M`、`ANTHROPIC_DEFAULT_HAIKU_MODEL = M`、`ANTHROPIC_DEFAULT_SONNET_MODEL = M`、`ANTHROPIC_DEFAULT_OPUS_MODEL = M`；
+1. **服务端双预设**：在 `profiles.py`、`ProviderStepPicker.tsx` 与 `TraceMason-Service/web-src/src/features/providers/providerValidation.ts` 中提供 `deepseek`（`base_url: "https://api.deepseek.com"`, 原生 `protocol: "responses"`, `auth_type: "bearer"`, 默认模型 `"deepseek-flash"`, 推荐 `"deepseek-flash"` / `"deepseek-v4-pro"`）与 `deepseek_anthropic`（`base_url: "https://api.deepseek.com/anthropic"`, `protocol: "messages"`, `auth_type: "x_api_key"`, 默认模型 `"deepseek-flash"`）双渠道模板；网关同时暴露 `GET /catalog/{account_id}/codex`（`TraceMason-Service/src/tracemason_service/domains/providers/codex_catalog.py`）向 Codex CLI 下发 `1048576` 上下文与 `deepseek-flash` `["text", "image"]` 视觉多模态元数据，且 `responses_chat_bridge.py` 完整保留 `input_image → image_url` 多模态内容块供第三方 `chat_completions` 渠道桥接使用。
+2. **Claude Code 6 项模型环境变量同步**：抽离 `TraceMasonOne/extension/src/core/claudeEnvSync.ts` 由 `routeService.ts` 调用：
+   - 切换至托管或自定义模型时，同步写入 `settings.model` 及 `settings.env` 下的 `ANTHROPIC_MODEL`、`ANTHROPIC_SMALL_FAST_MODEL`、`ANTHROPIC_DEFAULT_HAIKU_MODEL`、`ANTHROPIC_DEFAULT_SONNET_MODEL`、`ANTHROPIC_DEFAULT_OPUS_MODEL` 与 `CLAUDE_CODE_SUBAGENT_MODEL`（对 `deepseek-flash` 自动按官方推荐将 `ANTHROPIC_DEFAULT_OPUS_MODEL` 映射至 `deepseek-v4-pro`）；
    - 切回 `subscription` 官方订阅模式时，原子移除上述全部托管键名，恢复纯净官方登录态。
 
 ### 3.3 4 协议零拷贝 `sse_usage_tap.py` 与 `/api/v1/privacy/records` 契约扩充
