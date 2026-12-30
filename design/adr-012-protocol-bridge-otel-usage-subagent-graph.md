@@ -1,6 +1,6 @@
 # ADR-012：网关 `Responses ⇄ Chat Completions` 流式协议桥接、4 协议零拷贝 OTel 用量持久化、Subagent 因果图谱与作用域规则契约
 
-- **状态 (Status)**：`Accepted & Active`（`TraceMason-Service v0.0.12` × `TraceMasonOne v0.0.9`）
+- **状态 (Status)**：`Accepted & Active`（`TraceMason-Service v0.0.12` × `TraceMasonOne v0.0.10`）
 - **关联产品设计与前置 ADR**：[v0.0.12-foundation-closure-design.md](v0.0.12-foundation-closure-design.md) · [ADR-005](adr-005-direct-gateway-codex-migration-skills.md) · [ADR-008](adr-008-enterprise-api-v1-dual-storage-architecture.md) · [ADR-009](adr-009-web-console-modern-spa-openapi-sdk-sse.md) · [ADR-011](adr-011-tracemason-one-ts-native-sdk-mcp.md)
 - **验收契约**：[v0.0.12-acceptance-criteria.md](../acceptance/v0.0.12-acceptance-criteria.md)
 
@@ -132,7 +132,7 @@
 | 组合场景 | 行为与无损回滚保证 |
 | :--- | :--- |
 | **`Service v0.0.12` + 存量 `TraceMasonOne v0.0.8`** | 完全向后兼容：`/api/v1/privacy/records` 仅增量追加可选数值字段；旧客户端已配对的 Codex → DeepSeek 渠道无需升级插件即可立即享受服务端 `Responses ⇄ Chat Completions` 桥接修复 |
-| **存量 `Service v0.0.11` + 新版 `TraceMasonOne v0.0.9`** | 客户端本地 `Schema v5` Subagent 采集、原生 Memory 索引、Claude 5 层变量同步与作用域规则 100% 本地独立生效；`TME1` 同步包络保持 `7` 类资产格式不变，与 `v0.0.11` 服务端零冲突同步 |
+| **存量 `Service v0.0.11` + 新版 `TraceMasonOne v0.0.10`** | 客户端本地 `Schema v5` Subagent 采集、原生 Memory 索引、Claude 6 项双档变量同步与作用域规则 100% 本地独立生效；`TME1` 同步包络保持 `7` 类资产格式不变，与 `v0.0.11` 服务端零冲突同步 |
 | **服务端回滚（`v0.0.12` → `v0.0.11`）** | 执行 `alembic downgrade 0003_space_id_width_v011` 通过 `batch_alter_table` 干净移除 `privacy_records` 新增 9 列，同步空间、设备凭据与加密资产零损 |
 
 ---

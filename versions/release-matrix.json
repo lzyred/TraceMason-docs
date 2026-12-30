@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "product": "TraceMason",
   "baselineMilestone": "v0.0.x-foundation-closure",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-30",
   "trunkBranch": "main",
   "governance": {
     "universalSkills": [
@@ -33,14 +33,14 @@
     "client": {
       "repo": "TraceMasonOne",
       "marketplaceId": "TraceMason.tracemason-one",
-      "version": "0.0.9",
-      "tag": "v0.0.9",
-      "tagCommit": "d3f237d",
+      "version": "0.0.10",
+      "tag": "v0.0.10",
+      "tagCommit": "2c04926",
       "branch": "main",
       "handwrittenModules": 81,
-      "vsixName": "tracemason-one-0.0.9-universal.vsix",
+      "vsixName": "tracemason-one-0.0.10-universal.vsix",
       "vsixPayloadFiles": 19,
-      "marketplaceVsixSha256": "a019791f4d290919f1a65b6ac357d07deadc1ca4ff86481e96034016e0479eab",
+      "marketplaceVsixSha256": "ac149b5d8ffa6863da21407e70351a3480f18e5f69594392affe74ffb5626cd6",
       "scannerVersion": 7,
       "sqliteSchemaVersion": 5,
       "mcpProtocol": "2025-03-26",

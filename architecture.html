@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TraceMason 现役架构全景 · Service v0.0.12 × TraceMasonOne v0.0.9 (ADR-005..012)</title>
+  <title>TraceMason 现役架构全景 · Service v0.0.12 × TraceMasonOne v0.0.10 (ADR-005..012)</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     :root {
@@ -68,7 +68,7 @@
         <a href="deployment/gcp-public-cloud-deployment.md">GCP 生产运维</a>
         <a href="releases/RELEASE_LEDGER.md">发布总台账</a>
       </nav>
-      <span class="ver-pill">Service v0.0.12 × TraceMasonOne v0.0.9 · main</span>
+      <span class="ver-pill">Service v0.0.12 × TraceMasonOne v0.0.10 · main</span>
     </div>
 
     <header class="hero">
@@ -79,14 +79,14 @@
       <div class="tags">
         <span class="tag">OpenAPI 3.1.0 · 80 标准路径 (78 /api/v1/* + /healthz + /readyz)</span>
         <span class="tag">Responses ⇄ Chat 流式桥接 · 4 协议 64KiB 零拷贝 SSE 用量落库 (Alembic 0004)</span>
-        <span class="tag">TraceMasonOne v0.0.9 · 81 模块 &lt;= 600 LOC · 19 载荷文件 Universal VSIX</span>
+        <span class="tag">TraceMasonOne v0.0.10 · 81 模块 &lt;= 600 LOC · 19 载荷文件 Universal VSIX</span>
         <span class="tag">SCANNER_VERSION = 7 Subagent 图谱 + 原生 Memory · SQLite Schema v5 · MCP 2025-03-26 (5 工具)</span>
         <span class="tag">内置 principal-output-gate 通用门禁技能 (Seed-Once + Cloud-First)</span>
       </div>
     </header>
 
     <section class="card">
-      <h2>一、主力客户端架构：TraceMasonOne v0.0.9（ADR-011 / ADR-012 / ADR-005 / ADR-007）</h2>
+      <h2>一、主力客户端架构：TraceMasonOne v0.0.10（ADR-011 / ADR-012 / ADR-005 / ADR-007）</h2>
       <div class="grid-2">
         <div class="box">
           <strong>4 类零双侧栏原生 VS Code 入口</strong>
@@ -102,7 +102,7 @@
           <ul>
             <li><code>protocol/</code> · <code>core/</code> · <code>services/</code> · <code>host/</code> · <code>workers/</code> 共 <code>81</code> 个手写模块全部 <code>&lt;= 600</code> LOC</li>
             <li>后台 <code>scanWorker.ts</code> + 纳秒级 SQLite <code>sessionCatalogCache.ts</code>（60.9MB JSONL 冷启 <code>2.2ms</code>，零主线程阻塞）</li>
-            <li><code>SCANNER_VERSION = 7</code>（<code>Schema v5</code>）：三端 Subagent 父子因果图谱 + Claude/Codex 原生 Memory 只读索引（主列表零刷屏，<code>tm_recall</code> 100% 穿透）+ Claude 5 层模型变量同步 + 强制 <code>Paths:</code> 作用域规则</li>
+            <li><code>SCANNER_VERSION = 7</code>（<code>Schema v5</code>）：三端 Subagent 父子因果图谱 + Claude/Codex 原生 Memory 只读索引（主列表零刷屏，<code>tm_recall</code> 100% 穿透）+ Claude 6 项双档模型变量同步 + 强制 <code>Paths:</code> 作用域规则</li>
             <li>内置 <code>mcpStdio.cjs</code>（MCP <code>2025-03-26</code>，5 工具）与 <code>principal-output-gate</code> 种子技能</li>
           </ul>
         </div>

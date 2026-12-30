@@ -2,17 +2,17 @@
   "product": "TraceMason",
   "release": "v0.0.12",
   "current": "v0.0.12",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-30",
   "versions": [
     {
       "id": "v0.0.12",
-      "label": "v0.0.12 · 现役底座收官基线（Service v0.0.12 × TraceMasonOne v0.0.9 · ADR-005..012）",
+      "label": "v0.0.12 · 现役底座收官基线（Service v0.0.12 × TraceMasonOne v0.0.10 · ADR-005..012）",
       "status": "current",
-      "date": "2026-12-27",
+      "date": "2026-12-30",
       "gitBase": "main",
       "architectureUrl": "architecture.html",
-      "summary": "完成 v0.0.x 底座真收官（TraceMason-Service v0.0.12 × 主力客户端 TraceMasonOne v0.0.9 × 单一事实源 TraceMason-docs v0.0.12）：① 4×4 协议桥接与 DeepSeek 双端闭环（ADR-012）：服务端网关内置 Responses ⇄ Chat Completions 流式/非流式双向协议状态机（完整还原 DeepSeek reasoning_content 与分片 tool_calls，拦截有状态 previous_response_id 返回 RFC 9457 400），新增 deepseek_anthropic 官方 /anthropic 预设；客户端原子同步并支持一键干净回退 Claude Code 5 层模型环境变量；② 4 协议零拷贝 OTel 用量持久化（Alembic 0004）：64 KiB 有界行缓冲 SseUsageTap 实时归一化 OpenAI Responses、OpenAI/DeepSeek Chat、Anthropic Messages 与 Gemini GenerateContent 的 input/output/cache_read/reasoning Token 与 TTFT/总耗时（0 明文留存）；③ 三端 Subagent 因果图谱、单工具原生 Memory 索引与作用域规则契约：TraceMasonOne 81 个手写模块全部 <= 600 LOC（19 个 extension/ 载荷文件 Universal VSIX，0 原生二进制），升级 SQLite Schema v5 + SCANNER_VERSION = 7（主列表零刷屏 + tm_recall 100% 穿透召回子代理与原生记忆）并强制项目规则绑定相对路径 Glob（0 时间戳）。",
-      "summaryEn": "Seals the v0.0.x True Foundation Closure across TraceMason-Service v0.0.12, TraceMasonOne v0.0.9, and TraceMason-docs v0.0.12 (ADR-005..012): (1) 4x4 streaming protocol bridge (Responses <-> Chat Completions with DeepSeek reasoning_content, indexed tool_calls, and RFC 9457 400 guard on previous_response_id), dual DeepSeek presets (including official /anthropic), and atomic 5-tier Claude Code model env sync & clean subscription revert; (2) 4-protocol zero-copy 64 KiB line-buffered SSE usage tap persisting normalized input/output/cache_read/reasoning tokens and TTFT/duration via Alembic 0004 (80 OpenAPI 3.1.0 paths, 0 prompt/body plaintext); (3) Flagship strict TypeScript 5.8 TraceMasonOne v0.0.9 (81 handwritten modules <= 600 LOC, 19-file Universal VSIX, 0 native binaries), SQLite Schema v5 + SCANNER_VERSION = 7 indexing 3-harness subagent causal graphs and single-tool native memories (zero top-level list flood, 100% tm_recall penetration), and validated relative path-glob scoped project rules (0 volatile timestamps).",
+      "summary": "完成 v0.0.x 底座真收官（TraceMason-Service v0.0.12 × 主力客户端 TraceMasonOne v0.0.10 × 单一事实源 TraceMason-docs v0.0.12）：① DeepSeek V4 全特性闭环与 4×4 协议桥接（ADR-012）：服务端网关支持 DeepSeek V4（deepseek-flash 视觉多模态 / deepseek-v4-pro 重推理）原生 Responses 直通、/catalog/{id}/codex 1M 模型元数据目录与 /anthropic 双预设，内置保留 input_image 多模态块的 Responses ⇄ Chat Completions 流式状态机及 RFC 9117/9110 弱 W/ ETag 与上游 gzip SSE 流式解压；客户端原子同步并支持一键干净回退 Claude Code 6 项双档模型环境变量（OPUS -> deepseek-v4-pro）；② 4 协议零拷贝 OTel 用量持久化（Alembic 0004）：64 KiB 有界行缓冲 SseUsageTap 实时归一化 OpenAI Responses、OpenAI/DeepSeek Chat、Anthropic Messages（含 thinking_tokens）与 Gemini GenerateContent 的 input/output/cache_read/reasoning Token 与 TTFT/总耗时（0 明文留存）；③ 三端 Subagent 因果图谱、单工具原生 Memory 索引与作用域规则契约：TraceMasonOne 81 个手写模块全部 <= 600 LOC（19 个 extension/ 载荷文件 Universal VSIX，0 原生二进制），升级 SQLite Schema v5 + SCANNER_VERSION = 7（主列表零刷屏 + tm_recall 100% 穿透召回子代理与原生记忆）并强制项目规则绑定相对路径 Glob（0 时间戳）。",
+      "summaryEn": "Seals the v0.0.x True Foundation Closure across TraceMason-Service v0.0.12, TraceMasonOne v0.0.10, and TraceMason-docs v0.0.12 (ADR-005..012): (1) Full DeepSeek V4 (deepseek-flash multimodal vision & deepseek-v4-pro) native Responses + /catalog/{id}/codex 1M catalog + official /anthropic dual presets, multimodal-preserving Responses <-> Chat Completions streaming bridge (with RFC 9110 weak W/ ETag & gzipped SSE decompression), and atomic 6-variable dual-tier Claude Code model env sync (OPUS -> deepseek-v4-pro) & clean subscription revert; (2) 4-protocol zero-copy 64 KiB line-buffered SSE usage tap persisting normalized input/output/cache_read/reasoning tokens and TTFT/duration via Alembic 0004 (80 OpenAPI 3.1.0 paths, 0 prompt/body plaintext); (3) Flagship strict TypeScript 5.8 TraceMasonOne v0.0.10 (81 handwritten modules <= 600 LOC, 19-file Universal VSIX, 0 native binaries), SQLite Schema v5 + SCANNER_VERSION = 7 indexing 3-harness subagent causal graphs and single-tool native memories (zero top-level list flood, 100% tm_recall penetration), and validated relative path-glob scoped project rules (0 volatile timestamps).",
       "repos": {
         "TraceMason-Service": {
           "branch": "main",
@@ -20,7 +20,7 @@
         },
         "TraceMasonOne": {
           "branch": "main",
-          "tag": "v0.0.9"
+          "tag": "v0.0.10"
         },
         "TraceMason-docs": {
           "branch": "main",
@@ -28,9 +28,9 @@
         }
       },
       "artifacts": {
-        "marketplaceExtension": "TraceMason.tracemason-one@0.0.9",
-        "vsix": "tracemason-one-0.0.9-universal.vsix",
-        "marketplaceVsixSha256": "a019791f4d290919f1a65b6ac357d07deadc1ca4ff86481e96034016e0479eab",
+        "marketplaceExtension": "TraceMason.tracemason-one@0.0.10",
+        "vsix": "tracemason-one-0.0.10-universal.vsix",
+        "marketplaceVsixSha256": "ac149b5d8ffa6863da21407e70351a3480f18e5f69594392affe74ffb5626cd6",
         "dockerImage": "tracemason:v0.0.12",
         "productionCloudUrl": "https://t.l2do.com"
       }

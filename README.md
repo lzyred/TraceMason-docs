@@ -1,4 +1,4 @@
-# TraceMason 单一架构事实源与演进文档 (`Service v0.0.12` · `TraceMasonOne v0.0.9`)
+# TraceMason 单一架构事实源与演进文档 (`Service v0.0.12` · `TraceMasonOne v0.0.10`)
 
 本仓库是 TraceMason 现役三仓（`TraceMason-Service`、`TraceMasonOne`、`TraceMason-docs`）的 **唯一架构契约、运维规范与版本事实源**。所有现役目录与实时代码保持 `1:1` 语义对齐，早期历史版本与过渡文档统一物理隔离在只读 [`archive/`](archive/) 目录下。
 
@@ -10,10 +10,10 @@
    - Python 3.13 + `uv` + FastAPI 六边形模块化单体（`ADR-008` · **80 条** OpenAPI 3.1.0 路径，含 **78 条** `/api/v1/*` + `/healthz` + `/readyz` · RFC 9457 · UUIDv7 · 全异步 `SQLite/LocalFS/Memory` ⇄ `PostgreSQL 17/S3/Redis 7` 双存储端口）。
    - `Responses ⇄ Chat Completions` 流式协议桥接状态机、DeepSeek 双官方预设（含 `/anthropic`）与 4 协议 `64 KiB` 零拷贝 SSE Token/Cache/TTFT 持久化（`ADR-012` · Alembic `0004_gateway_usage_v012`）。
    - React 19 + TypeScript 5.8 + Tailwind v4 控制塔 SPA（`ADR-009` · 6 大路由 + `⌘K` 命令面板 + 零耦合 OpenAPI SDK + 单连接被动 SSE + 严苛零内联 CSP）、一等公民 M:N 同步空间与原子迁移交换（`ADR-010`）、公有云强制 TOTP 2FA 与 `TMBAK1` 流式加密迁云（`ADR-007`）。
-2. **主力客户端（[`TraceMasonOne`](https://marketplace.visualstudio.com/items?itemName=TraceMason.tracemason-one) `v0.0.9` · `ADR-011` / `ADR-012`）**：
+2. **主力客户端（[`TraceMasonOne`](https://marketplace.visualstudio.com/items?itemName=TraceMason.tracemason-one) `v0.0.10` · `ADR-011` / `ADR-012`）**：
    - 严格 TypeScript 5.8 五层架构（**81 个**手写模块全部 `<= 600` LOC，`308 KiB` / `19` 个 `extension/` 载荷文件，`0` 原生二进制 Universal VSIX）。
    - 4 类零双侧栏原生入口（右上角 `editor/title` 品牌图标 + 左侧自动收起 `tracemasonOne.launcher` + `Cmd+Alt+M` + `StatusBar`/`QuickPick`/`vscode.diff`）+ 单左栏 3 组×6 项 React 19 `--vscode-*` 工作台。
-   - 后台 Worker + SQLite WAL/FTS5（`Schema v5` · `SCANNER_VERSION = 7`）三端同构流式采集、Subagent 父子因果图谱与单工具原生 Memory 只读索引（主列表零刷屏、`tm_recall` `100%` 穿透）、Claude 5 层模型变量原子同步、强制 `Paths:` 作用域规则契约（`0` 时间戳）、内置 **`principal-output-gate`** 通用质量门禁种子技能（`Seed-Once + Cloud-First`）与零依赖 MCP `2025-03-26`（5 工具）。
+   - 后台 Worker + SQLite WAL/FTS5（`Schema v5` · `SCANNER_VERSION = 7`）三端同构流式采集、Subagent 父子因果图谱与单工具原生 Memory 只读索引（主列表零刷屏、`tm_recall` `100%` 穿透）、Claude 6 项双档模型变量原子同步、Codex 1M 视觉目录对齐、强制 `Paths:` 作用域规则契约（`0` 时间戳）、内置 **`principal-output-gate`** 通用质量门禁种子技能（`Seed-Once + Cloud-First`）与零依赖 MCP `2025-03-26`（5 工具）。
 
 ---
 

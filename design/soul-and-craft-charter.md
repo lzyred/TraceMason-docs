@@ -1,6 +1,6 @@
 # TraceMason 产品灵魂与工程宪章（现役双端永久基准）
 
-> **现役基线**：`TraceMason-Service v0.0.12`（`https://t.l2do.com`） + `TraceMasonOne v0.0.9`（VS Code Marketplace `TraceMason.tracemason-one`）  
+> **现役基线**：`TraceMason-Service v0.0.12`（`https://t.l2do.com`） + `TraceMasonOne v0.0.10`（VS Code Marketplace `TraceMason.tracemason-one`）  
 > **核心信仰**：**「外如 Apple 原生应用般静谧、通透、直觉、润物无声；内如全球顶级云服务（AWS / 阿里云）般秩序井然、默认安全、自治自愈、坚如磐石。」**
 
 ---
